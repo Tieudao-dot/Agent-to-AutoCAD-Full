@@ -287,3 +287,19 @@ Lỗi mới:
 | --- | --- | --- |
 | Đợt F1 (nhánh tích hợp) | KTJ-21; gộp, CI lượt cuối | Lệnh có `wall_height` không có `storey_height` thì tầng = tường + sàn như cũ, không lấy tầng của bộ chuẩn; cả hai từ bộ chuẩn mà lệch thì ưu tiên chiều cao tầng, tường = tầng − sàn, ghi rõ trong kết quả |
 | Test & sửa F1 (`ktj-b`) | KTJ-22 | Thêm tên ngắn (Việt + Anh) có từ loại trừ cho các cách nói hay gặp của thép / ống / hạ tầng; mơ hồ thì không tính |
+
+## Soát lại lượt 4 (02/12 ~21h47, trên `a6b2e1c`)
+
+Lõi 1944 / 1944, trợ lý 482 (`# fail 0`), build 3 target 0 lỗi. Bảng 28 câu kiến trúc + 19 câu thép / ống / hạ tầng, 9
+tình huống chiều cao tầng / tường, 23 câu gõ đồng ý / từ chối, 20 câu thử đọc cỡ dính chữ.
+
+- KTJ-21: **sửa đúng** (cả hai ca hở nay 0 mm). KTJ-22: **sửa đúng** (19 / 19 câu). KTJ-01 → 20 không hỏng.
+- Kết luận của thread kiểm tra: **đạt, có thể build**; còn 2 lỗi nhẹ:
+  - **KTJ-23 — NHẸ**: đọc cỡ dính chữ bắt cả số không phải cỡ ("bản vẽ KT-D25", "mã D25-01", "a150 sai, dùng a200",
+    "a 150", "móng sâu 1500"). Lệnh vẫn chạy số khách viết, chỉ không hỏi lại.
+  - **KTJ-24 — NHẸ (nghi vấn)**: bộ chuẩn có chiều cao tầng, khách sửa dòng "Chiều cao tường" trên thẻ Claude tự lập rồi duyệt,
+    lệnh không có `wall_height` → tường theo tầng − sàn, số khách sửa bị bỏ; ghi chú gọi nhầm là "bộ chuẩn".
+
+Luồng chính cho sửa nốt hai lỗi trước khi build (KTJ-24 đụng yêu cầu "lệnh chạy đúng số khách sửa trên thẻ"): KTJ-24 thread
+đợt F1 (thẻ đã duyệt có chiều cao tường thì coi như lệnh có `wall_height`), KTJ-23 thread Test & sửa F1 (chỉ đọc "D…" / "a…"
+ngay sau tên mục, bỏ số bị phủ định, thêm "sâu" vào từ loại trừ của móng); rồi CI lượt 5 và soát lại lượt 5 ngắn.
