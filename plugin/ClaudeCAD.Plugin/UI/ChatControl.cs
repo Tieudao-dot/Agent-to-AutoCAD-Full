@@ -3433,8 +3433,7 @@ namespace ClaudeCAD.Plugin.UI
             _openConfirmButtons.Add(drop);
             row.Children.Add(go);
             row.Children.Add(edit);
-            if (!numbers) row.Children.Add(drop); // nâng cấp đợt I3: the parameter plan has two buttons (Làm theo kế hoạch / Sửa)
-            else _openConfirmButtons.Remove(drop);
+            row.Children.Add(drop); // KTI-31: three buttons on a parameter plan too (Làm theo kế hoạch / Sửa / Bỏ)
             row.Children.Add(answer);
             stack.Children.Add(row);
             PlaceCard(Card(stack, "plan"));
@@ -3447,10 +3446,11 @@ namespace ClaudeCAD.Plugin.UI
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-            void Cell(int r, int c, string text, bool head)
+            void Cell(int r, int c, string text, bool head, bool warn = false)
             {
                 var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 8, 1), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal };
-                Theme.Ref(t, TextBlock.ForegroundProperty, head ? Theme.Fg : (c == 2 ? Theme.MutedFg : Theme.Fg));
+                // KTI-03: a number Claude chose itself (no source) stands out
+                Theme.Ref(t, TextBlock.ForegroundProperty, head ? Theme.Fg : warn ? Theme.WarnFg : (c == 2 ? Theme.MutedFg : Theme.Fg));
                 Grid.SetRow(t, r);
                 Grid.SetColumn(t, c);
                 g.Children.Add(t);
@@ -3465,7 +3465,17 @@ namespace ClaudeCAD.Plugin.UI
                 g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Cell(++i, 0, r.Name, false);
                 Cell(i, 1, r.Value, false);
-                Cell(i, 2, r.Kind + ". " + r.Source, false);
+                Cell(i, 2, r.Source, false, r.Kind == ParamPlan.Claude); // Sửa KTI (I3): the label of the kind is the start of the source, made by the plugin
+                if (!string.IsNullOrEmpty(r.Note))
+                {
+                    // Claude's own words: apart from the source, marked as such
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    var n = new TextBlock { Text = Tr("ghi chú của Claude: ") + r.Note, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 8, 2) };
+                    Theme.Ref(n, TextBlock.ForegroundProperty, Theme.MutedFg);
+                    Grid.SetRow(n, ++i);
+                    Grid.SetColumn(n, 2);
+                    g.Children.Add(n);
+                }
             }
             var box = new StackPanel();
             var title = new TextBlock { Text = Tr("Thông số"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) };

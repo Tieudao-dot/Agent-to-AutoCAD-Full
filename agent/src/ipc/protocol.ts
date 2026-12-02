@@ -312,7 +312,8 @@ export interface UserMessage {
   /** The id of the card whose button sent this message (confirm_request.id): its handles are the ones approved. */
   confirm_id?: string;
   /** Sent by the "Làm" button of a plan card. */
-  plan?: 'approved';
+  /** 'approved' = "Làm" on a steps-only card; 'approved_numbers' = "Làm theo kế hoạch" on a card with a parameter table (KTI-19). */
+  plan?: 'approved' | 'approved_numbers';
   /** Echoed in turn_end. */
   turn_id?: string;
   /**
@@ -500,7 +501,7 @@ export function parsePluginMessage(value: unknown): PluginToSidecar {
         ...(m.edited === true ? { edited: true } : {}),
         ...(m.confirm === 'yes' || m.confirm === 'no' ? { confirm: m.confirm } : {}),
         ...(typeof m.confirm_id === 'string' && m.confirm_id && m.confirm_id.length <= 64 ? { confirm_id: m.confirm_id } : {}),
-        ...(m.plan === 'approved' ? { plan: 'approved' as const } : {}),
+        ...(m.plan === 'approved' || m.plan === 'approved_numbers' ? { plan: m.plan as 'approved' | 'approved_numbers' } : {}),
         ...(typeof m.turn_id === 'string' && m.turn_id ? { turn_id: m.turn_id.slice(0, 64) } : {}),
         ...(Array.isArray(m.skills)
           ? { skills: [...new Set(m.skills.filter((x: unknown): x is string => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(x)))] }

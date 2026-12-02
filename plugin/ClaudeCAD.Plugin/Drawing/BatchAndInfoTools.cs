@@ -41,7 +41,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 else failed++;
                 compact.Add(r);
             }
-            return new Dictionary<string, object>
+            var batch = new Dictionary<string, object>
             {
                 ["ok_count"] = ok,
                 ["error_count"] = failed,
@@ -49,6 +49,8 @@ namespace ClaudeCAD.Plugin.Drawing
                 ["handles"] = allHandles,
                 ["results"] = compact,
             };
+            ctx.Dispatcher.BatchNumbers?.Fill(batch); // nghi vấn 1 of the check of đợt I: numbers used + plan comparison in a batch too
+            return batch;
         }
 
         private static readonly Dictionary<int, string> UnitNames = new Dictionary<int, string>
