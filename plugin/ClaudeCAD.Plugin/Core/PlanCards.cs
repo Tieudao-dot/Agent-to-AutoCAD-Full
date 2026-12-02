@@ -30,6 +30,9 @@ namespace ClaudeCAD.Plugin.Core
 
         public bool HasTable(string id) { lock (_gate) return _withTable.Contains(id ?? ""); }
 
+        /// <summary>KTJ-06: the newest card (null: none).</summary>
+        public string Latest { get { lock (_gate) return _latest; } }
+
         public void Forget() { lock (_gate) { _withTable.Clear(); _latest = null; } }
     }
 }

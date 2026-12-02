@@ -3437,6 +3437,7 @@ namespace ClaudeCAD.Plugin.UI
                 go.IsEnabled = !blocked;
                 go.ToolTip = blocked ? Tr("Có số không dùng được: sửa ô tô đỏ trước") : Tr("Claude thực hiện đúng kế hoạch này");
             }));
+            if (numbers) lock (_openPlanEdits) _openPlanEdits[id] = editRows; // KTJ-06
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
             go = new Button { Content = numbers ? Tr("Làm theo kế hoạch") : Tr("Làm"), Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.SemiBold, ToolTip = Tr("Claude thực hiện đúng kế hoạch này") };
             var edit = new Button { Content = numbers ? Tr("Sửa") : Tr("Sửa kế hoạch"), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), ToolTip = numbers ? Tr("Gõ số cần đổi, Claude sửa bảng và hỏi lại") : Tr("Gõ điều cần đổi, Claude lập lại kế hoạch") };
@@ -3444,6 +3445,9 @@ namespace ClaudeCAD.Plugin.UI
             var answer = MutedText("");
             void Done(string kind, string label)
             {
+                // KTJ-06: an answered card's boxes can no longer be changed (whichever button answered it)
+                foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }
+                lock (_openPlanEdits) _openPlanEdits.Remove(id);
                 go.IsEnabled = edit.IsEnabled = drop.IsEnabled = false;
                 _openConfirmButtons.Remove(go);
                 _openConfirmButtons.Remove(edit);
@@ -3489,6 +3493,16 @@ namespace ClaudeCAD.Plugin.UI
             }
         }
 
+        /// <summary>KTJ-06: the boxes of the plan cards not answered yet.</summary>
+        private readonly Dictionary<string, List<PlanEditRow>> _openPlanEdits = new Dictionary<string, List<PlanEditRow>>(StringComparer.Ordinal);
+
+        /// <summary>KTJ-06: the user changed a value on this card and has not answered it (a typed yes must not approve the old numbers).</summary>
+        public bool PlanCardEdited(string id)
+        {
+            if (id == null) return false;
+            lock (_openPlanEdits) return _openPlanEdits.TryGetValue(id, out var rows) && rows.Any(r => r.Edited);
+        }
+
         private sealed class PlanEditRow
         {
             public ParamPlan.CardRow Row;
@@ -3497,6 +3511,8 @@ namespace ClaudeCAD.Plugin.UI
             public TextBlock Why;
             public ParamPlan.Check Check = new ParamPlan.Check();
             public bool Changed => Box.Text.Trim() != (Row.Value ?? "").Trim();
+            /// <summary>KTJ-06: Changed as of the last edit (read from any thread, without touching the box).</summary>
+            public volatile bool Edited;
         }
 
         /// <summary>
@@ -3566,6 +3582,7 @@ namespace ClaudeCAD.Plugin.UI
                 editRows.Add(er);
                 box.TextChanged += (s, e) =>
                 {
+                    er.Edited = er.Changed;
                     er.Check = er.Changed ? ParamPlan.CheckValue(r.Code, box.Text, L.IsEnglish) : new ParamPlan.Check { Number = r.Number };
                     bool bad = er.Check.Blocks || er.Check.OutOfRange;
                     Theme.Ref(box, Control.BorderBrushProperty, bad ? Theme.ErrorFg : suggested ? Theme.Accent : Theme.Border);

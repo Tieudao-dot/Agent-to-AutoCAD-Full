@@ -439,9 +439,18 @@ namespace ClaudeCAD.Plugin.Core
                 case "build_roof":
                 {
                     // KTI-09: a flat roof takes the flat slab, a sloped one the sloped slab, slope and overhang
-                    var type = Str(call, "type");
+                    // KTJ-04: no type = the tool's default (RoofLogic.Options.Type, hip), so the sloped numbers are the ones used
+                    string type;
+                    try { type = RoofLogic.NormalizeType(Str(call, "type")); } catch (ToolException) { type = null; } // the tool refuses it anyway
                     if (type == "flat") Drop("arch.roof_sloped_thickness", "arch.roof_slope", "arch.roof_overhang");
-                    else if (type == "gable" || type == "hip") Drop("arch.roof_flat_thickness");
+                    else if (type != null) Drop("arch.roof_flat_thickness");
+                    break;
+                }
+                case "build_stair":
+                {
+                    // KTJ-05: the gap between the two flights is only for a U stair (no type = straight, the tool's default)
+                    var type = Str(call, "type") ?? "straight";
+                    if (type != "u") Drop("arch.stair_gap");
                     break;
                 }
                 case "insert_library_block":
