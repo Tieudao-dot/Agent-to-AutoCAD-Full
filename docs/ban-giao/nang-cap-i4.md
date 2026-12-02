@@ -5,10 +5,8 @@
 
 ## Đang dở (cập nhật mỗi lần push)
 
-- A–E và 11 điểm người rà đã viết, commit c13c88f. Đối chiếu từng điểm: bảng "Đối chiếu 11 điểm". Test trợ lý đổi: bảng "Test trợ lý đổi".
-- Test tại máy xanh: lõi 1844, trợ lý 479, 3 target 0 lỗi.
-- CI lượt 1 run 46862767933 trên 1976cea đang chạy; lượt 2 sẽ chạy trên commit cuối.
-- Bước kế: chờ CI lượt 1, chạy lượt 2, ghi kết quả, báo cáo.
+- Không còn việc dở: A–E và 11 điểm người rà xong. CI lượt 2 run 46887257846 trên ba8591e xanh (trợ lý 479 `# fail 0`,
+  lõi 1844 / 1844 `Failed: 0`). Chờ người rà (thread đợt F2).
 
 **Lời chủ dự án (02/12):** "Hiển thị con số đề xuất, khách có thể sửa lại và update. Mọi thông số mà Claude suggest cho khách hàng đều
 phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
@@ -168,7 +166,9 @@ phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
   - thêm test `param_plan_approved` (gõ đồng ý sau thẻ của plugin / của Claude; nút; gõ sửa số; đồng ý cho câu hỏi khác);
   - test prompt.
 - Build `net48`, `net8.0-windows`, `net10.0-windows`: 0 lỗi.
-- CI: ghi ở báo cáo cuối.
+- CI (`release: false`):
+  - lượt 1, run **46862767933**, trên 1976cea: xanh (trợ lý 479 `# fail 0`, lõi 1840 / 1840);
+  - lượt 2, run **46887257846**, trên ba8591e (commit cuối; code c13c88f): xanh (trợ lý **479** `# fail 0`, lõi **1844 / 1844** `Failed: 0`).
 
 ## 6. Chưa kiểm
 
