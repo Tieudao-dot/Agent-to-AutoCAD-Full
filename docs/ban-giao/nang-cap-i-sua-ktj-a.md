@@ -30,7 +30,8 @@
 | `full/nang-cap-i-sua-ktj-b` (lần 3) | `ad541a2` | KTJ-14, 15 | `307b5ac` | Không xung đột. Lõi 1885, trợ lý 482, build 3 target 0 lỗi |
 | `full/nang-cap-i-sua-ktj-c` (lần 3) | `3cfcbea` | KTJ-18 | `f5fa321` | Không xung đột |
 | `full/nang-cap-i-sua-ktj-b` (lần 4) | `dc0dddb` | KTJ-20 | `fd87955` | Xung đột ở `NangCapIGopI4I5Tests.cs` (hai bên cùng thêm test cuối file): giữ cả hai. Lõi 1916 |
-| `full/nang-cap-i-sua-ktj-b` (lần 5) | `812b801` | KTJ-22 | (commit này) | Không xung đột. Lõi 1944, trợ lý 482, build 3 target 0 lỗi |
+| `full/nang-cap-i-sua-ktj-b` (lần 5) | `812b801` | KTJ-22 | `a6b2e1c` | Không xung đột. Lõi 1944, trợ lý 482, build 3 target 0 lỗi |
+| `full/nang-cap-i-sua-ktj-b` (lần 6) | `548ea74` | KTJ-23 | (commit gộp lượt 5) | Không xung đột. Lõi 1955, trợ lý 482, build 3 target 0 lỗi |
 
 ## 3. Con số chờ chủ dự án duyệt
 
@@ -46,5 +47,5 @@
 - Sau sửa KTJ-12: run 46898818764 trên `098eea7`.
 - Lượt chung sau gộp KTJ-13 → 17: run 46900086385 trên `307b5ac`.
 - Sau KTJ-19 + gộp KTJ-18, 20: run 46903070345 trên `fd87955`.
-- Lượt 4: run 46905862206 trên `a6b2e1c`.
+- Lượt 4: run 46905862206 trên `a6b2e1c`, xanh.
 - Lượt 5 (KTJ-24 + KTJ-23): *(ghi khi có)*
