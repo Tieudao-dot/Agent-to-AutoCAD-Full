@@ -1364,7 +1364,7 @@ namespace ClaudeCAD.Plugin.UI
             foreach (var f in (string[])e.Data.GetData(DataFormats.FileDrop))
             {
                 // nâng cấp đợt I5: a document dragged into the chat is the user's own choice: its path goes in the message, Claude reads it without a card
-                if (Core.DocumentAccess.IsDocumentFile(f)) { InsertAtCaret("\"" + ChatAttachments.UserFile(f) + "\" "); continue; }
+                if (Core.DocumentAccess.IsDocumentFile(f)) { InsertAtCaret("\"" + ChatAttachments.StageUserFile(f) + "\" "); continue; } // KTJ-08: the user's file once the message is sent
                 if (!ImageAttachment.IsImageFile(f)) continue;
                 try { AddImage(ImageAttachment.FromFile(f)); }
                 catch (Exception ex) { AddNote(Tr("Không đọc được ảnh {0}: {1}", System.IO.Path.GetFileName(f), ex.Message), true); }

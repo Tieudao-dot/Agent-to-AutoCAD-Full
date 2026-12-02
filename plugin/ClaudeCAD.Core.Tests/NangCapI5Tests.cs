@@ -24,7 +24,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Equal(DocumentAccess.Reason.Attached, DocumentAccess.Decide(@"D:\Tai lieu\QuyDinh.pdf", true, null, false)); // unsaved drawing too
             // the palette inserts the path of a dragged document in the message and remembers it as the user's own
             var drop = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs");
-            Assert.Contains("if (Core.DocumentAccess.IsDocumentFile(f)) { InsertAtCaret(\"\\\"\" + ChatAttachments.UserFile(f) + \"\\\" \"); continue; }", drop);
+            Assert.Contains("if (Core.DocumentAccess.IsDocumentFile(f)) { InsertAtCaret(\"\\\"\" + ChatAttachments.StageUserFile(f) + \"\\\" \"); continue; }", drop); // Sửa KTJ-08: staged until the message is sent
             Assert.True(DocumentAccess.IsDocumentFile(@"C:\a\B.PDF"));
             Assert.True(DocumentAccess.IsDocumentFile(@"C:\a\b.xlsx"));
             Assert.False(DocumentAccess.IsDocumentFile(@"C:\a\b.dwg"));

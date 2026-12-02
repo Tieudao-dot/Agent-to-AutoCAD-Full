@@ -607,6 +607,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Ảnh (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff"] = "Images (*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif)|*.png;*.jpg;*.jpeg;*.bmp;*.gif;*.tif;*.tiff",
             ["Không đọc được ảnh {0}: {1}"] = "Could not read the image {0}: {1}",
             ["Đọc file: {0}"] = "Read the file: {0}", // Test & sửa I5 (I5T-03)
+            ["Cậu không cho đọc file {0}: trong đoạn chat này plugin không đọc file đó bằng lệnh nào."] = "You did not allow reading {0}: no tool of the plugin reads that file in this chat.", // Sửa KTJ-09
             ["Tối đa 5 ảnh mỗi tin nhắn."] = "At most 5 images per message.",
             [" trên {0} layer"] = " on {0} layers",
             ["Kèm {0} đối tượng đang chọn{1} ({2})"] = "With {0} selected objects{1} ({2})",

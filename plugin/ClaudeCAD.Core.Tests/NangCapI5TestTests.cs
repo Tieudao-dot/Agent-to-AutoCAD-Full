@@ -39,7 +39,8 @@ namespace ClaudeCAD.Core.Tests
             // propose with the dragged path finds the same copy
             Assert.Contains("file = LocalCopyOfDragged(file, tool); // I5T-02", tools);
             // the copy is in the chat's own folder: read without a card
-            Assert.Contains("|| TraceLogic.IsInside(path, AttachmentFolder());", tools);
+            // Sửa KTJ-08: the copy is registered as this chat's file (not the whole chat folder)
+            Assert.Contains("return UI.ChatAttachments.UserFile(UI.ChatAttachments.CopyForTrace(path));", tools);
             // a path Claude only typed keeps the network rule (KFG)
             Assert.NotNull(TraceLogic.PathRefusal(@"\\server\share\QuyDinh.pdf", @"C:\DuAn\a.dwg", false, false, "company_numbers"));
         }
