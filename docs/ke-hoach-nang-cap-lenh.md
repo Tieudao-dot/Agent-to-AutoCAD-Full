@@ -307,4 +307,5 @@ chính đưa. Nhóm 2 (tự cập nhật, thống kê mức dùng, bản dùng t
 | Bước | Thread | Nhánh | Trạng thái |
 | --- | --- | --- | --- |
 | I1 viết | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i1` | Giao 02/12 |
-| I2 viết | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i2` | Giao 02/12 |
+| I2 viết | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i2` | **Xong 02/12 11h34:** `ArchNumbers` 40 số, số trước = sau; code `6b49622`, CI 46809235307 xanh (`# fail 0`, lõi 1728, trợ lý 467). Bàn giao: `docs/ban-giao/nang-cap-i2.md` |
+| I2 rà | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i2-test` | **Xong 02/12 11h35:** 40 số khớp `f94e2e2`; sửa 2 lỗi (danh mục đổi được lúc chạy, tên số chưa có tiếng Anh), thêm 4 test; `9b8a198`, CI 46810219258 xanh (`# fail 0`, lõi 1732, trợ lý 467). Để lại cho I3: skill gợi ý sàn 120, tường 80–400, khác mặc định lệnh (150, 50–600) |
