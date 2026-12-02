@@ -1,7 +1,7 @@
 # Báo cáo đợt I4 + I5 (02/12/2026): thẻ thông số sửa được + hỏi trước khi đọc file
 
 *Luồng chính viết. Code chốt `full/nang-cap-i-tong-the` @ `e27ceab` (đầu nhánh `3870526` chỉ thêm tài liệu). Bộ cài thử
-bản 9: xem mục 2.*
+bản 9: `full/ban-thu-noi-bo` @ `7d04be6`, CI 46911488487.*
 
 ## 1. Kết quả
 
@@ -25,9 +25,13 @@ Mọi thông số mà Claude suggest cho khách hàng đều phải nhấn rõ �
 
 ## 2. Bộ cài thử bản 9
 
-*(điền khi thread Bộ cài thử nội bộ báo xong: commit, run CI, tên + kích thước artifact, link tải)*
-
-Giữ như bản 8: bỏ qua kích hoạt, gói Full, **không hết hạn**, chỉ dùng nội bộ.
+- Tải (cần đăng nhập GitHub): [trang CI bản 9](https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46911488487),
+  mục **Artifacts**, file `AgentToAutoCADFull-ThuNoiBo-nang-cap-9-0.9.4` (141,7 MB, GitHub giữ tới 02/03/2027). Thread
+  Lưu trữ bộ cài cũng có link và cách cài.
+- Nguồn: `full/ban-thu-noi-bo` @ `7d04be6` (gộp `full/nang-cap-i-tong-the` @ `3870526`, code `e27ceab`).
+- CI 46911488487 xanh, tớ tự đọc log: trợ lý `# pass 482 / # fail 0`, lõi `Failed: 0, Passed: 1963`. GitHub cấp được
+  link tải (đã thử: trả về chuyển hướng tới máy chủ lưu file). Tớ không tự tải file về được vì mạng ở máy tớ chặn máy chủ đó.
+- Giữ như bản 8: bỏ qua kích hoạt, gói Full, **không hết hạn**, chỉ dùng nội bộ.
 
 ## 3. Việc cậu cần làm
 
@@ -97,7 +101,7 @@ Giữ như bản 8: bỏ qua kích hoạt, gói Full, **không hết hạn**, ch
 
 ## 7. Thời gian và chi phí
 
-- 17h25 giao việc → ~22h05 chốt code. Có ~2 giờ 15 phút đứng vì hết hạn mức ngày (17h45 → 20h00), nên thời gian làm thật
+- 17h25 giao việc → ~22h05 chốt code → 22h16 có bộ cài bản 9. Có ~2 giờ 15 phút đứng vì hết hạn mức ngày (17h45 → 20h00), nên thời gian làm thật
   khoảng 2 giờ 25 phút. Ước lượng ban đầu 5–6 giờ.
 - Chi phí các thread (từ mốc đầu đợt, theo `get_session`): thread đợt F1 ~$45, Test & sửa F1 ~$39, đợt F2 ~$16 (mốc
   đầu là số thread tự báo), kiểm tra độc lập ~$14, bộ cài ~$8 (ước) → **~$122** (ước $100–150). Luồng chính ~$32.
