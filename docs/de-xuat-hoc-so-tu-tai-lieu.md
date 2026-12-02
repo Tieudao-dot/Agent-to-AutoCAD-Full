@@ -50,6 +50,53 @@
 - **Tài liệu ghi hai số khác nhau cho một mục:** hiện cả hai, khách chọn.
 - **Trách nhiệm:** số do khách duyệt. Plugin ghi bộ số nào đã dùng trên kết quả (bảng thép, bảng ống…) để truy lại.
 
+## 3b. Quy tắc: kế hoạch thông số trước khi làm (chủ dự án yêu cầu 02/12/2026)
+
+Khi khách giao một việc, Claude suy nghĩ xong thì **chưa vẽ ngay**. Claude đưa ra **kế hoạch thông số** để khách xác nhận, rồi
+mới làm.
+
+**Kế hoạch gồm:**
+- việc sẽ làm, tóm tắt 1–2 dòng;
+- mọi thông số sẽ dùng. Mỗi số ghi **nguồn**: lấy từ đâu, tài liệu nào, trang nào.
+
+Ví dụ khi khách gõ "vẽ thép dầm D1 220 × 400, nhịp 5 m, 2Ø16 dưới, 2Ø14 trên":
+
+| Thông số | Giá trị | Nguồn |
+| --- | --- | --- |
+| Tiết diện dầm | 220 × 400 | Khách nói trong chat |
+| Nhịp | 5000 mm | Khách nói trong chat |
+| Thép dưới / trên | 2Ø16 / 2Ø14 | Khách nói trong chat |
+| Lớp bảo vệ | 30 mm | Bộ số "ABC 2026" ← `Quy dinh cong ty ABC.pdf`, tr. 4: "Lớp bê tông bảo vệ cốt thép dầm 30mm" |
+| Neo thép gân | 30d | Mặc định plugin (chủ dự án duyệt 26/11, TCVN 5574) |
+| Đai | Ø6a150 hai đầu, a200 giữa | Claude chọn vì khách chưa nói (mặc định plugin) |
+| Khe hở thép dưới | ≥ max(d, 25 mm) | Mặc định plugin (TCVN 5574:2018, duyệt 27/11) |
+
+**Các loại nguồn:**
+1. **Khách nói trong chat.**
+2. **Bộ số của khách:** ghi tên bộ, tên file tài liệu, số trang, câu gốc.
+3. **Chuẩn công ty học từ bản vẽ mẫu:** ghi tên bộ chuẩn, tên file bản vẽ mẫu.
+4. **Đọc từ bản vẽ đang mở:** vd cao độ sàn, kích thước phòng; ghi đọc từ đối tượng nào, layer nào.
+5. **Mặc định plugin:** ghi nếu theo tiêu chuẩn (vd TCVN 5574).
+6. **Claude tự chọn hoặc tự suy ra** khi không nguồn nào nói tới: đánh dấu rõ, để khách soát kỹ dòng đó trước.
+
+**Xác nhận:**
+- Kế hoạch hiện như thẻ xác nhận, có hai nút **Làm theo kế hoạch** / **Sửa**.
+- Khách đổi số bằng cách gõ ("lớp bảo vệ 25"). Claude cập nhật bảng, hỏi lại một lần rồi mới làm.
+- Gõ tay để đồng ý vẫn theo luật xác nhận gõ tay đã có: chỉ câu đồng ý ngắn, rõ mới tính.
+
+**Sau khi làm:** kết quả (bảng thép, bảng ống, ghi chú trên bản vẽ) ghi kèm nguồn chính, vd "Lớp bảo vệ 30 mm theo bộ số ABC
+2026", để kỹ sư truy lại được.
+
+**Khi nào được bỏ qua bước hỏi** (đề xuất, chờ chủ dự án chốt ở mục 4):
+- việc không dùng số mặc định nào: mọi số đều do khách nói, hoặc là lệnh không có thông số như xóa, đổi layer, phóng to;
+- việc chỉ đọc: soát lỗi, thống kê, đo;
+- khách tắt trong ⚙ ("Luôn hỏi kế hoạch thông số": **bật mặc định**).
+
+Lệnh có sửa / xóa nhiều đối tượng vẫn qua thẻ xác nhận như hiện nay.
+
+**Chi phí cho khách:** thêm một lượt hỏi đáp mỗi việc, chậm vài giây, tốn thêm ít token. Đổi lại, khách không bị vẽ sai số mà
+không biết.
+
 ## 4. Cần chủ dự án chốt trước khi làm
 
 1. Làm nhóm nào trước. Đề xuất: **kết cấu + ống + hạ tầng** (số đã gom sẵn, khách kỹ thuật cần nhất).
@@ -57,6 +104,10 @@
    liệu) không. Đề xuất: **gộp**, khách chỉ quản lý một thứ.
 3. Gói nào được dùng. Đề xuất: **mọi gói**, mỗi gói chỉ thấy nhóm số của lệnh mình có.
 4. Số tối đa bộ số mỗi máy; khoảng hợp lý của từng mục. Thread sẽ đưa danh sách để cậu duyệt.
+5. Quy tắc kế hoạch thông số (mục 3b):
+   - áp cho **mọi lệnh có số mặc định**, kể cả khi khách chưa có bộ số nào (đề xuất), hay chỉ khi đang dùng bộ số;
+   - danh sách trường hợp được bỏ qua bước hỏi;
+   - có cho khách tắt trong ⚙ không (đề xuất: cho tắt, mặc định bật).
 
 ## 5. Ước công
 
@@ -64,5 +115,8 @@
 | --- | --- | --- |
 | 1 | Bộ số + bảng duyệt + đọc tài liệu cho **kết cấu, ống, hạ tầng**; gộp với chuẩn công ty H4 | khoảng 2 giờ, $40–60 (viết + rà + kiểm tra độc lập) |
 | 2 | Gom và đưa **kích thước 3D kiến trúc** (đợt A → F) vào bộ số | khoảng 1,5–2 giờ, $30–50 |
+| Cùng bước 1 | **Kế hoạch thông số + nguồn** (mục 3b): lời dặn Claude, thẻ kế hoạch, ghi nguồn trên kết quả, ô bật / tắt trong ⚙. Mỗi lệnh có số mặc định khai báo số nào lấy nguồn nào; bước 1 làm cho kết cấu, ống, hạ tầng, bước 2 làm tiếp cho 3D kiến trúc | thêm khoảng 1 giờ, $20–30 |
+
+Tổng ước cả hai bước: khoảng 4,5–5 giờ, $90–140.
 
 Chưa thử trên AutoCAD thật thì vẫn chỉ là bản thử, như các đợt trước.
