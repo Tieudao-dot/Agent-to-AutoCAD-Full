@@ -84,8 +84,9 @@ bài thử).
 
 ## 7. CI
 
-- CI của người viết (run 46809235307 trên `6b49622`): đang chạy lúc rà; luồng chính theo dõi.
-- CI nhánh rà: ghi khi có kết quả.
+- CI của người viết: run 46809235307 trên `6b49622`, **xanh**.
+- CI nhánh rà, lượt 1: run 46810219258 trên `9b8a198`, **xanh**. Log có `# pass 467` / `# fail 0` và lõi `Failed: 0, Passed: 1732`.
+  Commit này chỉ thêm dòng kết quả CI vào tài liệu, không chạy CI lại.
 
 ## 8. Chưa kiểm được
 
