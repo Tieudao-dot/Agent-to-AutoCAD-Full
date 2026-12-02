@@ -359,7 +359,7 @@ namespace ClaudeCAD.Core.Tests
         {
             // Test & sửa H9: a drawn text stays Vietnamese in both languages, so Tr is allowed only in the files that show the
             // palette (the list above) and in the self-test / tool labels; a new Tr in drawing code fails here
-            var allowed = new HashSet<string>(Translated.Concat(new[] { "SelfTest.cs", "UI/ToolLabels.cs", "Core/Lang.cs" }).Select(r => r.Replace('/', Path.DirectorySeparatorChar)));
+            var allowed = new HashSet<string>(Translated.Concat(new[] { "SelfTest.cs", "UI/ToolLabels.cs", "Core/Lang.cs", "Core/ArchNumbers.cs" }).Select(r => r.Replace('/', Path.DirectorySeparatorChar)));
             var found = PluginFiles()
                 .Select(f => f.Substring(Plugin.Length).TrimStart(Path.DirectorySeparatorChar))
                 .Where(rel => !allowed.Contains(rel) && Regex.IsMatch(File.ReadAllText(Path.Combine(Plugin, rel)), "\\b(L\\.)?Tr\\("))

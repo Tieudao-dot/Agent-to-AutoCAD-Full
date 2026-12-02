@@ -91,21 +91,38 @@ namespace ClaudeCAD.Plugin.Core
 
         // ------------------------------------------------------------ the catalogue
 
+        /// <summary>
+        /// One catalogue entry. Test & sửa I2: read-only (fields set once in the constructor), so nothing can change a default or a
+        /// range while the plugin runs; the tools read the constants above, đợt I3 reads these.
+        /// </summary>
         public sealed class Item
         {
             /// <summary>Stable code ("arch.wall_height"), the key of a company standard.</summary>
-            public string Code;
-            public string Group, Name, Unit, Description;
-            public double Default, Min, Max;
+            public readonly string Code;
+            /// <summary>Vietnamese, as kept in a company standard; shown through Tr (ShownGroup, ShownName, ShownUnit).</summary>
+            public readonly string Group, Name, Unit;
+            /// <summary>Words to look for in a user's (Vietnamese) documents; not shown, not translated.</summary>
+            public readonly string Description;
+            public readonly double Default, Min, Max;
             /// <summary>Where the tools read it (the old name kept for them).</summary>
-            public string UsedIn;
+            public readonly string UsedIn;
+
+            internal Item(string code, string group, string name, string unit, double def, double min, double max, string used, string desc)
+            {
+                Code = code; Group = group; Name = name; Unit = unit; Default = def; Min = min; Max = max; UsedIn = used; Description = desc;
+            }
+
+            /// <summary>The texts the palette shows, in the palette language (nâng cấp đợt H9).</summary>
+            public string ShownGroup => L.Tr(Group);
+            public string ShownName => L.Tr(Name);
+            public string ShownUnit => L.Tr(Unit);
         }
 
         private static Item I(string code, string group, string name, string unit, double def, double min, double max, string used, string desc) =>
-            new Item { Code = code, Group = group, Name = name, Unit = unit, Default = def, Min = min, Max = max, UsedIn = used, Description = desc };
+            new Item(code, group, name, unit, def, min, max, used, desc);
 
         /// <summary>Every number above with its proposed sensible range (min – max, waiting for the owner).</summary>
-        public static readonly IReadOnlyList<Item> Items = new List<Item>
+        public static readonly IReadOnlyList<Item> Items = Array.AsReadOnly(new[]
         {
             I("arch.wall_height", "Tầng, tường, sàn", "Chiều cao tường một tầng", "mm", WallHeight, 2700, 4500, "FloorPlanLogic.DefaultWallHeight (build_3d_from_plan)", "chiều cao tầng, chiều cao thông thủy, cao độ tầng"),
             I("arch.slab_thickness", "Tầng, tường, sàn", "Chiều dày sàn", "mm", SlabThickness, 100, 250, "FloorPlanLogic.DefaultSlabThickness (build_3d_from_plan)", "chiều dày sàn bê tông cốt thép, bản sàn"),
@@ -153,7 +170,7 @@ namespace ClaudeCAD.Plugin.Core
 
             I("arch.beam_width", "Dầm", "Bề rộng dầm", "mm", BeamWidth, 200, 400, "Solid3Logic.DefaultBeamWidth (build_beam)", "bề rộng dầm, tiết diện dầm"),
             I("arch.beam_height", "Dầm", "Chiều cao dầm", "mm", BeamHeight, 300, 800, "Solid3Logic.DefaultBeamHeight (build_beam)", "chiều cao dầm, tiết diện dầm"),
-        };
+        });
 
         /// <summary>The catalogue entry of a code, null when there is none.</summary>
         public static Item Find(string code) => Items.FirstOrDefault(x => string.Equals(x.Code, code, StringComparison.Ordinal));

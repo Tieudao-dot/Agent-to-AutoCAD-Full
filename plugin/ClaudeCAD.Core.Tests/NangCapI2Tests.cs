@@ -137,4 +137,86 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains($"DefaultBeamWidth: {ArchNumbers.BeamWidth},", s3);
         }
     }
+    /// <summary>
+    /// Test & sửa I2 (docs/ban-giao/nang-cap-i2-test.md): the catalogue cannot change while the plugin runs, its shown texts have their
+    /// English, and the 3D skill quotes the same defaults. L.Lang is changed here, so this class is in the "Lang" collection.
+    /// </summary>
+    [Collection("Lang")]
+    public class NangCapI2TestTests
+    {
+        private static string Src(params string[] parts) =>
+            File.ReadAllText(Path.GetFullPath(Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", ".." }.Concat(parts).ToArray())));
+
+        [Fact]
+        public void Nothing_in_ArchNumbers_can_be_changed_while_the_plugin_runs()
+        {
+            var t = typeof(ArchNumbers);
+            foreach (var f in t.GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static))
+                Assert.True(f.IsLiteral || f.IsInitOnly, f.Name + " is const or readonly");
+            foreach (var f in typeof(ArchNumbers.Item).GetFields(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance))
+                Assert.True(f.IsInitOnly, "Item." + f.Name + " is readonly");
+            Assert.Empty(typeof(ArchNumbers.Item).GetProperties().Where(p => p.CanWrite));
+            Assert.Empty(typeof(ArchNumbers.Item).GetConstructors()); // no public constructor: entries come only from the catalogue
+            // the list itself cannot be added to, emptied or overwritten (a cast back to IList is refused)
+            var list = (IList<ArchNumbers.Item>)ArchNumbers.Items;
+            Assert.True(list.IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => list[0] = list[1]);
+            Assert.Throws<NotSupportedException>(() => list.Clear());
+            Assert.Equal(40, ArchNumbers.Items.Count);
+        }
+
+        [Fact]
+        public void Units_are_mm_degrees_or_risers()
+        {
+            foreach (var i in ArchNumbers.Items)
+                Assert.Contains(i.Unit, new[] { "mm", "°", "bậc" });
+            Assert.Equal("°", ArchNumbers.Find("arch.roof_slope").Unit);
+            Assert.Equal("bậc", ArchNumbers.Find("arch.stair_max_risers").Unit);
+            // every range starts above zero
+            foreach (var i in ArchNumbers.Items) Assert.True(i.Min > 0, i.Code);
+        }
+
+        [Fact]
+        public void The_shown_names_follow_the_palette_language_and_the_stored_ones_stay_vietnamese()
+        {
+            var before = L.Lang;
+            try
+            {
+                foreach (var i in ArchNumbers.Items)
+                    foreach (var t in new[] { i.Group, i.Name, i.Unit })
+                        if (System.Text.RegularExpressions.Regex.IsMatch(t, "[^\\x00-\\x7F°×]")) Assert.True(L.HasEnglish(t), i.Code + ": " + t);
+                var wall = ArchNumbers.Find("arch.wall_height");
+                L.Lang = L.Vi;
+                Assert.Equal("Chiều cao tường một tầng", wall.ShownName);
+                L.Lang = L.En;
+                Assert.Equal("Wall height of a storey", wall.ShownName);
+                Assert.Equal("Storeys, walls, slabs", wall.ShownGroup);
+                Assert.Equal("risers", ArchNumbers.Find("arch.stair_max_risers").ShownUnit);
+                Assert.Equal("mm", wall.ShownUnit);
+                // what a company standard keeps (and đợt I3 matches) is the Vietnamese, whatever the language
+                Assert.Equal("Chiều cao tường một tầng", wall.Name);
+            }
+            finally { L.Lang = before; }
+        }
+
+        [Fact]
+        public void The_3d_skill_quotes_the_same_defaults()
+        {
+            // skills/ve-3d-kien-truc tells Claude the defaults in words; a change in ArchNumbers must change it too
+            var k = Src("skills", "ve-3d-kien-truc", "SKILL.md");
+            string N(double v) => v.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            Assert.Contains($"mặc định cao **{N(ArchNumbers.RailingHeight)}**", k);
+            Assert.Contains($"{N(ArchNumbers.RailingRailSize)} × {N(ArchNumbers.RailingRailSize)}, trụ {N(ArchNumbers.RailingPostSize)} × {N(ArchNumbers.RailingPostSize)} cách ≤ {N(ArchNumbers.RailingPostSpacing)}, song {N(ArchNumbers.RailingBarSize)} × {N(ArchNumbers.RailingBarSize)}", k);
+            Assert.Contains($"tấm kính {N(ArchNumbers.RailingPanelThickness)}", k);
+            Assert.Contains($"mặc định {N(ArchNumbers.BeamWidth)} × {N(ArchNumbers.BeamHeight)}", k);
+            Assert.Contains($"cao bậc {N(ArchNumbers.StairRiser)}", k);
+            Assert.Contains($"rộng bậc {N(ArchNumbers.StairTread)}, vế rộng {N(ArchNumbers.StairWidth)}", k);
+            Assert.Contains($"bản thang {N(ArchNumbers.StairWaist)}", k);
+            Assert.Contains($"chữ U {N(ArchNumbers.StairGap)}", k);
+            Assert.Contains($"tay vịn {N(ArchNumbers.StairRailHeight)} + trụ", k);
+            Assert.Contains($"dày {N(ArchNumbers.RoofFlatThickness)}, mặc định không đua", k);
+            Assert.Contains($"Mái dốc mặc định {N(ArchNumbers.RoofSlopeDeg)}°, bản mái {N(ArchNumbers.RoofSlopedThickness)}, đua {N(ArchNumbers.RoofOverhang)}", k);
+            Assert.Contains($"(mặc định {N(ArchNumbers.DoorWidth)})", k);
+        }
+    }
 }
