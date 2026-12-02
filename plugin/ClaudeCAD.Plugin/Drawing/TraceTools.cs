@@ -269,6 +269,8 @@ namespace ClaudeCAD.Plugin.Drawing
             catch (Exception) { }
             var refusal = TraceLogic.PathRefusal(path, drawing, network, same, tool);
             if (refusal != null) throw ToolException.Invalid(refusal);
+            // Sửa KTJ-09: a file the user refused on a "Cho phép đọc file" card is read by no tool in this chat (company_numbers asks again)
+            if (tool != "company_numbers" && DocumentAccess.IsRefused(path)) throw ToolException.Invalid(DocumentAccess.RefusedMessage(tool, path));
         }
 
         /// <summary>A path on a mapped network drive (also written "\\?\Z:\…").</summary>

@@ -456,7 +456,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.DoesNotContain("CompanyNumbers.Save(", src); // the tool never saves: only "Lưu" on the card does
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
             Assert.Contains("CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now, refused)", ctl); // Test & sửa I1: + the numbers refused (hard limits)
-            Assert.Contains("DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool)", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs")); // Test & sửa I1: inside CompanyNumbers.Pin()
+            Assert.Contains("DrawingService.WithNumbersNote(ExecuteOnMain(def, run, fixedFrame), tool)", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs")); // Test & sửa I1: inside CompanyNumbers.Pin()
             Assert.Contains("CompanyNumbers.LoadActive(DrawingService.CompanyRoot)", Src("plugin", "ClaudeCAD.Plugin", "PluginApp.cs"));
             Assert.Contains("[\"company_numbers\"] = \"Bộ chuẩn công ty: số\"", Src("plugin", "ClaudeCAD.Plugin", "UI", "ToolLabels.cs"));
             Assert.Contains("company_numbers", Src("plugin", "ClaudeCAD.Plugin", "Core", "Ucs.cs"));

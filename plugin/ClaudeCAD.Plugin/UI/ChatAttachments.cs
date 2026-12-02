@@ -53,6 +53,38 @@ namespace ClaudeCAD.Plugin.UI
             return path;
         }
 
+        // Sửa KTJ-08: a document dragged into the message box is only staged; it becomes the user's file when the message holding its
+        // path is really sent (dragged then deleted, or never sent: not the user's file)
+        private static readonly System.Collections.Generic.HashSet<string> Staged = new System.Collections.Generic.HashSet<string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Sửa KTJ-08: a document dragged into the message box (its path is inserted; nothing is remembered yet).</summary>
+        public static string StageUserFile(string path)
+        {
+            if (string.IsNullOrWhiteSpace(path)) return null;
+            lock (UserFiles) Staged.Add(Key(path));
+            return path;
+        }
+
+        /// <summary>
+        /// Sửa KTJ-08: the user's message is sent: the staged documents whose path it holds are the user's files of this chat.
+        /// KTJ-16: only those leave the staged list; the others stay (still in the message box, sent later).
+        /// </summary>
+        public static void CommitStaged(string sentText)
+        {
+            var t = (sentText ?? "").Replace('/', '\\');
+            lock (UserFiles)
+            {
+                foreach (var f in Staged.Where(f => t.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0).ToList())
+                {
+                    UserFiles.Add(f);
+                    Staged.Remove(f);
+                }
+            }
+        }
+
+        /// <summary>Sửa KTJ-08: Chat mới / another drawing's chat: the files the user gave belong to the chat they were sent in.</summary>
+        public static void ForgetUserFiles() { lock (UserFiles) { UserFiles.Clear(); Staged.Clear(); } }
+
         /// <summary>The user attached this very file in the chat (a network file is then allowed, through its local copy).</summary>
         public static bool IsUserFile(string path)
         {

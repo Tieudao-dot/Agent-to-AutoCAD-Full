@@ -666,7 +666,7 @@ namespace ClaudeCAD.Plugin.Core
             }
         }
 
-        public static void ForgetUserMessages() { lock (_userMessages) { _userMessages.Clear(); _chatPictures = 0; } }
+        public static void ForgetUserMessages() { lock (_userMessages) { _userMessages.Clear(); _chatPictures = 0; } DocumentAccess.Forget(); } // I5: files allowed on cards, for this chat only
 
         private static int _chatPictures;
         /// <summary>KTI-11: pictures the user sent in this chat (a number "read from a picture" without a file needs one).</summary>
@@ -765,6 +765,25 @@ namespace ClaudeCAD.Plugin.Core
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Test &amp; sửa I4 (I4T-01): the unit written after EVERY place the quote has this number ("" when none), so a caller can ask
+        /// for a number written with its unit ("3,3 m", "12 cm") and not count a bare "3" of "nhà 3 tầng".
+        /// </summary>
+        public static List<string> UnitsAfterNumber(string quote, double v)
+        {
+            var list = new List<string>();
+            var q = quote ?? "";
+            foreach (Match m in NumberToken.Matches(q))
+            {
+                bool hit = ReadingsOf(m.Value).Any(x => Near(x, v));
+                if (!hit && m.Value.IndexOfAny(new[] { ' ', ' ' }) >= 0) hit = m.Value.Split(' ', ' ').Any(part => ReadingsOf(part).Any(x => Near(x, v)));
+                if (!hit) continue;
+                var after = Regex.Match(q.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
+                list.Add(after.Success ? after.Groups[1].Value.ToLowerInvariant() : "");
+            }
+            return list;
         }
 
         private static readonly HashSet<string> ComparableUnits = new HashSet<string>(StringComparer.Ordinal) { "mm", "cm", "m", "km", "%", "‰", "deg", "d" };

@@ -4,7 +4,7 @@
 
 - *Gom các bảng "Con số chờ chủ dự án duyệt" và "Quyết định tự chọn" của I1, I2, I3 và các bản rà.*
 - *Mỗi số đã soát với code:*
-  - *bảng 97 mục (mục 3) dựng từ chính danh mục trong plugin;*
+  - *bảng 98 mục (mục 3) dựng từ chính danh mục trong plugin;*
   - *test `Dot_i_cho_duyet_matches_the_code` đỏ khi bảng lệch code.*
 - *Nguồn: `docs/ban-giao/nang-cap-i1.md`, `nang-cap-i1-test.md`, `nang-cap-i2.md`, `nang-cap-i2-test.md`, `nang-cap-i3.md`,
   `nang-cap-i3-test.md`.*
@@ -16,17 +16,17 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 
 | # | Điểm | Khách thấy gì | Đề xuất | Nguồn |
 | --- | --- | --- | --- | --- |
-| 1 | **Khoảng hợp lý** của 97 mục (56 kết cấu / ống / hạ tầng + 41 kiến trúc), mục 3 | Số đọc từ tài liệu nằm ngoài khoảng: tô đỏ trên thẻ duyệt, không tự tích; khách vẫn tích được | Như bảng | I1, I2 |
+| 1 | **Khoảng hợp lý** của 98 mục (56 kết cấu / ống / hạ tầng + 42 kiến trúc), mục 3 | Số đọc từ tài liệu nằm ngoài khoảng: tô đỏ trên thẻ duyệt, không tự tích; khách vẫn tích được | Như bảng | I1, I2 |
 | 2 | **Giới hạn cứng** = nửa cận dưới – gấp đôi cận trên của khoảng; riêng mục kiến trúc có giới hạn của lệnh thì lấy giới hạn của lệnh | Số ngoài giới hạn: thẻ không cho lưu; số trong file nhập / sửa tay vượt giới hạn thì lệnh dùng mặc định | ½ – 2× | I1-test, I3 |
-| 3 | **Không chặn cứng lệnh** khi chưa duyệt kế hoạch thông số: chỉ nhắc Claude kể số + nguồn và hỏi lại | Khách nói "làm luôn" thì Claude làm, sau đó kể số đã dùng | Chỉ nhắc (chặn cứng: ~nửa ngày, rủi ro chặn nhầm batch / macro) | I3 §5 |
+| 3 | **Claude quên đưa kế hoạch thông số** *(chủ dự án chốt 02/12 ~17h20, điểm 1 của báo cáo)*: plugin tự hiện thẻ, khách duyệt hoặc sửa xong mới vẽ. Đã làm ở **I4**: lệnh có số mặc định chưa duyệt bị từ chối, thẻ hiện, Claude chạy lại sau khi khách duyệt; batch một thẻ cho cả batch | Số Claude đề xuất in đậm, ghi "số đề xuất, cậu sửa được"; khách sửa ngay trên thẻ, tích "Dùng số này cho các lần sau" thì lưu vào bộ chuẩn | Đã chốt | I3 §5, I4 |
 | 4 | **Block cửa đã có trong bản vẽ giữ nguyên**, block mới mang tên theo cỡ (vd `CUA-SO-1200x200`) | Bảng thống kê block / dự toán có hai dòng cho hai cỡ cửa | Giữ nguyên (định nghĩa lại sẽ đổi cả cửa đã vẽ, không đảo được) | I3-test I3T-07 |
 | 5 | **Hai ô ⚙ độc lập:** "Kế hoạch trước việc lớn" và "Luôn hỏi kế hoạch thông số" (mặc định bật) | Tắt ô mới: không có thẻ, Claude vẫn kể số + nguồn; thẻ xác nhận xóa / sửa nhiều không đổi | Hai ô độc lập, ô mới bật | I3 |
-| 6 | **Sàn: skill 120, lệnh 150** khi không chọn bộ | Claude theo skill (120); lệnh để trống thì 150. Chọn bộ có số: cả hai theo bộ | Chốt một số (đề xuất 120 cho nhà ở, như skill) hoặc giữ như cũ | I2-test, I3 |
+| 6 | **Sàn 120 mm cho cả skill và lệnh** *(chủ dự án chốt 02/12 ~17h20 hướng làm "sửa ngay trên thẻ + lưu cho lần sau"; số 120 vẫn chờ duyệt)*. I4 đổi mặc định lệnh 150 → 120 (`arch.slab_thickness`) | Lệnh dựng 3D để trống độ dày sàn ra 120; khách sửa trên thẻ được. Chọn bộ có số: theo bộ | Duyệt 120 hoặc chọn số khác | I2-test, I3, I4 |
 | 7 | **Ngưỡng nhận tường: skill 80–400, lệnh 50–600** | Như trên; hai số này chỉ nhận khi khách gõ, không đọc từ tài liệu | Giữ (ngưỡng nhận dạng, không phải kích thước) | I2-test, I3 |
 | 8 | **200 MB** giải nén tối đa cho cả tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
 | 9 | **40 dòng** tối đa của bảng Thông số / `numbers_used` | Dài hơn: "… còn N dòng không hiện" | 40 | I3 |
 | 10 | **100–400 mm**: khoảng hợp lý dày tường khi vẽ lại từ ảnh (`arch.trace_wall_thickness`, mặc định 200) | Như mục 1 | 100–400 | I3 |
-| 11 | **`read_document` đọc được mọi file** PDF / Word / Excel / `.txt` / `.csv` tới 30 MB ở bất kỳ thư mục nào trên máy, không hỏi thẻ, cả khi bật "Chỉ xem" (như `trace_image` / `terrain` đã có). Chỉ đọc, không gửi đi đâu ngoài Claude | Khách nhờ "học số từ file X" là đọc được ngay | Giữ như cũ (đọc là việc khách nhờ; không sửa file). Muốn chặt hơn: chỉ đọc file khách đính kèm / thư mục bản vẽ, ~nửa giờ sửa | Kiểm tra độc lập, nghi vấn 7 |
+| 11 | **Đọc tài liệu ở đâu** *(chủ dự án chốt 02/12 ~17h20: "file đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi", điểm 3 của báo cáo)*. Đã làm ở **I5**: file kéo vào chat hoặc cùng thư mục bản vẽ đã lưu (không tính thư mục con) đọc ngay; chỗ khác thẻ "Cho phép đọc file …?" có dòng "Đọc file: <đường dẫn>" do plugin viết; Đồng ý cho đúng file đó tới hết đoạn chat (file đổi thì hỏi lại); cả khi bật "Chỉ xem"; `read_document`, `import`, `propose` cùng luật. Khách bấm **Không** thì plugin nhớ file đó trong đoạn chat và các lệnh đọc file khác (`trace_image`, `terrain`, `compare_drawings`…) cũng từ chối đúng file đó (sửa KTJ-09); các lệnh đó vẫn chưa có thẻ hỏi riêng (`docs/ban-giao/nang-cap-i5.md` mục 3) | Khách kéo file vào chat là đọc ngay; file khác hỏi một lần | Đã chốt | Kiểm tra độc lập nghi vấn 7, I5 |
 
 ## 2. Số thường của đợt I (đã soát với code)
 
@@ -43,6 +43,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 2 (½ – 2×) | `I1Numbers.HardLimitFactor` | Mục 1 điểm 2 | I1-test |
 | 20 tin | `CompanyNumbers.KeptUserMessages` | Số tin khách gửi gần nhất dùng để kiểm "khách gõ / khách nói" (xóa khi chat mới) | I1-test, I3-test |
 | 40 dòng | `ParamPlan.MaxRows` | Mục 1 điểm 9 | I3 |
+| "Số riêng dd-MM-yyyy" / "My numbers dd-MM-yyyy" | `ParamPlan.OwnStandardName` | Tên bộ chuẩn tự tạo khi chưa chọn bộ mà khách tích "Dùng số này cho các lần sau" trên thẻ kế hoạch (đổi tên được ở ⚙). Ô đó mặc định không tích | I4 |
 | 160 / 80 / 60 ký tự | `ParamPlan.Describe` (`Clean`) | Trên thẻ / kết quả lệnh: câu gốc tài liệu cắt 160 ký tự, tên file 80, tên bộ 60, có "…" | I3, sửa KTI-32 |
 | 4 ký tự | `I1Numbers.MinQuoteChars` | Câu gốc tài liệu, câu "khách gõ" và nguồn "khách nói" phải dài ít nhất 4 ký tự và có chữ (không chỉ một con số), khớp trọn từ | I3-test, sửa KTI-12, 32 |
 | 30 000 ký tự | `I1Numbers.PagePartChars` | Trang quá dài đọc thành nhiều phần, nhãn "tr. 1 (phần 2/3)" | sửa KTI-04 |
@@ -55,9 +56,9 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 
 Số kỹ thuật bên trong (không cần duyệt): thẻ duyệt nhớ 24 giờ (`DraftKeepHours`), ảnh trang scan rộng 1 600 px.
 
-## 3. 97 mục của bộ chuẩn công ty (dựng từ code)
+## 3. 98 mục của bộ chuẩn công ty (dựng từ code)
 
-Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 41 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
+Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 42 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
 
 | Nhóm | Mã | Mục | Mặc định | Khoảng hợp lý | Giới hạn cứng |
 | --- | --- | --- | --- | --- | --- |
@@ -118,7 +119,8 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 | Hạ tầng | `t.major_every` | Cứ mấy đường đồng mức có một đường cái | 5 | 2 – 10 | 1 – 20 |
 | Hạ tầng | `t.text_mm` | Cỡ chữ trên giấy (hạ tầng) | 2.5 mm | 1.5 mm – 7 mm | 0.75 mm – 14 mm |
 | Kiến trúc 3D | `arch.wall_height` | Chiều cao tường một tầng | 3300 mm | 2700 mm – 4500 mm | 100 mm – 100000 mm (giới hạn lệnh) |
-| Kiến trúc 3D | `arch.slab_thickness` | Chiều dày sàn | 150 mm | 100 mm – 250 mm | 50 mm – 500 mm |
+| Kiến trúc 3D | `arch.storey_height` | Chiều cao tầng (sàn tới sàn) | 3420 mm | 2800 mm – 4750 mm | 1400 mm – 9500 mm *(mục mới, sửa KTJ-12: trước đây đi chung mã với chiều cao tường; mặc định = tường + sàn, khoảng = khoảng tường + khoảng sàn; chờ duyệt)* |
+| Kiến trúc 3D | `arch.slab_thickness` | Chiều dày sàn | 120 mm | 100 mm – 250 mm | 50 mm – 500 mm |
 | Kiến trúc 3D | `arch.wall_min_thickness` | Tường mỏng nhất nhận ra trên mặt bằng | 50 mm | 30 mm – 100 mm | 15 mm – 200 mm; chỉ khách gõ |
 | Kiến trúc 3D | `arch.wall_max_thickness` | Tường dày nhất nhận ra trên mặt bằng | 600 mm | 300 mm – 1000 mm | 150 mm – 2000 mm; chỉ khách gõ |
 | Kiến trúc 3D | `arch.door_height` | Chiều cao cửa đi | 2200 mm | 2000 mm – 2700 mm | 1000 mm – 5400 mm |
@@ -167,18 +169,18 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 - Đọc PDF:
   - bằng bộ đọc nhỏ trong plugin, không thêm thư viện;
   - trang scan thì dựng ảnh, tối đa 5 trang.
-- Số đọc từ ảnh không tự tích. Nhập file thì hiện thẻ duyệt, không lưu thẳng. Sửa một số qua chat cũng qua thẻ.
+- Số đọc từ ảnh không tự tích. Nhập file thì hiện thẻ duyệt, không lưu thẳng; số của lệnh ngoài gói / chế độ giữ chờ duyệt (sửa KTI-02). Sửa một số qua chat cũng qua thẻ.
 - Ô "Dùng bộ này ngay sau khi lưu" bật sẵn.
 - Bộ đang chọn bị xóa / hỏng thì dùng mặc định.
-- Trang Word đếm theo ngắt trang đã lưu.
+- Trang Word đếm theo ngắt trang đã lưu; ngắt trang tay ngay trước dấu ngắt đã lưu chỉ tính một lần (sửa KTI-20).
 - Lớp bảo vệ móng hiện ở cả gói 2D và 3D.
 
 **Test & sửa I1:**
 
 - Số ngoài khoảng hợp lý: khách vẫn tích được, nhưng không vượt giới hạn cứng.
 - "Khách gõ" được kiểm với 20 tin gần nhất.
-- `from_image` giữ như người viết.
-- Giới hạn giải nén: từ chối cả file.
+- `from_image` *(đổi ở sửa KTI-11)*: kèm file thì file đó phải đã đọc (`read_document`) và trang là trang scan của nó (plugin điền trang); không kèm file thì chỉ nhận khi đoạn chat có ảnh khách gửi, ghi "ảnh gửi trong chat".
+- Giới hạn giải nén: từ chối cả file; tính tổng cả tài liệu, ảnh trong PDF không giải nén (sửa KTI-07).
 - Tên bộ đang dùng gửi kèm mỗi tin, không ở khởi động sẵn.
 - Mỗi lệnh chụp bộ một lần (`CompanyNumbers.Pin`).
 
@@ -195,16 +197,20 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 
 **I3 (số kiến trúc theo bộ + kế hoạch thông số):**
 
-- Lệnh con trong `batch_execute` không có `numbers_used` / câu nhắc.
+- `batch_execute` *(đổi ở sửa KTI, nghi vấn 1)*: gộp `numbers_used` (mỗi mã một dòng), `defaults_left_out`, `plan_mismatch` của các lệnh con có ghi bản vẽ; mỗi lệnh con đọc số theo bộ của chính nó; câu nhắc như lệnh đơn.
 - Chỉ nhắc với số có tham số lệnh.
-- Nguồn loại 2 / 3 / 5 do plugin quyết.
+- Nguồn do plugin dựng từ dữ liệu cho **mọi** loại *(đổi ở sửa KTI-03)*: 2 / 3 / 5 theo mã; 1 chỉ khi câu có trong tin khách; 4 mẫu cố định + tên đối tượng / layer; 6 nhãn cố định. Chữ Claude viết thành "ghi chú của Claude".
 - Trường `source` đổi tên thành `source_note`.
 - `parameter_plan` nạp khi cần.
-- Không chặn cứng (mục 1 điểm 3).
+- Không chặn cứng *(đã thay ở I4 theo chốt 02/12 ~17h20, mục 1 điểm 3)*: Claude quên kế hoạch thì plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ; sau khi duyệt, lệnh chạy đúng số trên thẻ (chiều cao tầng sàn-tới-sàn là mục riêng `arch.storey_height`: lệnh dùng `storey_height` thì thẻ hiện và ép chiều cao tầng, tường = tầng − sàn; số trên thẻ không dựng được cùng nhau thì lệnh báo để khách sửa trên thẻ, không ép vòng: KTJ-03, KTJ-12).
+- *(KTJ-19, KTJ-21)* Chiều cao tầng học / lưu vào bộ chuẩn (`arch.storey_height`) được lệnh dựng 3D dùng khi lệnh không đưa cả chiều cao tầng lẫn chiều cao tường: tầng cách nhau đúng số đó, tường = tầng − sàn. **(1)** Lệnh có chiều cao tường (khách / Claude / thẻ) mà không có chiều cao tầng thì không lấy chiều cao tầng của bộ: tầng = tường + sàn như cũ (không hở / chồng dưới sàn tầng trên). Chiều cao tường / tầng trên thẻ kế hoạch đã duyệt (khách sửa hoặc Claude đề xuất) tính như lệnh có đưa số đó (KTJ-24). **(2)** Bộ có cả hai mà tường + sàn ≠ tầng thì ưu tiên chiều cao tầng (tường = tầng − sàn) và kết quả lệnh ghi rõ ("bộ chuẩn có chiều cao tường 3000 mm khác tầng − sàn = 3480 mm; đã dựng tường 3480 mm"). Số trên thẻ / lệnh không dựng được cùng nhau thì lệnh báo khách sửa (không ép vòng). Bộ chuẩn lưu trước KTJ-12, "chiều cao tầng" đã nằm ở `arch.wall_height`: giữ cách hiểu cũ (là chiều cao tường).
+- *(KTJ-13, KTJ-20)* Plugin nhận "số khách đã nói" theo tên gọi của mục (tên mục, tên ngắn quen dùng, cả tiếng Anh) đứng trước số trong cùng vế câu. Nhóm kiến trúc 3D có danh sách tên ngắn; nhóm thép / ống / hạ tầng chỉ nhận theo tên gọi đã liệt kê (tên mục): khách nói cách khác thì thẻ vẫn hỏi, nguồn ghi "Claude truyền vào lệnh (khách có thể đã nói)".
+- *(KTJ-22)* Khách nói "tỉ lệ 1:500" mà không nói trắc dọc / trắc ngang thì tính là tỉ lệ mặt bằng tuyến; "đồng mức 0,5 m" tính cho cả ba khoảng cao đều (1:500, 1:1000, 1:2000).
+- *(KTJ-23)* Chữ "a" đứng riêng trước số luôn bỏ qua khi tìm tên mục ("Ø6a150"); số có dấu hiệu "sai / nhầm / không phải / thay vì…" trong vế câu không tính là khách đưa (thẻ vẫn hỏi).
 
 **Test & sửa I3:**
 
-- Macro lưu số đã dùng (`_numbers`), phát lại đúng như lúc ghi.
+- Macro lưu số đã dùng (`_numbers`), phát lại đúng như lúc ghi; nguồn là loại riêng "số lúc ghi macro" (sửa KTI-35); `_numbers` / `_ucs` chỉ nhận khi đang phát lại macro (sửa KTI-10).
 - Bảng kế hoạch giữ theo đoạn chat, một lượt sau thẻ.
 - Block cửa đặt tên theo cỡ, không định nghĩa lại (mục 1 điểm 4).
 

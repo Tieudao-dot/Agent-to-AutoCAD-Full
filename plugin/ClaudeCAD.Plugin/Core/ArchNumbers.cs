@@ -25,7 +25,8 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Wall height of a storey (mm); FloorPlanLogic.DefaultWallHeight.</summary>
             public const double WallHeight = 3300;
             /// <summary>Floor slab thickness (mm); FloorPlanLogic.DefaultSlabThickness.</summary>
-            public const double SlabThickness = 150;
+            // nâng cấp đợt I4 (E): 150 → 120, like the skill ve-3d-kien-truc (luồng chính đề xuất 02/12/2026; chờ chủ dự án duyệt)
+            public const double SlabThickness = 120;
             /// <summary>The thinnest pair of parallel lines read as a wall in plan (mm); FloorPlanLogic.DefaultMinThickness.</summary>
             public const double WallMinThickness = 50;
             /// <summary>The thickest pair of parallel lines read as a wall in plan (mm); FloorPlanLogic.DefaultMaxThickness.</summary>
@@ -177,7 +178,9 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>Every number above with its proposed sensible range (min – max, waiting for the owner).</summary>
         public static readonly IReadOnlyList<Item> Items = Array.AsReadOnly(new[]
         {
-            I("arch.wall_height", "Tầng, tường, sàn", "Chiều cao tường một tầng", "mm", Defaults.WallHeight, 2700, 4500, "FloorPlanLogic.DefaultWallHeight (build_3d_from_plan)", "chiều cao tầng, chiều cao thông thủy, cao độ tầng"),
+            I("arch.wall_height", "Tầng, tường, sàn", "Chiều cao tường một tầng", "mm", Defaults.WallHeight, 2700, 4500, "FloorPlanLogic.DefaultWallHeight (build_3d_from_plan)", "chiều cao tường, chiều cao thông thủy"), // KTJ-12: "chiều cao tầng" is arch.storey_height
+            // KTJ-12: the floor-to-floor height has its own number (it was read through arch.wall_height, a different meaning)
+            I("arch.storey_height", "Tầng, tường, sàn", "Chiều cao tầng (sàn tới sàn)", "mm", Defaults.WallHeight + Defaults.SlabThickness, 2800, 4750, "build_3d_from_plan storey_height (để trống: tường + sàn)", "chiều cao tầng, tầng cao, cao tầng, sàn tới sàn, cao độ tầng"),
             I("arch.slab_thickness", "Tầng, tường, sàn", "Chiều dày sàn", "mm", Defaults.SlabThickness, 100, 250, "FloorPlanLogic.DefaultSlabThickness (build_3d_from_plan)", "chiều dày sàn bê tông cốt thép, bản sàn"),
             I("arch.wall_min_thickness", "Tầng, tường, sàn", "Tường mỏng nhất nhận ra trên mặt bằng", "mm", Defaults.WallMinThickness, 30, 100, "FloorPlanLogic.DefaultMinThickness (build_3d_from_plan)", "tường ngăn mỏng nhất, vách"),
             I("arch.wall_max_thickness", "Tầng, tường, sàn", "Tường dày nhất nhận ra trên mặt bằng", "mm", Defaults.WallMaxThickness, 300, 1000, "FloorPlanLogic.DefaultMaxThickness (build_3d_from_plan)", "tường dày nhất, tường chịu lực, tường móng"),
@@ -233,7 +236,7 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>The parameters that set a number in one call (tool:param): given, the user's number wins.</summary>
         private static readonly Dictionary<string, string> ParamsOf = new Dictionary<string, string>(StringComparer.Ordinal)
         {
-            ["arch.wall_height"] = "build_3d_from_plan:wall_height build_3d_from_plan:storey_height",
+            ["arch.wall_height"] = "build_3d_from_plan:wall_height", ["arch.storey_height"] = "build_3d_from_plan:storey_height", // KTJ-12: two numbers
             ["arch.slab_thickness"] = "build_3d_from_plan:slab_thickness",
             ["arch.wall_min_thickness"] = "build_3d_from_plan:min_thickness",
             ["arch.wall_max_thickness"] = "build_3d_from_plan:max_thickness",

@@ -59,6 +59,8 @@ Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiATests.cs`.
 - Sau lần sửa cuối (`4cf42ee`): lõi **1825 / 1825**, trợ lý **480 / 480** (`# fail 0`), build `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi.
 - Lệnh mới của kti-c (`delete`, `review_pending`, `from_part`): có trong lược đồ trợ lý (`NUMBERS_ACTIONS`), test trợ lý xanh; lọc gói / thẻ xác nhận / tiếng Anh có test của thread đó (`NangCapISuaKtiCTests`).
 - CI lượt 1: run 46841332695 trên `4cf42ee`, **xanh**: trợ lý `# pass 480` / `# fail 0`, lõi `Failed: 0, Passed: 1825`.
+- CI lượt 2: run 46844690329 trên `db5291c`, **đỏ** (lõi 1831 / 1832): lỗi test CRLF, mục 6b.
+- CI lượt 3 (chốt): run 46846218025 trên **`cfea555`**, **xanh**: trợ lý `# pass 480` / `# fail 0`, lõi `Failed: 0, Passed: 1832`. Sau lần sửa cuối: lõi 1832 / 1832, trợ lý 480 / 480, build 3 target 0 lỗi. `cfea555` là commit nguồn của bản 8. Thread kiểm tra độc lập soát lượt 2 (8 / 8 đúng) và diff `db5291c..cfea555` (4 / 4 đúng).
 
 ## 6b. Lượt sửa 2 (sau soát lại `4cf42ee`: 33 / 35 đúng, KTI-25 / 29 một nửa, 5 lỗi mới)
 
@@ -77,6 +79,11 @@ Một thread sửa hết, thẳng trên nhánh tích hợp. Test ở `plugin/Cla
 **CI lượt 2 đỏ (run 46844690329 trên `db5291c`), lỗi của TEST, không phải code:** test KTI-36 đếm dòng `ForgetPlanCards(); // KTI-36` bằng cách tách chuỗi có `"\n"` ngay sau chú thích. Bản checkout trên CI Windows xuống dòng CRLF nên sau chú thích là `"\r\n"`, đếm ra 0 (Linux ra 2). Code KTI-36 chạy giống nhau trên hai hệ (không đọc xuống dòng). Sửa: đếm theo từng dòng đã `Trim()`; thêm test **hành vi**: phần nhớ thẻ tách ra lớp lõi `Core/PlanCards.cs` (`Shown`, `Stale`, `HasTable`, `Forget`), `ChatController` dùng lớp đó thay cho `_paramPlans` / `_latestPlanId` (không đổi luật), test chạy thẳng trên lớp. Đã soát các test đợt I khác có đọc file nguồn: đều tách theo dòng rồi `Trim()` hoặc so trong một dòng, và đã xanh trên CI Windows ở lượt 1; chỉ test này dính.
 
 Không có số mới khách gặp ở lượt 2. Nghi vấn 6 (PDF đặt chữ bằng `Tm` / `Td` tách số) chờ file PDF thật, đã có ở checklist I-0-9.
+
+## 6c. Tồn đọng
+
+- Nghi vấn 6: PDF đặt chữ bằng `Tm` / `Td` tách số, và PDF font tiếng Việt cũ: chờ 2–3 file PDF thật của công ty (checklist I-0-9).
+- Trang Word / Excel đọc được nhưng chưa thử với file thật do khách tạo (LibreOffice, Excel nhiều định dạng tự đặt).
 
 ## 7. Chưa kiểm được
 

@@ -11,7 +11,7 @@ namespace ClaudeCAD.Plugin.Core
     /// The SOURCE of a number of the catalog is always made here, from the company standard in use (file, page, quote saved when the
     /// user pressed Lưu) or the plugin default: Claude never writes a file or a page itself. A document's text is only data here.
     /// </summary>
-    public static class ParamPlan
+    public static partial class ParamPlan
     {
         /// <summary>Most rows on one plan card / in one result list; the rest is counted ("còn 5 dòng không hiện"), never cut silently. Chờ chủ dự án duyệt.</summary>
         public const int MaxRows = 40;
@@ -76,6 +76,15 @@ namespace ClaudeCAD.Plugin.Core
                 return (PluginDefault, text);
             }
             if (s.Standard == CompanyNumbers.MacroStandardName) return (MacroRecorded, KindName(MacroRecorded, english)); // KTI-35
+            // nâng cấp đợt I4: a number of the approved plan card (the call reads it through ParamPlan.Overlay)
+            if (s.Page == CardPage)
+                return (User, s.EditedByUser ? (english ? "you changed it on the plan card" : "khách sửa trên thẻ kế hoạch") : (english ? "you approved it on the plan card" : "khách duyệt trên thẻ kế hoạch"));
+            // nâng cấp đợt I4: saved from the plan card ("Dùng số này cho các lần sau")
+            if (s.EditedByUser && s.Quote.StartsWith(SavedQuotePrefix, StringComparison.Ordinal))
+            {
+                var date = s.Quote.Substring(SavedQuotePrefix.Length);
+                return (User, english ? $"you changed it on the plan card ({date}), saved in \"{Clean(s.Standard, 60)}\"" : $"khách sửa trên thẻ kế hoạch, ngày {date}, lưu ở bộ \"{Clean(s.Standard, 60)}\"");
+            }
             if (s.EditedByUser)
                 return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + Clean(s.Standard, 60) + "\""
                     + (s.ImportedFrom.Length > 0 ? (english ? ", imported from " : ", nhập từ ") + Clean(s.ImportedFrom, 100) : "")); // KTI-29
@@ -172,7 +181,8 @@ namespace ClaudeCAD.Plugin.Core
         {
             var taken = For(tool, call, false).Where(r => !r.Given).ToList();
             if (taken.Count == 0) return null;
-            return Listed(taken.Select(r => $"{r.Name} = {r.Value} — {r.Source}").ToList());
+            // nâng cấp đợt I4 (A): a number the user did not give says it is a suggestion they can change
+            return Listed(taken.Select(r => $"{r.Name} = {r.Value} — {r.Source}" + (Suggested(r.Kind) ? " (" + SuggestedLabel(false) + ")" : "")).ToList());
         }
 
         private static List<string> Listed(IList<string> lines)
@@ -191,13 +201,17 @@ namespace ClaudeCAD.Plugin.Core
         {
             private readonly Dictionary<string, string> _used = new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly List<string> _diff = new List<string>();
+            private readonly List<string> _forced = new List<string>();
+
+            /// <summary>KTJ-01: what the card's numbers replaced in a call of the batch.</summary>
+            public void Forced(IEnumerable<string> lines) { foreach (var l in lines ?? Enumerable.Empty<string>()) if (!_forced.Contains(l)) _forced.Add(l); }
             private bool _leftOut;
 
             /// <summary>One call of the batch that ran and changed the drawing (read with the standard of that call).</summary>
             public void Add(string tool, IDictionary<string, object> call)
             {
                 foreach (var r in For(tool, call, false).Where(r => !r.Given))
-                    if (!_used.ContainsKey(r.Code)) _used[r.Code] = $"{r.Name} = {r.Value} — {r.Source}";
+                    if (!_used.ContainsKey(r.Code)) _used[r.Code] = $"{r.Name} = {r.Value} — {r.Source}" + (Suggested(r.Kind) ? " (" + SuggestedLabel(false) + ")" : "");
                 if (LeftOut(tool, call)) _leftOut = true;
                 foreach (var d in Mismatch(tool, call, false)) if (!_diff.Contains(d)) _diff.Add(d);
             }
@@ -208,6 +222,7 @@ namespace ClaudeCAD.Plugin.Core
                 if (_used.Count > 0) result["numbers_used"] = Listed(_used.Values.ToList());
                 if (_used.Count > 0 && _leftOut) result["defaults_left_out"] = true;
                 if (_diff.Count > 0) result["plan_mismatch"] = MismatchText(_diff);
+                if (_forced.Count > 0) result["plan_numbers_applied"] = _forced.ToList();
             }
         }
 
@@ -266,7 +281,14 @@ namespace ClaudeCAD.Plugin.Core
         // Test & sửa I3: one plan per chat (a chat = a drawing's conversation), so a call in one drawing is never compared with the
         // card of another; "fresh" = shown and not yet answered: the next message keeps it (the button, a typed yes or the changes),
         // any later message that is not the button drops it (a new request)
-        private sealed class PlanState { public Dictionary<string, (double value, string shown)> Rows; public bool Fresh; }
+        private sealed class PlanState
+        {
+            public Dictionary<string, (double value, string shown)> Rows; public bool Fresh;
+            /// <summary>Nâng cấp đợt I4: approved ("Làm theo kế hoạch", or a typed yes to it): the tools then run these numbers.</summary>
+            public bool Approved;
+            /// <summary>Nâng cấp đợt I4: the codes the user changed on the card.</summary>
+            public HashSet<string> Edited = new HashSet<string>(StringComparer.Ordinal);
+        }
         private static readonly Dictionary<string, PlanState> _plans = new Dictionary<string, PlanState>(StringComparer.Ordinal);
         private static string _chat = "";
 
@@ -283,7 +305,11 @@ namespace ClaudeCAD.Plugin.Core
             {
                 _chat = key ?? "";
                 if (!_plans.TryGetValue(_chat, out var st)) return;
-                if (approvedByButton || st.Fresh) st.Fresh = false;
+                if (approvedByButton || st.Fresh)
+                {
+                    st.Fresh = false;
+                    st.Approved = approvedByButton; // I4: a typed answer approves only through ApproveTyped (the assistant's typed-yes rules)
+                }
                 else _plans.Remove(_chat);
             }
         }
@@ -368,6 +394,16 @@ namespace ClaudeCAD.Plugin.Core
                     Drop("m.top_below_beam", "m.top_below_slab"); // which one depends on the beams over the route
                     break;
                 }
+                case "build_3d_from_plan":
+                {
+                    // KTJ-12: storey_height (floor to floor) is its own number; given without wall_height, the walls are storey − slab
+                    // (not the wall height number); the storey number counts only when the call gives it
+                    // KTJ-19: or the standard in use holds the storey height (the tool then builds with it)
+                    var h = FloorPlanLogic.HeightsFor(call != null && call.ContainsKey("storey_height") ? 1.0 : (double?)null, call != null && call.ContainsKey("wall_height") ? 1.0 : (double?)null);
+                    if (h.storey == null) Drop("arch.storey_height");
+                    else if (h.wall == null) Drop("arch.wall_height");
+                    break;
+                }
                 case "build_footing":
                 {
                     bool strip = Str(call, "kind") == "strip";
@@ -413,9 +449,20 @@ namespace ClaudeCAD.Plugin.Core
                 case "build_roof":
                 {
                     // KTI-09: a flat roof takes the flat slab, a sloped one the sloped slab, slope and overhang
-                    var type = Str(call, "type");
+                    // KTJ-04: no type = the tool's default (RoofLogic.Options.Type, hip), so the sloped numbers are the ones used
+                    string type;
+                    try { type = RoofLogic.NormalizeType(Str(call, "type")); } catch (ToolException) { type = null; } // the tool refuses it anyway
                     if (type == "flat") Drop("arch.roof_sloped_thickness", "arch.roof_slope", "arch.roof_overhang");
-                    else if (type == "gable" || type == "hip") Drop("arch.roof_flat_thickness");
+                    else if (type != null) Drop("arch.roof_flat_thickness");
+                    break;
+                }
+                case "build_stair":
+                {
+                    // KTJ-05: the gap between the two flights is only for a U stair (no type = straight, the tool's default)
+                    // KTJ-14: the tool's own reading of the type ("chữ U", "U shape", "dogleg" are a U stair)
+                    string type;
+                    try { type = StairLogic.NormalizeType(Str(call, "type")); } catch (ToolException) { type = null; } // the tool refuses it anyway
+                    if (type != null && type != "u") Drop("arch.stair_gap");
                     break;
                 }
                 case "insert_library_block":
@@ -443,9 +490,9 @@ namespace ClaudeCAD.Plugin.Core
         /// </summary>
         public static List<string> Mismatch(string tool, IDictionary<string, object> call, bool english)
         {
-            var plan = CurrentPlan();
+            var plan = ApprovedState()?.Rows; // nâng cấp đợt I4: only an approved plan is compared (an unapproved card is no promise)
             var list = new List<string>();
-            if (plan.Count == 0) return list;
+            if (plan == null || plan.Count == 0) return list;
             var used = UsedCodes(tool, call, strict: true);
             foreach (var r in For(tool, call, english))
             {

@@ -84,3 +84,49 @@ schema `propose_plan` (luôn nạp). `company_numbers` / `parameter_plan` chỉ 
   - Claude thật đưa bảng Thông số và ghi nguồn đúng không;
   - thẻ duyệt, bảng Thông số, ô ⚙.
 - **Nâng bản thật** (bản 7 → bản mới) với skill đã sửa / chưa sửa: mục I-X-5.
+
+## I4 + I5 (gộp 02/12/2026)
+
+### Đang dở
+
+- Gộp xong (`1ca83b1`), tài liệu xong (`51f239b`, CI lượt 1 run 46894223094). Điểm `storey_height` của người rà I4 đã sửa (mục dưới).
+- Kế tiếp: chờ thread Test & sửa F1 báo commit sửa KTJ-01 (`full/nang-cap-i-sua-ktj-b`), gộp, chạy CI lượt 2 chung, báo luồng chính.
+
+### Đã làm
+
+- Gộp `full/nang-cap-i5-test` @ `428f2da` (fast-forward; code `f533c29`, CI 46888542360) và `full/nang-cap-i4-test` @ `ba6ac88`
+  (CI 46890148394) vào nhánh này: commit gộp `1ca83b1`, **không xung đột**. Hai bên cùng đụng `UI/ChatControl.cs` (I5: kéo tài liệu
+  vào chat; I4: thẻ kế hoạch), `bo-cai/README.md` (mỗi bên một dòng), `ClaudeCAD.Core.Tests.csproj` (`PlanCards.cs`,
+  `DocumentAccess.cs`): kiểm lại đủ cả hai.
+- `docs/dot-i-cho-duyet.md`: điểm 3, 6, 11 ghi chủ dự án chốt 02/12 ~17h20 + cách đã làm. *(Luồng chính gọi là "điểm 1, 6, 11": điểm 1
+  của báo cáo `bao-cao-dot-i-02-12.md` — plugin tự hiện thẻ khi Claude quên — là điểm 3 trong bảng này.)* Số mới: sàn 120 (điểm 6, đã
+  trong bảng 97 mục), tên bộ "Số riêng dd-MM-yyyy" (mục 2). Test `Dot_i_cho_duyet_matches_the_code` kiểm thêm tên bộ và sàn 120.
+- `docs/checklist-tong-the.md` khối "Đợt I": thêm I-4 (từ `checklist-dot-i4.md`), I-5 (từ `checklist-dot-i5.md`), mỗi mục có dòng
+  **Thử trước**, và I-X2 (chéo I4 × I5: thẻ đọc file + thẻ kế hoạch cùng việc; đổi ngôn ngữ giữa chừng; bấm Không ở thẻ đọc file).
+
+### Rà chéo I4 × I5
+
+| Điểm | Kết quả |
+| --- | --- |
+| Thẻ đọc file (F5, `request_confirmation`) và thẻ kế hoạch của plugin (I4) trong cùng lượt | Hai cơ chế độc lập: thẻ đọc file mở khóa bằng mã riêng `DocumentAccess.Token` (qua `confirm_handles` → `user_confirmed`), thẻ kế hoạch I4 bằng `PlanCards` / `approved_numbers`. Bấm thẻ này không duyệt thẻ kia. `company_numbers` không ghi bản vẽ nên không bị I4 chặn chờ kế hoạch |
+| Đổi ngôn ngữ | Dòng "Đọc file: …" (I5-test) và bảng "Thông số" / "số đề xuất" (I4) đều qua `Tr` + `LangEn`; test H9 (thiếu bản dịch, khóa thừa) xanh sau gộp |
+| `ChatControl.cs` dùng chung | Gộp tự động; phần kéo tài liệu (I5) và thẻ kế hoạch (I4) ở chỗ khác nhau; lõi 1866 / 1866, trợ lý 482 sau gộp |
+
+### Điểm người rà I4 để lại: `storey_height`
+
+Đã sửa ở lượt KTJ (KTJ-03, rồi KTJ-12 thay cách làm): xem `docs/ban-giao/nang-cap-i-sua-ktj-a.md`.
+
+### Token (ký tự ÷ 3,5; cùng cách đo mục 3)
+
+| Gói | Nạp gọn: `2d1a6c3` → `1ca83b1` | Nạp đủ |
+| --- | --- | --- |
+| 2D | 15,1k → **15,2k** | 53,7k → 54,0k |
+| 3D | 20,3k → **20,4k** | 51,2k → 51,5k |
+| Full · Cả hai | 22,4k → **22,6k** | 77,2k → 77,4k |
+
+Tăng ~620 ký tự: luật đọc file trong mô tả `company_numbers` (I5) và luật thẻ kế hoạch (I4).
+
+### Đã kiểm / CI
+
+- Lõi 1866 / 1866 (sau thêm kiểm tài liệu: xem dòng CI), trợ lý 482 / 482 `# fail 0`.
+- CI lượt 1: *(ghi khi có)*

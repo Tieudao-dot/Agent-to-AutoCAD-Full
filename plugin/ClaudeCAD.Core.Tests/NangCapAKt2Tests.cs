@@ -95,7 +95,8 @@ namespace ClaudeCAD.Core.Tests
         public void KT2_21_the_tool_asks_before_building_and_keeps_the_wall_height_path()
         {
             var s = PlanTools;
-            int ask = s.IndexOf("?? FloorPlanLogic.StoreyWithoutSlab(p.Has(\"storey_height\") && !p.Has(\"wall_height\"), slabMode, input.Slabs.Count, hmm.Slab, tool);", StringComparison.Ordinal);
+            // KTJ-19: "walls from the storey height" also when the storey height comes from the company standard (HeightsFor)
+            int ask = s.IndexOf("?? FloorPlanLogic.StoreyWithoutSlab(heights.storey != null && heights.wall == null, slabMode, input.Slabs.Count, hmm.Slab, tool);", StringComparison.Ordinal);
             int build = s.IndexOf("BuildWalls(ctx, tool, boxes,", StringComparison.Ordinal);
             Assert.True(ask > 0 && build > ask);
             // a dry run reports it as a note, a build is refused

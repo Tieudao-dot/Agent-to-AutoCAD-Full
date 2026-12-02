@@ -1364,6 +1364,8 @@ namespace ClaudeCAD.Plugin.UI
             if (!e.Data.GetDataPresent(DataFormats.FileDrop)) return;
             foreach (var f in (string[])e.Data.GetData(DataFormats.FileDrop))
             {
+                // nâng cấp đợt I5: a document dragged into the chat is the user's own choice: its path goes in the message, Claude reads it without a card
+                if (Core.DocumentAccess.IsDocumentFile(f)) { InsertAtCaret("\"" + ChatAttachments.StageUserFile(f) + "\" "); continue; } // KTJ-08: the user's file once the message is sent
                 if (!ImageAttachment.IsImageFile(f)) continue;
                 try { AddImage(ImageAttachment.FromFile(f)); }
                 catch (Exception ex) { AddNote(Tr("Không đọc được ảnh {0}: {1}", System.IO.Path.GetFileName(f), ex.Message), true); }
@@ -1808,8 +1810,14 @@ namespace ClaudeCAD.Plugin.UI
         {
             EndAssistantCore();
             _lastUserText = e.Text ?? "";
-            foreach (var b in _openConfirmButtons) b.IsEnabled = false; // answered by typing instead
-            _openConfirmButtons.Clear();
+            // answered by typing instead; KTJ-15: but a plan card whose boxes the user changed keeps its buttons (a typed yes takes its numbers,
+            // anything else leaves it to its buttons)
+            var keep = new HashSet<Button>();
+            lock (_openPlanEdits)
+                foreach (var kv in _planCardButtons)
+                    if (_openPlanEdits.TryGetValue(kv.Key, out var rows) && rows.Any(r => r.Edited)) foreach (var b in kv.Value.buttons) keep.Add(b);
+            foreach (var b in _openConfirmButtons) if (!keep.Contains(b)) b.IsEnabled = false;
+            _openConfirmButtons.RemoveAll(b => !keep.Contains(b));
             var tb = new TextBox { Text = e.Text, IsReadOnly = true, TextWrapping = TextWrapping.Wrap, BorderThickness = new Thickness(0), Background = Brushes.Transparent, Padding = new Thickness(0) };
             Theme.Ref(tb, ForegroundProperty, Theme.Fg);
             ForwardWheel(tb);
@@ -2020,6 +2028,14 @@ namespace ClaudeCAD.Plugin.UI
             Theme.Ref(headBorder, Border.BorderBrushProperty, Theme.Border);
 
             var body = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
+            // Test & sửa I5 (I5T-03): a card to read files lists them itself (the plugin's path, not only Claude's sentence), and
+            // those handles are not drawing objects (no count, no "Xem trên bản vẽ")
+            var files = (handles ?? new List<string>()).Select(Core.DocumentAccess.FileOfHandle).Where(f => f != null).Distinct().ToList();
+            if (files.Count > 0)
+            {
+                handles = handles.Where(h => Core.DocumentAccess.FileOfHandle(h) == null).ToList();
+                if (count.HasValue && handles.Count == 0) count = null;
+            }
             int affected = count ?? handles?.Count ?? 0;
             if (affected > 0)
             {
@@ -2037,6 +2053,13 @@ namespace ClaudeCAD.Plugin.UI
             var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
             Theme.Ref(t, TextBlock.ForegroundProperty, Theme.Fg);
             body.Children.Add(t);
+            foreach (var f in files)
+            {
+                var ft = MutedText(Tr("Đọc file: {0}", f));
+                ft.TextWrapping = TextWrapping.Wrap;
+                ft.Margin = new Thickness(0, 4, 0, 0);
+                body.Children.Add(ft);
+            }
 
             if (handles != null && handles.Count > 0)
             {
@@ -3411,14 +3434,28 @@ namespace ClaudeCAD.Plugin.UI
                 stack.Children.Add(st);
             }
             bool numbers = rows != null && rows.Count > 0;
-            if (numbers) stack.Children.Add(ParamTable(rows, hiddenLine));
+            var editRows = new List<PlanEditRow>();
+            Button go = null;
+            if (numbers) stack.Children.Add(ParamTable(rows, hiddenLine, editRows, () =>
+            {
+                // nâng cấp đợt I4: a value that cannot be used (not a number of its unit, beyond the tool's limits) keeps the button off
+                if (go == null) return;
+                bool blocked = editRows.Any(e => e.Check.Blocks);
+                go.IsEnabled = !blocked;
+                go.ToolTip = blocked ? Tr("Có số không dùng được: sửa ô tô đỏ trước") : Tr("Claude thực hiện đúng kế hoạch này");
+            }));
+            if (numbers) lock (_openPlanEdits) _openPlanEdits[id] = editRows; // KTJ-06
+            Button[] cardButtons = null; // KTJ-15: this card's buttons (kept open when the user types while a box is changed)
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-            var go = new Button { Content = numbers ? Tr("Làm theo kế hoạch") : Tr("Làm"), Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.SemiBold, ToolTip = Tr("Claude thực hiện đúng kế hoạch này") };
+            go = new Button { Content = numbers ? Tr("Làm theo kế hoạch") : Tr("Làm"), Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.SemiBold, ToolTip = Tr("Claude thực hiện đúng kế hoạch này") };
             var edit = new Button { Content = numbers ? Tr("Sửa") : Tr("Sửa kế hoạch"), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), ToolTip = numbers ? Tr("Gõ số cần đổi, Claude sửa bảng và hỏi lại") : Tr("Gõ điều cần đổi, Claude lập lại kế hoạch") };
             var drop = new Button { Content = Tr("Bỏ"), Padding = new Thickness(10, 2, 10, 2), ToolTip = Tr("Không làm") };
             var answer = MutedText("");
             void Done(string kind, string label)
             {
+                // KTJ-06: an answered card's boxes can no longer be changed (whichever button answered it)
+                foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }
+                lock (_openPlanEdits) { _openPlanEdits.Remove(id); _planCardButtons.Remove(id); }
                 go.IsEnabled = edit.IsEnabled = drop.IsEnabled = false;
                 _openConfirmButtons.Remove(go);
                 _openConfirmButtons.Remove(edit);
@@ -3426,9 +3463,33 @@ namespace ClaudeCAD.Plugin.UI
                 answer.Text = "  → " + label;
                 PlanAnswered?.Invoke(id, kind);
             }
-            go.Click += (s, e) => Done("go", Tr("làm theo kế hoạch"));
+            go.Click += (s, e) =>
+            {
+                // nâng cấp đợt I4: the card's values (changed or not) for the controller: the tools then run exactly these
+                if (numbers)
+                    lock (_planEdits) _planEdits[id] = editRows.Select(x => new ParamPlan.CardEdit
+                    {
+                        Code = x.Row.Code, Name = x.Row.Name, Text = x.Box.Text.Trim(), Number = x.Check.Number ?? x.Row.Number,
+                        Changed = x.Changed, SaveForLater = x.Changed && x.Save.IsChecked == true,
+                    }).ToList();
+                foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }
+                Done("go", Tr("làm theo kế hoạch"));
+            };
             edit.Click += (s, e) => Done("edit", Tr("sửa kế hoạch"));
             drop.Click += (s, e) => Done("cancel", Tr("đã bỏ"));
+            cardButtons = new[] { go, edit, drop };
+            if (numbers)
+                lock (_openPlanEdits)
+                    _planCardButtons[id] = (cardButtons, label =>
+                    {
+                        // KTJ-15: answered by a typed yes with the changed numbers: the card is closed as by its button, without a new message
+                        foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }
+                        go.IsEnabled = edit.IsEnabled = drop.IsEnabled = false;
+                        _openConfirmButtons.Remove(go);
+                        _openConfirmButtons.Remove(edit);
+                        _openConfirmButtons.Remove(drop);
+                        answer.Text = "  → " + label;
+                    });
             _openConfirmButtons.Add(go);
             _openConfirmButtons.Add(edit);
             _openConfirmButtons.Add(drop);
@@ -3440,51 +3501,159 @@ namespace ClaudeCAD.Plugin.UI
             PlaceCard(Card(stack, "plan"));
         });
 
-        /// <summary>Nâng cấp đợt I3: the parameter table of a plan card (number, value, source; at most ParamPlan.MaxRows rows).</summary>
-        private UIElement ParamTable(List<ParamPlan.CardRow> rows, string hiddenLine)
+        /// <summary>Nâng cấp đợt I4: the values of the plan cards answered with "Làm theo kế hoạch", until the controller takes them.</summary>
+        private readonly Dictionary<string, List<ParamPlan.CardEdit>> _planEdits = new Dictionary<string, List<ParamPlan.CardEdit>>(StringComparer.Ordinal);
+
+        /// <summary>The values of the card <paramref name="id"/> as the user left them (empty when none).</summary>
+        public List<ParamPlan.CardEdit> TakePlanEdits(string id)
+        {
+            lock (_planEdits)
+            {
+                if (id != null && _planEdits.TryGetValue(id, out var l)) { _planEdits.Remove(id); return l; }
+                return new List<ParamPlan.CardEdit>();
+            }
+        }
+
+        /// <summary>KTJ-06: the boxes of the plan cards not answered yet.</summary>
+        private readonly Dictionary<string, List<PlanEditRow>> _openPlanEdits = new Dictionary<string, List<PlanEditRow>>(StringComparer.Ordinal);
+
+        /// <summary>KTJ-15: the buttons of each open card with a table, and how to close it when a typed yes answered it.</summary>
+        private readonly Dictionary<string, (Button[] buttons, Action<string> close)> _planCardButtons = new Dictionary<string, (Button[], Action<string>)>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// KTJ-15: a typed yes answered the card <paramref name="id"/> while its boxes were changed: the card's values as when the button is
+        /// pressed (null when a changed value cannot be used: the card stays open). The card is then closed. Any thread.
+        /// </summary>
+        public List<ParamPlan.CardEdit> TakeTypedEdits(string id)
+        {
+            List<PlanEditRow> rows;
+            lock (_openPlanEdits) if (id == null || !_openPlanEdits.TryGetValue(id, out rows)) return null;
+            var (edits, blocked) = ParamPlan.EditsFromCard(rows.Select(r => (r.Row, r.TextNow, r.SaveNow)), L.IsEnglish);
+            if (blocked) return null;
+            Action<string> close = null;
+            lock (_openPlanEdits)
+            {
+                _openPlanEdits.Remove(id);
+                if (_planCardButtons.TryGetValue(id, out var c)) { close = c.close; _planCardButtons.Remove(id); }
+            }
+            if (close != null) Ui(() => close(Tr("làm theo kế hoạch (cậu gõ đồng ý)")));
+            return edits;
+        }
+
+        /// <summary>KTJ-06: the user changed a value on this card and has not answered it (a typed yes must not approve the old numbers).</summary>
+        public bool PlanCardEdited(string id)
+        {
+            if (id == null) return false;
+            lock (_openPlanEdits) return _openPlanEdits.TryGetValue(id, out var rows) && rows.Any(r => r.Edited);
+        }
+
+        private sealed class PlanEditRow
+        {
+            public ParamPlan.CardRow Row;
+            public TextBox Box;
+            public CheckBox Save;
+            public TextBlock Why;
+            public ParamPlan.Check Check = new ParamPlan.Check();
+            public bool Changed => Box.Text.Trim() != (Row.Value ?? "").Trim();
+            /// <summary>KTJ-15: the box's text and the tick as of the last change (read from any thread, without touching the controls).</summary>
+            public volatile string TextNow;
+            public volatile bool SaveNow;
+            /// <summary>KTJ-06: Changed as of the last edit (read from any thread, without touching the box).</summary>
+            public volatile bool Edited;
+        }
+
+        /// <summary>
+        /// The parameter table of a plan card (nâng cấp đợt I3; I4: editable). Each value is a box the user can change: a number the user
+        /// did not give is marked "số đề xuất, cậu sửa được" and stands out; a changed value is checked like the review card (red outside
+        /// the usual range, "Làm theo kế hoạch" off beyond the tool's limits) and offers "Dùng số này cho các lần sau".
+        /// </summary>
+        private UIElement ParamTable(List<ParamPlan.CardRow> rows, string hiddenLine, List<PlanEditRow> editRows, Action changed)
         {
             var g = new Grid { Margin = new Thickness(8, 6, 0, 0) };
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
-            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.4, GridUnitType.Star), MinWidth = 70 });
             g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
-            void Cell(int r, int c, string text, bool head, bool warn = false)
+            int i = 0;
+            UIElement Put(UIElement el, int c, int span = 1)
             {
-                var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 8, 1), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal };
-                // KTI-03: a number Claude chose itself (no source) stands out
-                Theme.Ref(t, TextBlock.ForegroundProperty, head ? Theme.Fg : warn ? Theme.WarnFg : (c == 2 ? Theme.MutedFg : Theme.Fg));
-                Grid.SetRow(t, r);
-                Grid.SetColumn(t, c);
-                g.Children.Add(t);
+                Grid.SetRow(el, i);
+                Grid.SetColumn(el, c);
+                Grid.SetColumnSpan(el, span);
+                g.Children.Add(el);
+                return el;
+            }
+            TextBlock Text(string text, string fg, bool bold = false, bool italic = false)
+            {
+                var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 8, 1), FontWeight = bold ? FontWeights.SemiBold : FontWeights.Normal, FontStyle = italic ? FontStyles.Italic : FontStyles.Normal };
+                Theme.Ref(t, TextBlock.ForegroundProperty, fg);
+                return t;
             }
             g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-            Cell(0, 0, Tr("Số"), true);
-            Cell(0, 1, Tr("Giá trị"), true);
-            Cell(0, 2, Tr("Nguồn"), true);
-            int i = 0;
+            Put(Text(Tr("Số"), Theme.Fg, true), 0);
+            Put(Text(Tr("Giá trị"), Theme.Fg, true), 1);
+            Put(Text(Tr("Nguồn"), Theme.Fg, true), 2);
             foreach (var r in rows)
             {
+                bool suggested = ParamPlan.Suggested(r.Kind);
                 g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                Cell(++i, 0, r.Name, false);
-                Cell(i, 1, r.Value, false);
-                Cell(i, 2, r.Source, false, r.Kind == ParamPlan.Claude); // Sửa KTI (I3): the label of the kind is the start of the source, made by the plugin
+                i++;
+                Put(Text(r.Name, Theme.Fg), 0);
+                var box = new TextBox { Text = r.Value ?? "", Margin = new Thickness(0, 1, 8, 1), Padding = new Thickness(2, 0, 2, 0), FontWeight = suggested ? FontWeights.Bold : FontWeights.Normal, BorderThickness = new Thickness(suggested ? 1.5 : 1), ToolTip = Tr("Bấm để sửa số này") };
+                Theme.Ref(box, Control.BackgroundProperty, Theme.InputBg);
+                Theme.Ref(box, Control.ForegroundProperty, Theme.Fg);
+                Theme.Ref(box, Control.BorderBrushProperty, suggested ? Theme.Accent : Theme.Border);
+                Put(box, 1);
+                var src = new StackPanel();
+                // Sửa KTI (I3): the label of the kind is the start of the source, made by the plugin; KTI-03: Claude's own choice in the warning colour
+                src.Children.Add(Text(r.Source, r.Kind == ParamPlan.Claude ? Theme.WarnFg : Theme.MutedFg));
+                if (suggested) src.Children.Add(Text(ParamPlan.SuggestedLabel(L.IsEnglish), Theme.Accent, bold: true)); // I4 (A): a suggestion, editable
+                Put(src, 2);
                 if (!string.IsNullOrEmpty(r.Note))
                 {
                     // Claude's own words: apart from the source, marked as such
                     g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
-                    var n = new TextBlock { Text = Tr("ghi chú của Claude: ") + r.Note, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 8, 2) };
-                    Theme.Ref(n, TextBlock.ForegroundProperty, Theme.MutedFg);
-                    Grid.SetRow(n, ++i);
-                    Grid.SetColumn(n, 2);
-                    g.Children.Add(n);
+                    i++;
+                    Put(Text(Tr("ghi chú của Claude: ") + r.Note, Theme.MutedFg, italic: true), 2);
                 }
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                i++;
+                var why = Text("", Theme.ErrorFg);
+                why.Visibility = Visibility.Collapsed;
+                Put(why, 1, 2);
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                i++;
+                var save = new CheckBox { Content = Tr("Dùng số này cho các lần sau"), IsChecked = false, Visibility = Visibility.Collapsed, Margin = new Thickness(0, 0, 0, 2), ToolTip = Tr("Lưu vào bộ chuẩn đang chọn (chưa chọn bộ nào thì tạo bộ số riêng của cậu); không tích thì số chỉ dùng cho lần này") };
+                Theme.Ref(save, Control.ForegroundProperty, Theme.Fg);
+                Put(save, 1, 2);
+                var er = new PlanEditRow { Row = r, Box = box, Save = save, Why = why };
+                editRows.Add(er);
+                er.TextNow = r.Value ?? "";
+                save.Checked += (s, e) => er.SaveNow = true;
+                save.Unchecked += (s, e) => er.SaveNow = false;
+                box.TextChanged += (s, e) =>
+                {
+                    er.TextNow = box.Text;
+                    er.Edited = er.Changed;
+                    er.Check = er.Changed ? ParamPlan.CheckValue(r.Code, box.Text, L.IsEnglish) : new ParamPlan.Check { Number = r.Number };
+                    bool bad = er.Check.Blocks || er.Check.OutOfRange;
+                    Theme.Ref(box, Control.BorderBrushProperty, bad ? Theme.ErrorFg : suggested ? Theme.Accent : Theme.Border);
+                    why.Text = er.Check.Why;
+                    why.Visibility = bad ? Visibility.Visible : Visibility.Collapsed;
+                    // only a catalog number that the tools can take can be kept for later
+                    bool keep = er.Changed && r.Code.Length > 0 && !er.Check.Blocks && er.Check.Number.HasValue;
+                    save.Visibility = keep ? Visibility.Visible : Visibility.Collapsed;
+                    if (!keep) save.IsChecked = false;
+                    changed();
+                };
             }
-            var box = new StackPanel();
+            var boxPanel = new StackPanel();
             var title = new TextBlock { Text = Tr("Thông số"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
             Theme.Ref(title, TextBlock.ForegroundProperty, Theme.Fg);
-            box.Children.Add(title);
-            box.Children.Add(g);
-            if (!string.IsNullOrEmpty(hiddenLine)) box.Children.Add(MutedText(hiddenLine));
-            return box;
+            boxPanel.Children.Add(title);
+            boxPanel.Children.Add(MutedText(Tr("Bấm vào ô giá trị để sửa; số đề xuất được tô nổi.")));
+            boxPanel.Children.Add(g);
+            if (!string.IsNullOrEmpty(hiddenLine)) boxPanel.Children.Add(MutedText(hiddenLine));
+            return boxPanel;
         }
 
         // ================================================================= one assistant turn
