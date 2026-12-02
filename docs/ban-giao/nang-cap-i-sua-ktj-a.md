@@ -5,7 +5,7 @@
 
 ## Đang dở
 
-- Xong KTJ-03, 10, 12, 13, 19, 21; đã gộp mọi nhánh KTJ (tới KTJ-22). Đang: CI lượt 4 (cuối, dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
+- Không còn: KTJ-01 → 24 đã sửa và gộp, CI chốt xanh (run 46908352329 trên `e27ceab`). Chờ luồng chính.
 
 ## 1. Phần A
 
@@ -48,4 +48,4 @@
 - Lượt chung sau gộp KTJ-13 → 17: run 46900086385 trên `307b5ac`.
 - Sau KTJ-19 + gộp KTJ-18, 20: run 46903070345 trên `fd87955`.
 - Lượt 4: run 46905862206 trên `a6b2e1c`, xanh.
-- Lượt 5 (KTJ-24 + KTJ-23): *(ghi khi có)*
+- Lượt 5 (KTJ-24 + KTJ-23, chốt): run 46908352329 trên **`e27ceab`**, **xanh**: trợ lý `# pass 482` / `# fail 0`, lõi `Failed: 0, Passed: 1955`. Build `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi.
