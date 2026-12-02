@@ -146,8 +146,13 @@ namespace ClaudeCAD.Plugin.Drawing
                 }
                 var p = new Params(tool, pd);
 
-                var result = await MainThread.InvokeAsync(() => ExecuteOnMain(def, p, fixedFrame)).ConfigureAwait(false);
-                result = DrawingService.WithNumbersNote(result, tool); // nâng cấp đợt I1: "theo bộ chuẩn …" on the tools whose numbers it sets
+                // nâng cấp đợt I1 / Test & sửa I1: the company standard is taken once for the call (CompanyNumbers.Pin), and the
+                // "theo bộ chuẩn …" note of the tools whose numbers it sets is made from that same standard
+                var result = await MainThread.InvokeAsync(() =>
+                {
+                    using (CompanyNumbers.Pin())
+                        return DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool);
+                }).ConfigureAwait(false);
                 Logger.Info($"tool {tool} ok in {sw.ElapsedMilliseconds} ms");
                 return Ok(id, result);
             }

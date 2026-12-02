@@ -6,7 +6,7 @@
 - **Thử tay:** `docs/checklist-dot-i1.md`, thêm mục F.
 
 **Kết luận:** khi chưa chọn bộ, mọi lệnh H6 / H7 / H8 cho kết quả y như trước: test của người viết so từng số với số đã duyệt, test vẫn
-xanh. Đã sửa 7 lỗi, mỗi lỗi có test; 3 lỗi nặng: số lưu vượt xa làm lệnh hỏng, đề xuất "khách gõ" không bị kiểm, file nén nở quá lớn.
+xanh. Đã sửa 8 lỗi, mỗi lỗi có test; 3 lỗi nặng: số lưu vượt xa làm lệnh hỏng, đề xuất "khách gõ" không bị kiểm, file nén nở quá lớn.
 
 ## 1. Lỗi đã sửa
 
@@ -19,6 +19,7 @@ xanh. Đã sửa 7 lỗi, mỗi lỗi có test; 3 lỗi nặng: số lưu vượ
 | I1T-05 | nhẹ | **Thẻ tiếng Anh còn chữ Việt:** dòng "Đang dùng" ghi "mặc định plugin" / "bộ chuẩn …" nguyên văn; lời nhắc "Dòng … có số không đọc được" dùng tên tiếng Việt. | Hàng có thêm `CurrentStandard`; thẻ hiện qua `Tr`, có tiếng Anh. Tên dòng theo ngôn ngữ. Chữ gửi Claude giữ tiếng Việt. | `I1T05_the_card_shows_its_sources_in_the_palette_language` |
 | I1T-06 | nhẹ | **Nhập file trùng tên bộ làm mất số của gói khác:** số trong file thuộc lệnh ngoài gói máy (vd cỡ ống trên máy 2D) bị bỏ khi bộ cùng tên đã có. Nhập vào bộ mới thì giữ. | Giữ các số đó khi bộ hiện có chưa có số cùng mã. | `I1T06_importing_over_a_standard_keeps_the_files_numbers_of_other_plans` |
 | I1T-07 | nặng | **File nén nở quá lớn:** `.docx` / `.xlsx` / luồng PDF nén có thể nhỏ trên đĩa (dưới 30 MB) mà giải nén ra hàng GB, làm AutoCAD hết bộ nhớ. | Mỗi phần của tài liệu giải nén tối đa `I1Numbers.MaxUnpackedMb` = 200 MB; quá thì từ chối rõ ràng, Claude nhờ khách gửi phần có số. | `I1T07_a_document_that_unpacks_too_far_is_refused…` |
+| I1T-08 | vừa | **Một lệnh có thể đọc hai bộ.** Số đọc lại từ biến tĩnh `_active` mỗi lần lấy; dòng "theo bộ chuẩn …" tính **sau** khi lệnh chạy xong, ở luồng khác. Khách bấm Lưu / đổi bộ ở ⚙ đúng lúc lệnh đang chạy (lệnh dài, `batch_files` mở bản vẽ khác) thì có thể nửa số cũ nửa số mới, hoặc ghi sai tên bộ. | `CompanyNumbers.Pin()`: chụp bộ đang dùng **một lần ở đầu mỗi lệnh** (theo luồng chạy lệnh). Mọi số và dòng ghi nguồn của lệnh đó đọc từ bản chụp. Bộ dispatcher bọc mọi lệnh trong `Pin()`, kể cả dòng ghi chú. | `I1T08_one_tool_call_reads_one_standard_even_if_the_user_picks_another_meanwhile` |
 
 Đổi 1 test cũ: `The_tool_is_wired…` tìm lời gọi `Save(…)` nay có thêm tham số `refused`. Phép kiểm giữ nguyên.
 
@@ -54,6 +55,30 @@ xanh. Đã sửa 7 lỗi, mỗi lỗi có test; 3 lỗi nặng: số lưu vượ
     - mã không trùng, mặc định nằm trong khoảng (`Register` tự kiểm);
     - không mục nào thuộc nhóm "không cho khách đổi" (giới hạn kỹ thuật, đường kính thép tiêu chuẩn, layer, gói, kích hoạt vẫn là hằng);
     - các giới hạn cũ của H6 (`MaxStakes`, `MaxLevels`…) vẫn là biến tĩnh sửa được từ H6, khách không chạm tới được; ghi lại, không sửa ở đây.
+
+## 2b. Bộ đang chọn trong biến tĩnh (luồng chính hỏi cho I3)
+
+- **(a) Chụp một lần hay đọc lại:** trước khi sửa, đọc lại mỗi lần lấy số (I1T-08). Nay dispatcher gọi `CompanyNumbers.Pin()` ở đầu
+  mỗi lệnh: cả lệnh dùng một bộ, kể cả dòng "theo bộ chuẩn …". Đổi bộ lúc lệnh đang chạy thì có hiệu lực từ lệnh sau.
+- **(b) Hai bản vẽ, lệnh nền, khởi động sẵn:**
+  - bộ đang chọn là của **máy** (ghi `chuan-cong-ty\active.json`), dùng cho mọi bản vẽ, như người viết thiết kế (đề xuất đợt I: chọn
+    bộ ở ⚙);
+  - mọi lệnh chạy trên luồng chính AutoCAD, mỗi lệnh có bản chụp riêng;
+  - `batch_files` (mở nhiều bản vẽ) nằm trong một lệnh nên dùng một bộ suốt lượt;
+  - khởi động sẵn trợ lý không đọc số;
+  - không lẫn bộ.
+- **(c) Test song song:**
+  - mọi test đổi bộ nằm trong collection `H6Numbers` (`DisableParallelization`), xUnit chạy riêng, không song song với test nào;
+  - test H7 / H8 chỉ đọc số mặc định nên không giẫm nhau;
+  - `Pin()` theo luồng, nên luồng khác không bị ghim theo (có test).
+- **(d) Cách đọc chuẩn cho I3:**
+  - đổi hằng `ArchNumbers.X` thành thuộc tính `=> CompanyNumbers.Value("arch.x")`, như `H8Numbers`;
+  - không cần truyền bản chụp xuống: dispatcher đã ghim bộ cho cả lệnh;
+  - không tự sửa biến tĩnh, không cache số ra biến tĩnh khác;
+  - code chạy ngoài dispatcher mà cần một bộ cố định (SelfTest, test) dùng `using (CompanyNumbers.Use(bộ))`;
+  - nguồn từng số: `CompanyNumbers.Source(mã)`.
+- **Chặn lúc đọc:** `Value` / `Source` / `UsedNote` / `show` chỉ dùng số trong giới hạn cứng (I1T-01). Số vượt giới hạn trong file
+  nhập hoặc file sửa tay không bao giờ tới lệnh: lệnh dùng mặc định.
 
 ## 3. Con số chờ chủ dự án duyệt
 
@@ -141,7 +166,7 @@ Số thường của người viết (60 000 ký tự, 60 trang, 30 MB, 10 ký t
 
 ## 5. Đã kiểm
 
-- **Test sau lần sửa cuối:** lõi **1748 / 1748** (mới: 8 test của người rà); trợ lý **472 / 472**, `# fail 0` (mới: 1 test của người rà, 1 test của người viết ở `ad05aac`).
+- **Test sau lần sửa cuối:** lõi **1749 / 1749** (mới: 9 test của người rà); trợ lý **472 / 472**, `# fail 0` (mới: 1 test của người rà, 1 test của người viết ở `ad05aac`).
 - **Build:** `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi (xóa `obj` / `bin` giữa các lần).
 - **CI:** ghi ở mục 7.
 

@@ -229,7 +229,28 @@ namespace ClaudeCAD.Plugin.Core
         private static CompanyStandard _active;
 
         /// <summary>The standard whose numbers are in use (null: the plugin's defaults).</summary>
-        public static CompanyStandard Active => _active;
+        public static CompanyStandard Active => Current;
+
+        // ------------------------------------------------------------ Test & sửa I1: one standard for the whole of one tool call
+
+        /// <summary>The standard taken at the start of the tool call running on this thread (null holder: no call pinned).</summary>
+        [ThreadStatic] private static Holder _pin;
+        private sealed class Holder { public CompanyStandard Standard; }
+
+        /// <summary>The standard whose numbers are read now: the one pinned for this tool call, else the chosen one.</summary>
+        private static CompanyStandard Current => _pin != null ? _pin.Standard : _active;
+
+        /// <summary>
+        /// Test & sửa I1 (for I3 too): takes the standard in use once, at the start of a tool call; every number the call reads
+        /// (and the "theo bộ chuẩn …" note of its result) comes from it, even if the user saves a card or picks another standard
+        /// while the call runs. The tool dispatcher wraps every call in it; nothing else needs to.
+        /// </summary>
+        public static IDisposable Pin()
+        {
+            var keep = _pin;
+            _pin = new Holder { Standard = Current };
+            return new Restore(() => _pin = keep);
+        }
 
         // ------------------------------------------------------------ values
 
@@ -237,7 +258,7 @@ namespace ClaudeCAD.Plugin.Core
         public static double Value(string code)
         {
             var item = NumberCatalog.Get(code);
-            var a = _active;
+            var a = Current;
             if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value)) return item.Integer ? Math.Round(v.Value) : v.Value;
             return item.Default;
         }
@@ -252,7 +273,7 @@ namespace ClaudeCAD.Plugin.Core
         public static NumberSource Source(string code)
         {
             var item = NumberCatalog.Get(code);
-            var a = _active;
+            var a = Current;
             if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value))
                 return new NumberSource
                 {
@@ -265,7 +286,7 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>The note a result carries when the chosen standard sets numbers of these groups ("theo bộ chuẩn ABC: …"), else null.</summary>
         public static string UsedNote(params string[] groups)
         {
-            var a = _active;
+            var a = Current;
             if (a == null) return null;
             var used = NumberCatalog.Items.Where(i => groups.Contains(i.Group) && a.Numbers.ContainsKey(i.Code) && Usable(i, a.Numbers[i.Code].Value)).ToList();
             if (used.Count == 0) return null;
@@ -277,8 +298,11 @@ namespace ClaudeCAD.Plugin.Core
         public static IDisposable Use(CompanyStandard s)
         {
             var keep = _active;
+            var pin = _pin;
+            var keepPin = pin?.Standard;
             _active = s;
-            return new Restore(() => _active = keep);
+            if (pin != null) pin.Standard = s; // inside a pinned call (the self-test): this call reads it too
+            return new Restore(() => { _active = keep; if (pin != null) pin.Standard = keepPin; });
         }
 
         /// <summary>Sets the standard in use (null: defaults), as AutoCAD starts or the user chooses.</summary>
