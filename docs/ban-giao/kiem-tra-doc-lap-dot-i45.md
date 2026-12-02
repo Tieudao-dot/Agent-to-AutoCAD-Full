@@ -188,3 +188,45 @@ Cách sửa luồng chính chọn hộ (chạy liền; ghi vào "Quyết định
 và không có tên mục ở gần thì hiện thẻ; bỏ phần đường dẫn trước khi so); KTJ-06 khách gõ tin khi thẻ có ô đã sửa thì không
 coi là duyệt, nhắc bấm nút, khóa ô khi thẻ đã được trả lời; KTJ-07 chỉ duyệt / ép các dòng đã hiện; KTJ-09 plugin nhớ file
 khách bấm Không trong đoạn chat và các lệnh đọc file khác từ chối đúng file đó, đồng thời ghi rõ vào điểm 11.
+
+## Soát lại lượt 1 (02/12 ~21h00, trên `207841b`)
+
+Lõi 1877 / 1877, trợ lý 482 (`# fail 0`), build 3 target 0 lỗi. Test tạm 8 bài (kỳ vọng = hành vi đúng): 5 đạt, 3 trượt.
+
+| KTJ | Kết quả |
+| --- | --- |
+| 01 | Sửa đúng ("190", "190mm", "1,9 m", "19 cm" đều bị ép; batch ghi `plan_numbers_applied`) |
+| 02 | Sửa đúng phần lọt (số của mục khác, số trong đường dẫn), nhưng gây hỏi thừa → KTJ-13 |
+| 03 | Sửa đúng ca trong báo cáo, nhưng cộng với 02 gây lỗi nặng → KTJ-12 |
+| 04 | Sửa đúng |
+| 05 | Sửa đúng phần khe; còn KTJ-14 |
+| 06 | Chưa đúng → KTJ-15 |
+| 07, 10, 11 | Sửa đúng |
+| 08 | Sửa đúng; còn KTJ-16 |
+| 09 | Sửa đúng; còn KTJ-17 |
+
+Lỗi mới do bản sửa:
+
+- **KTJ-12 — NẶNG** (KTJ-02 + KTJ-03): khách gõ "dựng 3D 2 tầng, mỗi tầng cao 3,3 m", Claude gọi
+  `build_3d_from_plan {storeys:2, storey_height:3300}` → cách bắt số mới không nhận 3300 là của khách (tên mục đòi chữ
+  "tường") → thẻ ghi "Chiều cao tường một tầng = 3300 (Claude tự chọn)" → duyệt → `CardWallHeight` = 3300 → `Storeys` từ
+  chối "wall 3300 + slab 120 > storey 3300"; Claude truyền `wall_height` khác thì `Enforce` ép lại 3300 → nhà không dựng được.
+- **KTJ-13 — VỪA**: `NamedBefore` đòi mọi từ của tên mục trước số → "tường cao 3300", "sàn 150", "thang rộng 1200", câu
+  checklist C5 không tính là khách đưa → hỏi thừa, nguồn ghi "Claude tự chọn"; `StripPaths` xóa cả "1/100".
+- **KTJ-14 — NHẸ**: `UsedCodes` nhánh `build_stair` không qua `StairLogic.NormalizeType` → "chữ U", "U shape", "dogleg"
+  trong batch bị bỏ khe.
+- **KTJ-15 — VỪA** (KTJ-06 chưa đúng): sửa ô rồi gõ "ok" → plugin nhắc bấm "Làm theo kế hoạch" nhưng `AddUserCore` đã tắt
+  nút đó; ô vẫn sửa được vô tác dụng; trợ lý coi "ok" là đồng ý → Claude chạy lại → thẻ mới số cũ. (Suy từ code.)
+- **KTJ-16 — NHẸ**: `ChatAttachments.CommitStaged` xóa danh sách chờ cả khi plugin tự gửi tin (bấm nút thẻ) → hỏi thừa.
+- **KTJ-17 — NHẸ (nghi vấn)**: lệnh cấm đọc chỉ ghi khi bấm nút Không; khách gõ "không" thì không ghi. Tên 8.3 không khớp
+  khóa (hiếm).
+
+`plan_numbers_applied` nối hai nguồn (KTJ-01 + KTJ-03) đúng, không mất dòng.
+
+### Phân việc sửa lượt 2 (luồng chính, 02/12 ~21h02)
+
+| Thread | Nhánh | Lỗi | Cách chọn |
+| --- | --- | --- | --- |
+| Đợt F1 | `full/nang-cap-i-tong-the` | KTJ-12, 13 | Chiều cao tầng có dòng / mã riêng trên thẻ, tường = tầng − sàn, không để số trên thẻ tự mâu thuẫn làm lệnh kẹt; bắt số theo từ khóa phân biệt của mục, khớp một tên gọi là đủ; `StripPaths` chỉ bỏ đường dẫn thật; không chắc thì nguồn "Claude truyền vào lệnh (khách có thể đã nói)" |
+| Test & sửa F1 | `full/nang-cap-i-sua-ktj-b` | KTJ-14, 15 | `NormalizeType`; gõ câu đồng ý khi thẻ có ô đã sửa thì lấy luôn số đã sửa, gõ câu khác thì giữ nút + ô mở và nhắc |
+| Đợt F2 | `full/nang-cap-i-sua-ktj-c` | KTJ-16, 17 | `CommitStaged` chỉ cho tin khách gõ; gõ "không" cho thẻ đọc file cũng ghi lệnh cấm; tên 8.3 bỏ qua |
