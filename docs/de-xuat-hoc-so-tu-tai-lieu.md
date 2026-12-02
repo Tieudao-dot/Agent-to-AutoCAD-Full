@@ -1,6 +1,6 @@
 # Đề xuất: khách đưa tài liệu, plugin lấy số làm mặc định ("bộ số công ty")
 
-*Luồng chính, 02/12/2026. Đây mới là đề xuất để chủ dự án xem, chưa giao thread nào làm.*
+*Luồng chính, 02/12/2026. **Chủ dự án đồng ý làm 02/12** ("làm cách 2"). Các điểm chốt và các bước: `ke-hoach-nang-cap-lenh.md`, mục "Đợt I".*
 
 ## 1. Khách dùng thế nào
 

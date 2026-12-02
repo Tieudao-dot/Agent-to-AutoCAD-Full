@@ -268,3 +268,43 @@ chính đưa. Nhóm 2 (tự cập nhật, thống kê mức dùng, bản dùng t
 | **Phần 2** Kiểm tra độc lập | Thread mới `session_01D56HmJCdGyyQVo7VxMC1g4` (mở 23h10) | — | đọc `full/nang-cap-h9-test` @ `7834e43`, rồi soát thêm `tong-the-2` | **Xong 23h28 (~$15): 36 lỗi KTP** (3 nặng: chọn English trong ⚙ không có tác dụng; "ko đồng ý" / câu có điều kiện bị tính là đồng ý). Báo cáo: `docs/ban-giao/kiem-tra-doc-lap-dot-h-phan-2.md` |
 | **Phần 2** Sửa KTP | Ba thread, giao 23h30 | — | A `full/nang-cap-h-sua-ktp-a` (H9), B `full/nang-cap-h-sua-ktp-b` (H7 / H8), C ngay trên `full/nang-cap-h-tong-the-2` (H6 + gộp + CI) | Xong 27/11 00h08: A `06c3fb6`, B `bca2b36`, C `0ed7562`; gộp `0d5da4c`, CI 45863381169 xanh (lõi 1708, trợ lý 467), commit cuối `5611f3f`. Soát lại lượt 1: 31 đúng, 5 chưa đủ, 12 lỗi mới → sửa lượt 2 `83508ee` (CI 45869276807); soát lượt 2: 14 đúng, 6 lỗi mới → sửa lượt 3 `f94e2e2` (CI 45873682917 xanh, lõi 1723, trợ lý 467); soát lượt 3 (cuối, chủ dự án chốt): 8 / 8 đúng, còn 1 lỗi nhẹ KTP-55. Tổng 55 lỗi, 54 sửa đúng. Chủ dự án chốt thêm 27/11: khe thép dầm 25 / 30 mm, thép cột 50 mm |
 | **Phần 2** Bộ cài thử bản 7 | Thread Bộ cài thử nội bộ `session_01D56HmEzAMRB7RXVJqoQPnD` (giao 27/11 01h22) | — | `full/ban-thu-noi-bo` (gộp `f94e2e2`) | **Xong 01h38:** `24f3b0d`, CI 45876397319 xanh (lõi 1733, trợ lý `# fail 0`), artifact `AgentToAutoCADFull-ThuNoiBo-nang-cap-7-0.9.4` ([tải](https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/45876397319/artifacts/15146375314), 142 MB, id 15146375314, tới 24/02/2027), ≈ $6,6. Báo cáo: [`bao-cao-dot-h-phan-2-26-11.md`](bao-cao-dot-h-phan-2-26-11.md) |
+
+## Đợt I: bộ chuẩn công ty học từ tài liệu + kế hoạch thông số (chốt 02/12/2026)
+
+Đề xuất chi tiết: [`de-xuat-hoc-so-tu-tai-lieu.md`](de-xuat-hoc-so-tu-tai-lieu.md).
+
+**Chủ dự án chốt 02/12/2026:**
+1. **Phạm vi:** cả hai bước, chạy liền.
+   - Bước 1: kết cấu, ống MEP, hạ tầng.
+   - Bước 2: kích thước 3D kiến trúc.
+2. **Gộp với "chuẩn công ty" (H4)** thành **một bộ chuẩn công ty**: layer / kiểu chữ / khung tên học từ bản vẽ mẫu, cộng số học
+   từ tài liệu (PDF / Word / Excel / ảnh).
+3. **Mọi gói đều dùng được**; mỗi gói chỉ thấy nhóm số của lệnh mình có.
+4. **Kế hoạch thông số + nguồn trước khi làm** (quy tắc chủ dự án thêm 02/12): áp cho mọi lệnh có số mặc định, kể cả khi khách
+   chưa có bộ chuẩn.
+   - Claude hiện bảng số sẽ dùng, ghi nguồn từng số (khách nói / tài liệu nào, trang nào, câu gốc / bản vẽ mẫu / bản vẽ đang
+     mở / mặc định plugin, có tiêu chuẩn thì ghi / Claude tự chọn). Khách xác nhận rồi mới làm.
+   - Bỏ qua khi: mọi số do khách nói; lệnh không có thông số; việc chỉ đọc.
+   - Có ô tắt trong ⚙, bật sẵn.
+5. **Chạy liền như đợt H.**
+   - Khoảng hợp lý từng mục và số thường (vd số bộ chuẩn tối đa) dùng số đề xuất, để ở một chỗ, lập bảng chờ duyệt; duyệt một
+     lần ở báo cáo cuối.
+   - Phát sinh số theo tiêu chuẩn mới thì vẫn hỏi chủ dự án trước.
+6. **Chạy song song I1 với I2** (đồng ý 02/12).
+7. **Bộ cài thử nội bộ:** tạm để **không hết hạn** (chủ dự án chốt 02/12; sau này chủ dự án tự đặt thời hạn hiệu lực cho plugin).
+
+**Các bước:**
+
+| Bước | Việc | Người viết / rà | Nhánh |
+| --- | --- | --- | --- |
+| I1 | **Bộ chuẩn công ty mở rộng:**<br>• danh mục mục số + khoảng hợp lý cho nhóm kết cấu / ống / hạ tầng (`H6Numbers`, `H7Numbers`, `H8Numbers`);<br>• đọc tài liệu (PDF / Word / Excel / ảnh), Claude tìm số theo danh mục kèm câu gốc + trang;<br>• bảng duyệt (thẻ), lưu / chọn / xuất / nhập / quay về mặc định;<br>• gộp với bộ chuẩn H4; lọc theo gói;<br>• các lệnh H6 / H7 / H8 đọc số từ bộ đang chọn | Thread đợt F2 viết (đã viết H4); thread khác rà | `full/nang-cap-i1` (từ `full/nang-cap-h-tong-the-2` @ `f94e2e2`) |
+| I2 | **Gom số kích thước 3D kiến trúc** (tường, cao tầng, sàn, cửa, thang, lan can, mái, dầm, cột… đợt A → F) về một chỗ `ArchNumbers`, **không đổi kết quả khách thấy**; test chứng minh số trước = sau | Thread Test & sửa F1 viết; thread khác rà | `full/nang-cap-i2` (từ `f94e2e2`), song song I1 |
+| I3 | Gộp I1 + I2, CI xanh. Rồi:<br>• nối nhóm 3D kiến trúc vào bộ chuẩn;<br>• **kế hoạch thông số + nguồn** cho mọi lệnh có số mặc định: lời dặn Claude, thẻ kế hoạch, ghi nguồn trên kết quả, ô ⚙ | Viết / rà theo thread rảnh | `full/nang-cap-i3` |
+| Cuối | Test tổng thể → kiểm tra độc lập (agent mới) → sửa / soát → **bộ cài thử bản 8** (không hết hạn) → báo cáo | | `full/nang-cap-i-tong-the` |
+
+**Tiến độ đợt I:**
+
+| Bước | Thread | Nhánh | Trạng thái |
+| --- | --- | --- | --- |
+| I1 viết | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i1` | Giao 02/12 |
+| I2 viết | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i2` | Giao 02/12 |
