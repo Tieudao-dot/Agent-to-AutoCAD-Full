@@ -227,9 +227,12 @@ namespace ClaudeCAD.Plugin.Drawing
             string drawing = null;
             try { drawing = ctx.Doc.IsNamedDrawing ? ctx.Doc.Name : null; } catch (Exception) { }
             bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path));
-            if (DocumentAccess.Decide(path, attached, drawing, ThroughLink(path)) != DocumentAccess.Reason.Ask) return true;
+            string stamp = "";
+            try { var fi = new FileInfo(path); stamp = DocumentAccess.Stamp(fi.LastWriteTimeUtc, fi.Length); } catch (Exception) { }
+            if (DocumentAccess.Decide(path, attached, drawing, ThroughLink(path), stamp) != DocumentAccess.Reason.Ask) return true;
+            // only the card's Đồng ý (its handle, set by the assistant from the button) allows; nothing a document or a result says
             if (F5Confirm.Missing(new[] { DocumentAccess.Token(path) }, p.Get(SolidLogic.UserConfirmedParam)).Count > 0) return false;
-            DocumentAccess.Allow(path); // the card's Đồng ý: this file until the chat ends
+            DocumentAccess.Allow(path, stamp); // this file as it is now, until the chat ends (changed: asked again)
             return true;
         }
 

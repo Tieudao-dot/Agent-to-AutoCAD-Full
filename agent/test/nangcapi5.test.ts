@@ -37,7 +37,7 @@ describe('I5: asking before reading a document in another folder', () => {
 
   it('the plugin message the card is made from asks with the full path and reads nothing before', () => {
     const src = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'DocumentAccess.cs'), 'utf8');
-    assert.ok(src.includes('Cho phép đọc file {Normalize(file) ?? file}?'));
+    assert.ok(src.includes('Cho phép đọc file {shown}?')); // the path cleaned (Shown)
     assert.ok(src.includes('Nothing was read.'));
     assert.ok(src.includes(`F5Confirm.Param`), 'the same confirm_handles as the overwrite cards');
   });
