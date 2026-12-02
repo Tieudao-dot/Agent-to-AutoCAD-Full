@@ -108,6 +108,9 @@ namespace ClaudeCAD.Plugin.Core
 
         public static bool HasApprovedPlan => ApprovedState() != null;
 
+        /// <summary>The chat whose turn runs now (a card belongs to the chat it was shown in).</summary>
+        public static string CurrentChat { get { lock (_lock) return _chat; } }
+
         /// <summary>The page mark of a number the overlay takes from the approved card.</summary>
         public const string CardPage = "<thẻ kế hoạch>";
 
@@ -217,11 +220,35 @@ namespace ClaudeCAD.Plugin.Core
             foreach (var i in NumberCatalog.Items.Where(x => x.Tools.Contains(tool) && used.Contains(x.Code)))
             {
                 var ps = ParamsFor(i, tool).ToList();
-                if (ps.Count == 0 || ps.Any(p => Has(call, p))) continue;
+                if (ps.Count == 0) continue;
+                // người rà I4, điểm 4: a number given in the call counts as the user's only when the user's messages of this chat hold it
+                var given = ps.FirstOrDefault(p => Has(call, p));
+                if (given != null && UserGave(i, call[given])) continue;
                 if (st != null && st.Rows.ContainsKey(i.Code)) continue;
                 list.Add(i.Code);
             }
             return list;
+        }
+
+        /// <summary>
+        /// Người rà I4, điểm 4: the user wrote this value in a message of this chat (whole number match, CompanyNumbers.QuoteHasNumber; a
+        /// mm item also as m / cm, "3,3 m" for 3300); a text value ("Ø6a150") as words of the user's message (UserTyped, ≥ 4 characters).
+        /// Messages of another chat never count (ForgetTexts when the chat changes).
+        /// </summary>
+        public static bool UserGave(NumberItem item, object value)
+        {
+            List<string> texts;
+            lock (_texts) texts = _texts.ToList();
+            if (texts.Count == 0 || value == null) return false;
+            if (value is double || value is int || value is long)
+            {
+                double x = System.Convert.ToDouble(value, CultureInfo.InvariantCulture);
+                var forms = new List<double> { x };
+                if (item.Unit == "mm") { forms.Add(x / 1000); forms.Add(x / 10); }
+                return texts.Any(t => forms.Any(f => CompanyNumbers.QuoteHasNumber(t, f)));
+            }
+            var s = System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
+            return s.Trim().Length >= 4 && CompanyNumbers.UserTyped(s);
         }
 
         /// <summary>
@@ -237,7 +264,9 @@ namespace ClaudeCAD.Plugin.Core
                     if (rows.Any(x => x.Code == r.Code)) continue;
                     var item = NumberCatalog.Get(r.Code);
                     if (plan != null && !NumberCatalog.Visible(item, plan)) continue;
-                    if (r.Given)
+                    if (r.Given && UserGave(item, call.TryGetValue(ParamsFor(item, tool).FirstOrDefault(p => Has(call, p)) ?? "", out var gv) ? gv : null))
+                        rows.Add(new CardRow { Code = r.Code, Name = r.Name, Value = r.Value, Kind = User, Number = Normalize(item, r.Value), Source = KindName(User, english) });
+                    else if (r.Given)
                         rows.Add(new CardRow
                         {
                             Code = r.Code, Name = r.Name, Value = r.Value, Kind = Claude, Number = Normalize(item, r.Value),

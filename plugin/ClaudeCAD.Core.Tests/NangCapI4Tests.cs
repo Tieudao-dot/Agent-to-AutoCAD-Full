@@ -125,7 +125,7 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Null(ParamPlan.Overlay());
             }
             var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
-            Assert.Contains("var overlay = macroNumbers == null ? ParamPlan.Overlay() : null;", disp);
+            Assert.Contains("var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null;", disp);
             Assert.Contains("ParamPlan.Enforce(tool, p.Raw, false)", disp);
             Assert.Contains("if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call;", disp);
         }
@@ -195,10 +195,17 @@ namespace ClaudeCAD.Core.Tests
             {
                 ParamPlan.OnUserMessage("A", false);
                 Assert.Contains("arch.stair_riser", ParamPlan.Uncovered("build_stair", Call()));
-                // every number given: runs
-                var all = NumberCatalog.Items.Where(i => i.Tools.Contains("build_stair")).SelectMany(i => i.Params)
-                    .Where(p => p.StartsWith("build_stair:")).Select(p => (p.Substring("build_stair:".Length), (object)1.0)).Distinct().ToArray();
-                Assert.Empty(ParamPlan.Uncovered("build_stair", Call(all)));
+                // every number given by Claude alone: still stopped (người rà I4, điểm 4); given by the user in this chat: runs
+                var names = NumberCatalog.Items.Where(i => i.Tools.Contains("build_stair")).SelectMany(i => i.Params)
+                    .Where(p => p.StartsWith("build_stair:")).Select(p => p.Substring("build_stair:".Length)).Distinct().ToList();
+                var values = new Dictionary<string, double> { ["riser"] = 150, ["tread"] = 280, ["width"] = 1100, ["waist"] = 120, ["gap"] = 100 };
+                var all = names.Select(n => (n, (object)(values.TryGetValue(n, out var v) ? v : 1234.0))).ToArray();
+                Assert.NotEmpty(ParamPlan.Uncovered("build_stair", Call(all)));
+                ParamPlan.ForgetTexts();
+                ParamPlan.NoteText("dựng thang bậc 150, rộng bậc 280, vế 1100, bản thang 120, khe 100, và 1234");
+                try { Assert.Empty(ParamPlan.Uncovered("build_stair", Call(all))); }
+                finally { ParamPlan.ForgetTexts(); }
+                Assert.NotEmpty(ParamPlan.Uncovered("build_stair", Call(all))); // another chat (texts forgotten): not the user's
                 // a tool without catalog numbers
                 Assert.Empty(ParamPlan.Uncovered("draw_line", Call()));
                 // an approved plan holding the numbers: runs
@@ -264,6 +271,69 @@ namespace ClaudeCAD.Core.Tests
             var std = new CompanyStandard { Name = "ABC" };
             std.Numbers["arch.slab_thickness"] = new NumberValue { Value = 150, File = "QD.pdf", Page = "1", Quote = "sàn dày 150" };
             using (CompanyNumbers.Use(std)) Assert.Equal(150, FloorPlanLogic.DefaultSlabThickness);
+        }
+
+        // ------------------------------------------------------------ the reviewer's points (người rà I4)
+
+        [Fact]
+        public void Reviewer_2_a_macro_replay_keeps_its_recorded_numbers_the_card_never_overrides_it()
+        {
+            var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
+            Assert.Contains("var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null;", disp);
+            Assert.Contains("macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false)", disp);
+            Assert.Contains("if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call;", disp);
+            // the pin of a call is released when it ends, also on an error (using)
+            Assert.Contains("using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : overlay != null ? CompanyNumbers.PinWith(overlay) : CompanyNumbers.Pin())", disp);
+        }
+
+        [Fact]
+        public void Reviewer_4_a_number_counts_as_the_users_only_from_this_chats_messages()
+        {
+            var riser = NumberCatalog.Get("arch.stair_riser");
+            var wall = NumberCatalog.Get("arch.wall_height");
+            ParamPlan.ForgetTexts();
+            Assert.False(ParamPlan.UserGave(riser, 170.0));
+            ParamPlan.NoteText("tầng cao 3,3 m, bậc 170 nhé");
+            try
+            {
+                Assert.True(ParamPlan.UserGave(riser, 170.0));
+                Assert.False(ParamPlan.UserGave(riser, 17.0)); // a whole number match, not a part of 170
+                Assert.True(ParamPlan.UserGave(wall, 3300.0)); // "3,3 m" for 3300 mm
+                Assert.False(ParamPlan.UserGave(riser, null));
+            }
+            finally { ParamPlan.ForgetTexts(); }
+        }
+
+        [Fact]
+        public void Reviewer_7_what_the_user_types_in_a_box()
+        {
+            Assert.Equal(1.5, ParamPlan.CheckValue("m.pipe_bend", "1,5", false).Number); // decimal comma
+            Assert.Equal(120, ParamPlan.CheckValue("arch.slab_thickness", "120mm", false).Number);
+            Assert.Equal(120, ParamPlan.CheckValue("arch.slab_thickness", "12 cm", false).Number);
+            Assert.Equal(100, ParamPlan.CheckValue("t.profile_scale_v", "1:100", false).Number);
+            Assert.Equal(2, ParamPlan.CheckValue("m.drain_slope", "2%", false).Number);
+            foreach (var bad in new[] { "", "   ", "-5", "0", "dày vừa", "1.200" }) // "1.200": a thousands point or a decimal one: not sure
+                Assert.True(ParamPlan.CheckValue("arch.slab_thickness", bad, false).Blocks, "'" + bad + "'");
+            // a value left as it was is not "changed" (nothing applied, nothing saved)
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(new[] { Row("arch.slab_thickness", "120 mm") });
+                Assert.Empty(ParamPlan.ApplyEdits(new[] { new ParamPlan.CardEdit { Code = "arch.slab_thickness", Text = "120 mm", Number = 120, Changed = false } }));
+            }
+            var ui = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs");
+            Assert.Contains("public bool Changed => Box.Text.Trim() != (Row.Value ?? \"\").Trim();", ui);
+            Assert.Contains("SaveForLater = x.Changed && x.Save.IsChecked == true", ui);
+        }
+
+        [Fact]
+        public void Reviewer_8_a_card_of_another_drawing_does_nothing()
+        {
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("_planChat[id] = ParamPlan.CurrentChat;", ctl);
+            Assert.Contains("if (withNumbers && cardChat != null && cardChat != KeyFor(AcApp.DocumentManager.MdiActiveDocument))", ctl);
+            ParamPlan.SetChat("drawing-A");
+            Assert.Equal("drawing-A", ParamPlan.CurrentChat);
         }
     }
 }

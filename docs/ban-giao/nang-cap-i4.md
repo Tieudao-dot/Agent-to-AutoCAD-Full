@@ -5,10 +5,9 @@
 
 ## Đang dở (cập nhật mỗi lần push)
 
-- A–E đã viết, commit 1976cea; CI lượt 1 run 46862767933 đang chạy trên 1976cea.
-- Đang làm: 11 điểm của người rà (tin 02/12 ~17h20): 2 (macro không bị thẻ ghim), 4 (số "khách đưa" phải có trong tin khách),
-  7 (test ô nhập), 8 (thẻ của bản vẽ khác không có hiệu lực).
-- Bước kế: test lõi + trợ lý + build 3 target, push, CI lượt 2 (lượt cuối), báo cáo.
+- A–E và 11 điểm người rà đã viết; test tại máy xanh (lõi 1844, trợ lý 479, 3 target 0 lỗi).
+- CI lượt 1 run 46862767933 trên 1976cea (chưa có 11 điểm); lượt 2 chạy trên commit cuối.
+- Bước kế: chờ CI lượt 2, ghi kết quả, báo cáo.
 
 **Lời chủ dự án (02/12):** "Hiển thị con số đề xuất, khách có thể sửa lại và update. Mọi thông số mà Claude suggest cho khách hàng đều
 phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
@@ -88,6 +87,22 @@ phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
   Khoảng hợp lý giữ 100–250. Chọn bộ có số thì theo bộ.
 - Đã sửa test "trước = sau" của I2 và dòng tương ứng trong `docs/dot-i-cho-duyet.md`.
 
+### Đối chiếu 11 điểm của người rà (bước 0)
+
+| # | Xử lý | Test |
+| --- | --- | --- |
+| 1 | Số trên thẻ ghim theo lệnh: `PinWith(Overlay)` trong `using`, nên gỡ cả khi lệnh lỗi. Claude truyền số khác thì plugin đặt lại, kết quả có `plan_numbers_applied`. Bảng bỏ khi khách gửi yêu cầu mới | `B_after_Lam_theo_ke_hoach…`, `Reviewer_2_…` |
+| 2 | Phát lại macro (`MacroRunning`, hoặc lệnh có `_numbers`) không bị lớp phủ / ép số: macro dùng số lúc ghi. Nhiều lệnh trong lượt: mỗi lệnh dùng số của thẻ cho mã nó thật dùng (`UsedCodes`). `batch_files` không có số trong danh mục nên không dính | `Reviewer_2_…` |
+| 3 | Bỏ qua đúng 5 trường hợp. Lệnh chỉ đọc lấy theo cờ `WritesFor` của lệnh (cả lệnh con của batch). Batch: một thẻ chung. Lệnh bị dừng trước khi mở transaction, nên không có nửa đối tượng. Chuỗi lệnh rời: luật prompt (một `propose_plan`); số đã duyệt không hỏi lại | `D_…` |
+| 4 | Số trong lệnh chỉ tính là "khách đưa" khi tin khách của đoạn chat này có số đó (`UserGave`: khớp trọn số; mm còn so dạng m / cm; chữ ≥ 4 ký tự qua `UserTyped`). Đổi đoạn chat thì quên | `Reviewer_4_…`, `D_a_call…` |
+| 5 | Ô ⚙ tắt thì không có cổng; thẻ xác nhận xóa / sửa nhiều vẫn hiện (test I3 giữ nguyên) | `D_…` (đọc code), trợ lý I3 |
+| 6 | Lưu qua `CompanyNumbers.Save`: giới hạn cứng, tên qua `ValidName`, tối đa 20 bộ. Bộ đang dùng được nạp lại nên giữ phần bản vẽ và các số chờ duyệt. Lọc theo gói. Nguồn "khách sửa trên thẻ kế hoạch, ngày …". Ô tích mặc định tắt | `C_…` |
+| 7 | Ô nhập: dấu phẩy thập phân, "120mm", "12 cm", "1:100", "2%" đọc được. Ô trống, số âm, 0, chữ, "1.200" (không rõ phần nghìn) thì không cho bấm. Số không đổi không gửi đi | `Reviewer_7_…`, `B_a_value…` |
+| 8 | Thẻ cũ (đã có thẻ mới) không làm gì. Thẻ của bản vẽ khác: "Thẻ này thuộc bản vẽ khác…". Bảng bỏ khi Chat mới / yêu cầu mới. Đổi bộ sau khi duyệt: số trên thẻ vẫn thắng (lớp phủ), nguồn ghi "khách duyệt / sửa trên thẻ kế hoạch" | `Reviewer_8_…`, I3T-02 / 06 |
+| 9 | Nhãn "số đề xuất…", ô tích, chú thích có bản Anh (`LangEn` / `english`). Tô nổi theo loại nguồn (`Suggested(kind)`), không theo chữ | `A_…` |
+| 10 | Sàn 120: danh mục (`ArchNumbers`), bảng trợ lý (`plan3d.ts`, mô tả lệnh đọc từ đó), test trước = sau, `dot-i-cho-duyet.md`. Skill mẫu vốn ghi 120 nên không sửa skill, không đụng skill khách đã sửa (H1) | `E_…`, I2 |
+| 11 | Token: mục 4 | — |
+
 ## 2. Con số chờ chủ dự án duyệt
 
 | Số | Ở đâu | Khách thấy gì | Vì sao đề xuất |
@@ -116,7 +131,7 @@ phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
 
 ## 5. Đã kiểm
 
-- Lõi **1840 / 1840**: thêm `NangCapI4Tests` 9 test (A, B ×3, C, D ×2, E); sửa test I1 / I3 / I2 theo luật mới.
+- Lõi **1844 / 1844**: thêm `NangCapI4Tests` 13 test (A, B ×3, C, D ×2, E, 4 test theo điểm người rà); sửa test I1 / I3 / I2 theo luật mới.
 - Trợ lý **479 / 479**, `# fail 0`:
   - bỏ test câu nhắc cũ;
   - thêm test `param_plan_approved` (gõ đồng ý sau thẻ của plugin / của Claude; nút; gõ sửa số; đồng ý cho câu hỏi khác);

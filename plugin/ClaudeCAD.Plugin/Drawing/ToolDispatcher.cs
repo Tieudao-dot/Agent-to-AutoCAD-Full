@@ -158,11 +158,11 @@ namespace ClaudeCAD.Plugin.Drawing
                 var result = await MainThread.InvokeAsync(() =>
                 {
                     // nâng cấp đợt I4: an approved plan card's numbers are read through an overlay of the standard in use (a macro replays its own)
-                    var overlay = macroNumbers == null ? ParamPlan.Overlay() : null;
+                    var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null; // a replay keeps its recorded numbers (người rà I4, điểm 2)
                     using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : overlay != null ? CompanyNumbers.PinWith(overlay) : CompanyNumbers.Pin())
                     {
                         GateParamPlan(def, tool, p); // nâng cấp đợt I4: default numbers nobody approved: the card first, nothing drawn
-                        var (runParams, forced) = macroNumbers == null ? ParamPlan.Enforce(tool, p.Raw, false) : (p.Raw, new List<string>());
+                        var (runParams, forced) = macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false) : (p.Raw, new List<string>());
                         var run = forced.Count > 0 ? new Params(tool, runParams) : p;
                         var r = DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, run, fixedFrame), tool), tool, run, def.WritesFor(run)); // I3: numbers_used
                         if (forced.Count > 0 && r is Dictionary<string, object> rd) rd["plan_numbers_applied"] = forced; // I4: the card's numbers won over the call's

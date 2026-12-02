@@ -1852,7 +1852,7 @@ namespace ClaudeCAD.Plugin
         {
             var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
             _turnAsked = true;
-            lock (_gate) _planSteps[id] = steps;
+            lock (_gate) { _planSteps[id] = steps; _planChat[id] = ParamPlan.CurrentChat; }
             _planCards.Shown(id, rows.Count > 0); // KTI-36: a card without a table never keeps an old card's mark; nghi vấn 3: only the newest card's buttons count
             if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
             else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
@@ -1868,6 +1868,9 @@ namespace ClaudeCAD.Plugin
         public bool ParamPlanOn => _settings.ParamPlan;
 
         private int _autoPlanSeq;
+
+        /// <summary>Người rà I4, điểm 8: the chat each plan card was shown in (its buttons do nothing from another drawing's chat).</summary>
+        private readonly Dictionary<string, string> _planChat = new Dictionary<string, string>(StringComparer.Ordinal);
 
         /// <summary>Nâng cấp đợt I4 (D): the card the plugin made for a call it stopped (Claude did not show one).</summary>
         public void ShowParamPlan(string tool, List<ParamPlan.CardRow> rows)
@@ -1888,6 +1891,13 @@ namespace ClaudeCAD.Plugin
                         if (stale) // nghi vấn 3: a newer plan card replaced this one
                         {
                             Ui.AddNote(Tr("Đã có kế hoạch mới hơn: bấm nút trên thẻ kế hoạch mới nhất."));
+                            break;
+                        }
+                        string cardChat;
+                        lock (_gate) _planChat.TryGetValue(id, out cardChat);
+                        if (withNumbers && cardChat != null && cardChat != KeyFor(AcApp.DocumentManager.MdiActiveDocument))
+                        {
+                            Ui.AddNote(Tr("Thẻ này thuộc bản vẽ khác: mở lại bản vẽ đó rồi bấm."));
                             break;
                         }
                         lock (_gate) _progressSteps = _planSteps.TryGetValue(id, out var approved) ? approved : null;
