@@ -24,7 +24,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("if (rows.Count > 0) _paramPlans.Add(id); else _paramPlans.Remove(id);", c);
             // the marks and the newest id are forgotten when the ids may start again: new chat, other drawing, assistant restarted
             Assert.Contains("lock (_gate) { _paramPlans.Clear(); _latestPlanId = null; }", c);
-            Assert.Equal(2, c.Split(new[] { "            ForgetPlanCards(); // KTI-36\n" }, StringSplitOptions.None).Length - 1);
+            Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(c, @"^\s*ForgetPlanCards\(\); // KTI-36\r?$", System.Text.RegularExpressions.RegexOptions.Multiline).Count); // CRLF on the Windows CI checkout
             var ready = c.Substring(c.IndexOf("case \"ready\":", StringComparison.Ordinal), 900);
             Assert.Contains("ForgetPlanCards();", ready);
             // the assistant's ids carry the run they were made in
