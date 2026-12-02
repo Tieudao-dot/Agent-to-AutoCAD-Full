@@ -67,8 +67,9 @@ namespace ClaudeCAD.Plugin.Drawing
                 {
                     // Test & sửa H4: a damaged standard (its standard.json unreadable) can still be deleted
                     string dname = CompanyStandardLogic.ValidName(p.Str("name"), tool);
-                    string shown = CompanyStandardLogic.IsDamaged(root, dname) ? dname : CompanyStandardLogic.Require(root, dname, tool).Name;
-                    RequireCard(ctx, p, tool, $"delete the company standard '{shown}' (its saved copy of the template too)", new[] { CompanyStandardLogic.Token("delete", shown) });
+                    var found = CompanyStandardLogic.IsDamaged(root, dname) ? null : CompanyStandardLogic.Require(root, dname, tool);
+                    string shown = found?.Name ?? dname;
+                    RequireCard(ctx, p, tool, CompanyStandardLogic.DeleteCardText(found, shown), new[] { CompanyStandardLogic.Token("delete", shown) }); // KTI-30
                     CompanyStandardLogic.Delete(root, shown);
                     CompanyNumbers.LoadActive(root); // nâng cấp đợt I1: the deleted standard is no longer used
                     return new Dictionary<string, object> { ["deleted"] = shown, ["note"] = "The template file itself was not touched." };

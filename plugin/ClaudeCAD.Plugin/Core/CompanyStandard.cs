@@ -126,6 +126,24 @@ namespace ClaudeCAD.Plugin.Core
             return s;
         }
 
+        /// <summary>
+        /// Sửa KTI phần I1 (nghi vấn 5): a name read from a file: no control characters, line breaks, quotes or characters a file name cannot
+        /// have, one space between words, at most the longest name.
+        /// </summary>
+        public static string CleanName(string name)
+        {
+            var t = new string((name ?? "").Select(ch => ch < 32 || ch == 0x7f || ch == '\u2028' || ch == '\u2029' || "\\/:*?\"<>|".IndexOf(ch) >= 0 ? ' ' : ch).ToArray());
+            t = Regex.Replace(t, @"\s+", " ").Trim();
+            return t.Length > H4Numbers.MaxNameLength ? t.Substring(0, H4Numbers.MaxNameLength).Trim() : t;
+        }
+
+        /// <summary>Sửa KTI phần I1 (KTI-30): the delete card's words: the template copy and the saved numbers go too.</summary>
+        public static string DeleteCardText(CompanyStandard s, string shown)
+        {
+            int n = s?.Numbers.Count ?? 0;
+            return $"delete the company standard '{shown}' (its saved copy of the template" + (n > 0 ? $" and its {n} saved numbers" : "") + " too)";
+        }
+
         /// <summary>The folder of a standard: its name without accents, lower case, '-' between words ("Công ty ABC" → "cong-ty-abc").</summary>
         public static string Slug(string name)
         {
@@ -264,7 +282,7 @@ namespace ClaudeCAD.Plugin.Core
             if (all.Any(x => Slug(x.Name) == Slug(name)) || damaged.Contains(Slug(name))) return null;
             // Test & sửa H4: a damaged standard still takes a place until it is learnt again or deleted
             return all.Count + damaged.Count >= H4Numbers.MaxStandards
-                ? $"{Tool}: {all.Count + damaged.Count} company standards are kept on this computer (at most {H4Numbers.MaxStandards}). Delete one first (company_standard action delete): {string.Join(", ", all.Select(x => x.Name))}."
+                ? $"{Tool}: {all.Count + damaged.Count} company standards are kept on this computer (at most {H4Numbers.MaxStandards}). Delete one first (company_standard action delete, or company_numbers action delete on a 3D machine): {string.Join(", ", all.Select(x => x.Name))}."
                 : null;
         }
 
@@ -431,7 +449,7 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     ["value"] = kv.Value.Value, ["original"] = kv.Value.Original, ["file"] = kv.Value.File, ["page"] = kv.Value.Page, ["quote"] = kv.Value.Quote,
                     ["from_image"] = kv.Value.FromImage, ["edited_by_user"] = kv.Value.EditedByUser, ["saved_at"] = kv.Value.SavedAt,
-                    ["pending"] = kv.Value.Pending, // Sửa KTI phần I1
+                    ["pending"] = kv.Value.Pending, ["imported_from"] = kv.Value.ImportedFrom, // Sửa KTI phần I1
                 }),
             };
             return JsonCodec.Serialize(d);
@@ -446,6 +464,7 @@ namespace ClaudeCAD.Plugin.Core
                 Insunits = (int)D(G(d, "insunits"), 4), MmPerUnit = D(G(d, "mm_per_unit"), 1), TemplateKept = G(d, "template_kept") is bool b && b,
                 CurrentTextStyle = S(G(d, "current_text_style")), CurrentDimStyle = S(G(d, "current_dim_style")), CurrentMLeaderStyle = S(G(d, "current_mleader_style")),
             };
+            s.Name = CleanName(s.Name); // Sửa KTI phần I1 (nghi vấn 5): a name edited by hand never carries a line break / quote into Claude's text
             foreach (Dictionary<string, object> x in L(d, "layers").OfType<Dictionary<string, object>>())
                 s.Layers.Add(new CompanyStandard.Layer
                 {
@@ -486,7 +505,7 @@ namespace ClaudeCAD.Plugin.Core
                         {
                             Value = D(G(x, "value")), Original = S(G(x, "original")), File = S(G(x, "file")), Page = S(G(x, "page")), Quote = S(G(x, "quote")),
                             FromImage = G(x, "from_image") is bool fi && fi, EditedByUser = G(x, "edited_by_user") is bool eu && eu, SavedAt = S(G(x, "saved_at")),
-                            Pending = G(x, "pending") is bool pe && pe,
+                            Pending = G(x, "pending") is bool pe && pe, ImportedFrom = S(G(x, "imported_from")),
                         };
             return s;
         }

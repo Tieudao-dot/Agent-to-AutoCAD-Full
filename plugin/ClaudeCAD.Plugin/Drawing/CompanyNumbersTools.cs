@@ -18,7 +18,6 @@ namespace ClaudeCAD.Plugin.Drawing
     public static partial class DrawingService
     {
         /// <summary>The text of documents read in this AutoCAD session (full path → text), for checking the quotes of a proposal.</summary>
-        private static readonly Dictionary<string, string> _documentText = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
         private static void RegisterCompanyNumbers(ToolDispatcher d)
         {
@@ -109,9 +108,11 @@ namespace ClaudeCAD.Plugin.Drawing
                     if (p.Bool("default", false) || string.IsNullOrWhiteSpace(p.Str("name")))
                     {
                         CompanyNumbers.Choose(root, null);
+                        CompanyNumbers.RaiseChosenByChat(null); // Sửa KTI phần I1 (KTI-27): a line in the chat and its history
                         return new Dictionary<string, object> { ["in_use"] = "(plugin defaults)", ["note"] = "Back to the plugin's default numbers (Quay về mặc định). The saved standards are kept." };
                     }
                     var s = CompanyNumbers.Choose(root, p.Str("name"));
+                    CompanyNumbers.RaiseChosenByChat(s.Name);
                     return new Dictionary<string, object>
                     {
                         ["in_use"] = s.Name, ["numbers"] = s.Numbers.Count,
@@ -154,6 +155,9 @@ namespace ClaudeCAD.Plugin.Drawing
                 case "import":
                 {
                     var path = InputPath(ctx, p.Str("file"), tool);
+                    var isize = new FileInfo(path).Length; // Sửa KTI phần I1 (KTI-34h)
+                    if (isize > (long)I1Numbers.MaxImportKb * 1024)
+                        throw ToolException.Invalid($"{tool}: the file is {isize / 1024} KB; a company standard file is at most {I1Numbers.MaxImportKb} KB: it is not one.");
                     var imported = CompanyNumbers.ImportJson(File.ReadAllText(path, Encoding.UTF8));
                     var asName = string.IsNullOrWhiteSpace(p.Str("as_name")) ? imported.Name : CompanyStandardLogic.ValidName(p.Str("as_name"), tool);
                     var rejected = new List<string>();
@@ -171,6 +175,18 @@ namespace ClaudeCAD.Plugin.Drawing
                     if (existing != null) notes.Add("The ticked numbers go over the standard's numbers.");
                     if (draft.PendingCount > 0) notes.Add($"{draft.PendingCount} numbers of tools outside this machine's plan / work mode are kept unreviewed and NOT used until shown on a card where those tools exist (review_pending): tell the user.");
                     return ShowCard(draft, rejected, notes.Count > 0 ? string.Join(" ", notes) : null);
+                }
+                case "delete":
+                {
+                    // Sửa KTI phần I1 (KTI-18): every plan can delete a standard (company_standard is 2D only), through the card; KTI-30: the card
+                    // says the saved numbers go too
+                    string dname = CompanyStandardLogic.ValidName(p.Str("name"), tool);
+                    var found = CompanyStandardLogic.IsDamaged(root, dname) ? null : CompanyStandardLogic.Require(root, dname, tool);
+                    string shown = found?.Name ?? dname;
+                    RequireCard(ctx, p, tool, CompanyStandardLogic.DeleteCardText(found, shown), new[] { CompanyStandardLogic.Token("delete", shown) });
+                    CompanyStandardLogic.Delete(root, shown);
+                    CompanyNumbers.LoadActive(root);
+                    return new Dictionary<string, object> { ["deleted"] = shown, ["in_use"] = CompanyNumbers.Active?.Name ?? "(plugin defaults)" };
                 }
                 case "review_pending":
                 {
@@ -217,15 +233,24 @@ namespace ClaudeCAD.Plugin.Drawing
             if (size > (long)I1Numbers.MaxDocumentMb * 1024 * 1024)
                 throw ToolException.Invalid($"{tool}: the file is {size / 1048576.0:0.#} MB (at most {I1Numbers.MaxDocumentMb} MB). Ask the user for the part with the numbers (a few pages).");
             var doc = DocumentText.Read(path, File.ReadAllBytes(path));
-            lock (_documentText) _documentText[path] = doc.AllText;
+            Remember(path, doc);
             int from = Math.Max(1, (int)p.Num("from_page", 1));
+            int fromPart = Math.Max(1, (int)p.Num("from_part", 1));
             var pages = new List<object>();
-            int chars = 0, next = 0;
+            int chars = 0, next = 0, nextPart = 1;
+            // Sửa KTI phần I1 (KTI-04): a page longer than one read goes in parts ("tr. 1 (phần 2)"), each read once
             foreach (var pg in doc.Pages.Where(x => x.Number >= from))
             {
-                if (pages.Count >= I1Numbers.MaxPages || chars + pg.Text.Length > I1Numbers.MaxDocumentChars) { next = pg.Number; break; }
-                pages.Add(new Dictionary<string, object> { ["page"] = pg.Label, ["text"] = pg.Text });
-                chars += pg.Text.Length;
+                var parts = CompanyNumbers.SplitPage(pg.Text, I1Numbers.PagePartChars);
+                bool stop = false;
+                for (int i = pg.Number == from ? fromPart - 1 : 0; i < parts.Count; i++)
+                {
+                    if (pages.Count >= I1Numbers.MaxPages || (pages.Count > 0 && chars + parts[i].Length > I1Numbers.MaxDocumentChars)) { next = pg.Number; nextPart = i + 1; stop = true; break; }
+                    var label = parts.Count == 1 ? pg.Label : $"{pg.Label} (phần {i + 1}/{parts.Count})";
+                    pages.Add(new Dictionary<string, object> { ["page"] = label, ["text"] = parts[i] });
+                    chars += parts[i].Length;
+                }
+                if (stop) break;
             }
             var r = new Dictionary<string, object>
             {
@@ -233,7 +258,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 ["next"] = "Find the items of company_numbers action catalog; then company_numbers action propose with each number, its exact quote, page and file. " +
                     "No quote = no proposal. The user saves on the card.",
             };
-            if (next > 0) r["more"] = $"Long document: call again with from_page {next} for the rest (the quotes of every part read are checked).";
+            if (next > 0) r["more"] = $"Long document: call again with from_page {next}{(nextPart > 1 ? $" and from_part {nextPart}" : "")} for the rest (the quotes of every part read are checked). Quote a page as \"{doc.Pages.First(x => x.Number == next).Label}\" (no part number).";
             if (doc.Notes.Count > 0) r["notes"] = doc.Notes.Cast<object>().ToList();
             if (doc.ScanPages.Count > 0)
             {
@@ -241,7 +266,8 @@ namespace ClaudeCAD.Plugin.Drawing
                 // a scan: the first pages as pictures for Claude to read (from_image: the card says "đọc từ ảnh, kiểm kỹ")
                 var images = new List<object>();
                 string why = null;
-                foreach (var n in doc.ScanPages.Take(I1Numbers.MaxScanPages))
+                var scans = doc.ScanPages.Where(n => n >= from).Take(I1Numbers.MaxScanPages).ToList(); // Sửa KTI phần I1 (KTI-22): from_page too
+                foreach (var n in scans)
                 {
                     var png = PdfPageImage.Render(path, n, 1600, out why);
                     if (png == null) break;
@@ -249,8 +275,8 @@ namespace ClaudeCAD.Plugin.Drawing
                 }
                 if (images.Count > 0) r["page_images"] = images;
                 r["scan_note"] = images.Count > 0
-                    ? $"Pages {string.Join(", ", doc.ScanPages.Take(I1Numbers.MaxScanPages))} have no text (a scan): their pictures follow. A number read from them is proposed with from_image: true and the words you read as the quote." +
-                      (doc.ScanPages.Count > I1Numbers.MaxScanPages ? $" {doc.ScanPages.Count - I1Numbers.MaxScanPages} more scanned pages were not sent: ask the user which pages have the numbers." : "")
+                    ? $"Pages {string.Join(", ", scans.Take(images.Count))} have no text (a scan): their pictures follow. A number read from them is proposed with from_image: true, this file, the page (\"tr. n\") and the words you read as the quote." +
+                      (doc.ScanPages.Count(n => n >= from) > images.Count ? $" More scanned pages were not sent ({string.Join(", ", doc.ScanPages.Where(n => n >= from).Skip(images.Count).Take(20))}): ask the user which have the numbers, then from_page." : "")
                     : $"Pages {string.Join(", ", doc.ScanPages.Take(20))} have no text (a scan) and their pictures could not be made ({why}): ask the user to attach photos / screenshots of those pages to the chat.";
             }
             return r;
@@ -277,31 +303,41 @@ namespace ClaudeCAD.Plugin.Drawing
                 }
             if (list.Count == 0) throw ToolException.Invalid($"{tool}: numbers is a list of {{code, value, unit, quote, page, file}} (from_image / from_user when so).");
             // the documents' text: those read in this session, else read now (the quotes are checked against the file itself)
-            var texts = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-            foreach (var f in list.Where(x => !x.FromUser && !x.FromImage && x.File.Length > 0).Select(x => x.File).Distinct(StringComparer.OrdinalIgnoreCase))
+            // Sửa KTI phần I1 (KTI-24 / 34g): the text kept by read_document while the file is unchanged, else read now (same size limit)
+            var texts = new Dictionary<string, CompanyNumbers.DocText>(StringComparer.OrdinalIgnoreCase);
+            foreach (var f in list.Where(x => !x.FromUser && x.File.Length > 0).Select(x => x.File).Distinct(StringComparer.OrdinalIgnoreCase))
             {
-                string t;
-                lock (_documentText) _documentText.TryGetValue(f, out t);
-                if (t == null && File.Exists(f))
+                if (!File.Exists(f)) continue;
+                var fi = new FileInfo(f);
+                var t = CompanyNumbers.FindDocument(f, fi.LastWriteTimeUtc, fi.Length);
+                if (t == null && fi.Length <= (long)I1Numbers.MaxDocumentMb * 1024 * 1024)
                 {
-                    try { t = DocumentText.Read(f, File.ReadAllBytes(f)).AllText; lock (_documentText) _documentText[f] = t; } catch (ToolException) { } catch (IOException) { }
+                    try { t = Remember(f, DocumentText.Read(f, File.ReadAllBytes(f))); } catch (ToolException) { } catch (IOException) { }
                 }
                 if (t != null) texts[f] = t;
             }
             var rejected = new List<string>();
-            var draft = CompanyNumbers.BuildReview(name, existing == null, plan, list, texts, rejected);
+            var draft = CompanyNumbers.BuildReviewOf(name, existing == null, plan, list, texts, rejected);
             if (draft.Rows.Count == 0)
                 throw ToolException.Invalid($"{tool}: no number could be proposed: {string.Join("; ", rejected.Take(10))}.");
             return ShowCard(draft, rejected, null);
         }
 
         /// <summary>Nâng cấp đợt I1: a result of a structure / MEP / infrastructure tool says which numbers came from the chosen company standard.</summary>
+        /// <summary>Sửa KTI phần I1: keeps a document's text by page (quote keys made once) while the file is unchanged.</summary>
+        private static CompanyNumbers.DocText Remember(string path, DocumentText.Result doc)
+        {
+            var fi = new FileInfo(path);
+            var t = CompanyNumbers.DocText.Of(path, doc.Pages.Select(x => (x.Label, x.Text)), doc.ScanPages, fi.LastWriteTimeUtc, fi.Length);
+            CompanyNumbers.RememberDocument(t);
+            return t;
+        }
+
         internal static object WithNumbersNote(object result, string tool)
         {
             if (CompanyNumbers.Active == null || !(result is Dictionary<string, object>)) return result;
-            var groups = NumberCatalog.Items.Where(i => i.Tools.Contains(tool)).Select(i => i.Group).Distinct().ToArray();
-            if (groups.Length == 0) return result;
-            var note = CompanyNumbers.UsedNote(groups);
+            // Sửa KTI phần I1 (KTI-16): only the numbers this tool reads (never those of a tool outside the plan / work mode)
+            var note = CompanyNumbers.UsedNoteFor(tool);
             if (note != null && result is Dictionary<string, object> d && !d.ContainsKey("company_numbers")) d["company_numbers"] = note;
             return result;
         }

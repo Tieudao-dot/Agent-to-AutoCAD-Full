@@ -35,7 +35,7 @@ describe('I1: company standard numbers from documents', () => {
     assert.ok(!s.safeParse({ action: 'propose', name: 'ABC', numbers: [{ ...ok, quote: '' }] }).success, 'no quote');
     assert.ok(!s.safeParse({ action: 'propose', name: 'ABC', numbers: [{ ...ok, value: -1 }] }).success);
     assert.ok(!s.safeParse({ action: 'save', name: 'ABC' }).success, 'Claude cannot save: only the card does');
-    for (const a of ['catalog', 'read_document', 'show', 'use', 'export', 'import', 'review_pending']) assert.ok(s.safeParse({ action: a }).success, a);
+    for (const a of ['catalog', 'read_document', 'show', 'use', 'export', 'import', 'review_pending', 'delete']) assert.ok(s.safeParse({ action: a }).success, a);
     assert.ok(s.safeParse({ action: 'use', default: true }).success);
   });
 
