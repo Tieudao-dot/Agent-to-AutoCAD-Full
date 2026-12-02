@@ -182,7 +182,9 @@ Số thường của người viết (60 000 ký tự, 60 trang, 30 MB, 10 ký t
 ## 7. CI
 
 - **CI người viết:** run 46813694473 trên `93ad903`, kết quả luồng chính theo dõi.
-- **CI nhánh rà:** ghi khi có.
+- **CI nhánh rà, lượt 1:** run 46815643772 trên `4d011a9`, **xanh**.
+- **CI nhánh rà, lượt 2:** run 46816634186 trên `ccc0c8f` (sau I1T-08), **xanh**. Log: `# pass 472` / `# fail 0`, lõi `Failed: 0, Passed: 1749`.
+- Commit sau đó chỉ thêm dòng này.
 
 ## 8. Chưa kiểm được
 
