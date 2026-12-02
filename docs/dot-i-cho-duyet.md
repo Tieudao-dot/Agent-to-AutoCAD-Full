@@ -167,18 +167,18 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 - Đọc PDF:
   - bằng bộ đọc nhỏ trong plugin, không thêm thư viện;
   - trang scan thì dựng ảnh, tối đa 5 trang.
-- Số đọc từ ảnh không tự tích. Nhập file thì hiện thẻ duyệt, không lưu thẳng. Sửa một số qua chat cũng qua thẻ.
+- Số đọc từ ảnh không tự tích. Nhập file thì hiện thẻ duyệt, không lưu thẳng; số của lệnh ngoài gói / chế độ giữ chờ duyệt (sửa KTI-02). Sửa một số qua chat cũng qua thẻ.
 - Ô "Dùng bộ này ngay sau khi lưu" bật sẵn.
 - Bộ đang chọn bị xóa / hỏng thì dùng mặc định.
-- Trang Word đếm theo ngắt trang đã lưu.
+- Trang Word đếm theo ngắt trang đã lưu; ngắt trang tay ngay trước dấu ngắt đã lưu chỉ tính một lần (sửa KTI-20).
 - Lớp bảo vệ móng hiện ở cả gói 2D và 3D.
 
 **Test & sửa I1:**
 
 - Số ngoài khoảng hợp lý: khách vẫn tích được, nhưng không vượt giới hạn cứng.
 - "Khách gõ" được kiểm với 20 tin gần nhất.
-- `from_image` giữ như người viết.
-- Giới hạn giải nén: từ chối cả file.
+- `from_image` *(đổi ở sửa KTI-11)*: kèm file thì file đó phải đã đọc (`read_document`) và trang là trang scan của nó (plugin điền trang); không kèm file thì chỉ nhận khi đoạn chat có ảnh khách gửi, ghi "ảnh gửi trong chat".
+- Giới hạn giải nén: từ chối cả file; tính tổng cả tài liệu, ảnh trong PDF không giải nén (sửa KTI-07).
 - Tên bộ đang dùng gửi kèm mỗi tin, không ở khởi động sẵn.
 - Mỗi lệnh chụp bộ một lần (`CompanyNumbers.Pin`).
 
@@ -195,16 +195,16 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 
 **I3 (số kiến trúc theo bộ + kế hoạch thông số):**
 
-- Lệnh con trong `batch_execute` không có `numbers_used` / câu nhắc.
+- `batch_execute` *(đổi ở sửa KTI, nghi vấn 1)*: gộp `numbers_used` (mỗi mã một dòng), `defaults_left_out`, `plan_mismatch` của các lệnh con có ghi bản vẽ; mỗi lệnh con đọc số theo bộ của chính nó; câu nhắc như lệnh đơn.
 - Chỉ nhắc với số có tham số lệnh.
-- Nguồn loại 2 / 3 / 5 do plugin quyết.
+- Nguồn do plugin dựng từ dữ liệu cho **mọi** loại *(đổi ở sửa KTI-03)*: 2 / 3 / 5 theo mã; 1 chỉ khi câu có trong tin khách; 4 mẫu cố định + tên đối tượng / layer; 6 nhãn cố định. Chữ Claude viết thành "ghi chú của Claude".
 - Trường `source` đổi tên thành `source_note`.
 - `parameter_plan` nạp khi cần.
 - Không chặn cứng (mục 1 điểm 3).
 
 **Test & sửa I3:**
 
-- Macro lưu số đã dùng (`_numbers`), phát lại đúng như lúc ghi.
+- Macro lưu số đã dùng (`_numbers`), phát lại đúng như lúc ghi; nguồn là loại riêng "số lúc ghi macro" (sửa KTI-35); `_numbers` / `_ucs` chỉ nhận khi đang phát lại macro (sửa KTI-10).
 - Bảng kế hoạch giữ theo đoạn chat, một lượt sau thẻ.
 - Block cửa đặt tên theo cỡ, không định nghĩa lại (mục 1 điểm 4).
 
