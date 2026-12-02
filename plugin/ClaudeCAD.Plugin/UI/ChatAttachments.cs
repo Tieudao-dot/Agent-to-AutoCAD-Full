@@ -65,15 +65,20 @@ namespace ClaudeCAD.Plugin.UI
             return path;
         }
 
-        /// <summary>Sửa KTJ-08: the message is sent: the staged documents whose path it holds are the user's files of this chat.</summary>
+        /// <summary>
+        /// Sửa KTJ-08: the user's message is sent: the staged documents whose path it holds are the user's files of this chat.
+        /// KTJ-16: only those leave the staged list; the others stay (still in the message box, sent later).
+        /// </summary>
         public static void CommitStaged(string sentText)
         {
-            var t = sentText ?? "";
+            var t = (sentText ?? "").Replace('/', '\\');
             lock (UserFiles)
             {
-                foreach (var f in Staged)
-                    if (t.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0 || t.Replace('/', '\\').IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0) UserFiles.Add(f);
-                Staged.Clear();
+                foreach (var f in Staged.Where(f => t.IndexOf(f, StringComparison.OrdinalIgnoreCase) >= 0).ToList())
+                {
+                    UserFiles.Add(f);
+                    Staged.Remove(f);
+                }
             }
         }
 

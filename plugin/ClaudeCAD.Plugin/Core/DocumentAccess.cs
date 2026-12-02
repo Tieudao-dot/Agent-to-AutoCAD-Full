@@ -136,6 +136,21 @@ namespace ClaudeCAD.Plugin.Core
             return shown;
         }
 
+        // Sửa KTJ-17: the refusal words of a typed answer (the assistant's NEGATIONS for typed confirmations, the plain ones)
+        private static readonly HashSet<string> RefusalWords = new HashSet<string>(StringComparer.Ordinal)
+        { "không", "khong", "ko", "k", "đừng", "dung", "dừng", "khỏi", "khoi", "hủy", "huỷ", "huy", "thôi", "thoi", "no", "nope", "not", "don", "dont", "t", "never", "cancel", "stop" };
+
+        /// <summary>
+        /// Sửa KTJ-17: a short typed answer (≤ 12 words) holding a refusal word ("không", "đừng đọc", "thôi", "no"): it refuses the open
+        /// "Cho phép đọc file" card like its Không button. Anything longer or without such a word refuses nothing (the card stays the question).
+        /// </summary>
+        public static bool IsTypedRefusal(string text)
+        {
+            var t = (text ?? "").ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormC);
+            var words = System.Text.RegularExpressions.Regex.Split(t, @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToList();
+            return words.Count > 0 && words.Count <= 12 && words.Any(RefusalWords.Contains);
+        }
+
         /// <summary>Sửa KTJ-09: the user refused this file on a card in this chat.</summary>
         public static bool IsRefused(string path)
         {

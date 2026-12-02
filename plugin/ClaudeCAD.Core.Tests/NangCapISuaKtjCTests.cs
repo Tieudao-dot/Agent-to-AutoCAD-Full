@@ -74,5 +74,43 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("foreach (var shown in DocumentAccess.RefuseCard(hs))", ctl);
             Assert.Contains("[\"Cậu không cho đọc file {0}: trong đoạn chat này plugin không đọc file đó bằng lệnh nào.\"]", Src("plugin", "ClaudeCAD.Plugin", "Core", "LangEn.cs"));
         }
+        [Fact]
+        public void KTJ16_a_card_button_does_not_drop_the_documents_still_in_the_message_box()
+        {
+            const string a = @"D:\Khac\A.pdf", b = @"D:\Khac\B.pdf";
+            ChatAttachments.ForgetUserFiles();
+            ChatAttachments.StageUserFile(a);
+            ChatAttachments.StageUserFile(b);
+            // the user's message holds only A: B stays staged (still in the box), A is the user's
+            ChatAttachments.CommitStaged("đọc \"D:\\Khac\\A.pdf\"");
+            Assert.True(ChatAttachments.IsUserFile(a));
+            Assert.False(ChatAttachments.IsUserFile(b));
+            ChatAttachments.CommitStaged("và \"D:\\Khac\\B.pdf\"");
+            Assert.True(ChatAttachments.IsUserFile(b));
+            // only the message the user wrote commits: not inside Send (which also sends "Làm theo kế hoạch.", "Đồng ý"…)
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            int send = ctl.IndexOf("private void Send(ComposedMessage m", StringComparison.Ordinal);
+            int commit = ctl.IndexOf("UI.ChatAttachments.CommitStaged(m.Text);", StringComparison.Ordinal);
+            Assert.True(commit > 0 && commit < send);
+            Assert.Equal(1, ctl.Split(new[] { "CommitStaged(" }, StringSplitOptions.None).Length - 1);
+            Assert.Contains("UI.ChatAttachments.CommitStaged(m.Text);\n            // Sửa KTJ-17", ctl.Replace("\r\n", "\n"));
+        }
+
+        [Fact]
+        public void KTJ17_a_typed_no_to_the_file_card_refuses_the_file_like_the_button()
+        {
+            Assert.True(DocumentAccess.IsTypedRefusal("không"));
+            Assert.True(DocumentAccess.IsTypedRefusal("Không, đừng đọc file đó"));
+            Assert.True(DocumentAccess.IsTypedRefusal("thôi khỏi"));
+            Assert.True(DocumentAccess.IsTypedRefusal("ko"));
+            Assert.True(DocumentAccess.IsTypedRefusal("no, don't read it"));
+            Assert.False(DocumentAccess.IsTypedRefusal("ok"));
+            Assert.False(DocumentAccess.IsTypedRefusal("đợi chút"));
+            Assert.False(DocumentAccess.IsTypedRefusal("file này nằm ở thư mục dự án cũ, cậu tìm giúp tớ bản mới hơn rồi đọc tiếp nhé không cần hỏi lại")); // long: a new request
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("if (id == null || !DocumentAccess.IsTypedRefusal(text)) return;", ctl);
+            Assert.Contains("RefuseOpenFileCard(m.Text);", ctl);
+            Assert.Contains("lock (_gate) if (_openConfirmId == id) _openConfirmId = null; // KTJ-17", ctl);
+        }
     }
 }
