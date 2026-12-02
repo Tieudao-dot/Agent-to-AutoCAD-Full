@@ -860,7 +860,23 @@ namespace ClaudeCAD.Plugin
                     return;
                 }
             }
+            // Sửa KTJ-08 / KTJ-16: only a message the user wrote commits the documents dragged into it (a card button's text never does)
+            UI.ChatAttachments.CommitStaged(m.Text);
+            // Sửa KTJ-17: a typed "không" to an open "Cho phép đọc file" card refuses its files like the Không button
+            RefuseOpenFileCard(m.Text);
             Send(m, false);
+        }
+
+        /// <summary>Sửa KTJ-17: the user typed a refusal while a card with files to read was the last one asked.</summary>
+        private void RefuseOpenFileCard(string text)
+        {
+            string id;
+            lock (_gate) { id = _openConfirmId; _openConfirmId = null; }
+            if (id == null || !DocumentAccess.IsTypedRefusal(text)) return;
+            List<string> hs;
+            lock (_gate) _confirmHandles.TryGetValue(id, out hs);
+            foreach (var shown in DocumentAccess.RefuseCard(hs))
+                Ui.AddNote(Tr("Cậu không cho đọc file {0}: trong đoạn chat này plugin không đọc file đó bằng lệnh nào.", shown));
         }
 
         /// <summary>Builds and sends the user_message (main thread).</summary>
@@ -875,7 +891,6 @@ namespace ClaudeCAD.Plugin
             ParamPlan.OnUserMessage(KeyFor(doc), plan == ParamPlan.ApprovedNumbers); // KTI-19; Test & sửa I3: a new request drops an older plan card of this chat
 
             var payload = new Dictionary<string, object> { ["type"] = "user_message", ["text"] = m.Text };
-            UI.ChatAttachments.CommitStaged(m.Text); // Sửa KTJ-08: the documents dragged into this message are the user's from now on, in this chat
             if (doc != null) payload["drawing"] = SafeDocName(doc);
             // the skills of this chat: the assistant loads exactly these (and tells Claude about "−" / "+")
             payload["skills"] = ChatSkills().Cast<object>().ToList();
@@ -1073,10 +1088,12 @@ namespace ClaudeCAD.Plugin
 
         // Sửa KTJ-09: the handles of each confirmation card (a "Cho phép đọc file" card refused: those files are not read in this chat)
         private readonly Dictionary<string, List<string>> _confirmHandles = new Dictionary<string, List<string>>(StringComparer.Ordinal);
+        private string _openConfirmId; // Sửa KTJ-17: the card asked last and not answered by a button yet
 
         private void AnswerConfirm(string id, bool yes)
         {
             if (_busy) { _pendingConfirm = (id, yes); return; } // the card arrived before the turn ended
+            lock (_gate) if (_openConfirmId == id) _openConfirmId = null; // KTJ-17: answered by its button
             if (!yes)
             {
                 List<string> hs;
@@ -2781,7 +2798,7 @@ namespace ClaudeCAD.Plugin
                         int? count = msg.TryGetValue("count", out var cv) && cv is double cd ? (int)cd : (int?)null;
                         var hs = msg.TryGetValue("handles", out var hv) && hv is List<object> hl ? hl.OfType<string>().ToList() : null;
                         _turnAsked = true;
-                        lock (_gate) _confirmHandles[id ?? ""] = hs ?? new List<string>(); // Sửa KTJ-09: the files of a card the user refuses
+                        lock (_gate) { _confirmHandles[id ?? ""] = hs ?? new List<string>(); _openConfirmId = id ?? ""; } // Sửa KTJ-09 / 17: the files of a card the user refuses
                         Ui.AddConfirmCard(id, text, count, hs);
                         _trayAttention = Tr("cần cậu xác nhận");
                         Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Xác nhận: ") + text }));
