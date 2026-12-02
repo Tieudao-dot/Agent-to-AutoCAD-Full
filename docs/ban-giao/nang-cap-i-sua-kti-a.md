@@ -1,0 +1,62 @@
+# Bàn giao: Sửa KTI phần A (đọc tài liệu + tài liệu đợt I) và gộp hai nhánh sửa (02/12/2026)
+
+*Thread Test tổng thể đợt I (`session_01D56HmFAo4dZ7c8sbeNB9eh`). Sửa ngay trên nhánh tích hợp `full/nang-cap-i-tong-the`
+(từ `8034bcd`, gộp báo cáo kiểm tra độc lập `docs/ban-giao/kiem-tra-doc-lap-dot-i.md` @ `aad0f09`).*
+
+## 1. Lỗi phần A (đọc tài liệu, `Core/DocumentText.cs`)
+
+Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiATests.cs`.
+
+| Mã | Mức | Cách sửa | Test |
+| --- | --- | --- | --- |
+| KTI-05 | nặng | Word đọc bằng vòng tự tiến (`more = x.Read()`): sau `ReadElementContentAsString()` không gọi `Read()` lần nữa, nên `<w:br/>`, `<w:tab/>`, chữ kế tiếp không bị nhảy. Cùng lỗi đã sửa ở `sharedStrings` và sheet Excel | `KTI05_word_keeps_the_text_right_after_a_run_s_text` |
+| KTI-06 | nặng | Regex độ dài luồng PDF `/Length\s+(\d+)(?!\d)(?!\s+\d+\s+R)`: không lùi lấy một phần của "12 0 R"; độ dài gián tiếp thì tìm `endstream` như cũ | `KTI06_a_pdf_length_given_by_reference_is_read_as_text_not_a_scan` (12 / 345 / 6 0 R, ghi thẳng) |
+| KTI-07 | nặng | Giới hạn giải nén 200 MB tính **tổng cả tài liệu** (`_unpacked`, đặt lại mỗi lần `Read`; mọi luồng Flate và mọi phần zip đều cộng vào). PDF không giải nén luồng `/Subtype /Image`. Excel đọc sheet tuần tự bằng `XmlReader` (không nạp DOM) | `KTI07_the_unpacking_limit_counts_the_whole_document_and_pictures_are_not_unpacked` (6 sheet × 300 KB với giới hạn thử 1 MB bị từ chối; PDF có 3 ảnh × 2 MB vẫn đọc chữ) |
+| KTI-20 | vừa | `lastRenderedPageBreak` đến ngay sau ngắt trang tay (chưa có chữ ở giữa) thì không đếm | `KTI20_word_counts_a_manual_page_break_and_the_saved_one_after_it_once` |
+| KTI-21 | vừa | Excel ghi cột: "[hàng] A: v \| D: v" (ô trống không làm lệch cột). Ô kiểu phần trăm (định dạng 9 / 10 hoặc có `%`) hiện "2%"; ô ngày (14–22, 45–47 hoặc định dạng có d / y) hiện "dd/MM/yyyy"; số hiện 12 chữ số có nghĩa ("0.3", không "0.30000000000000004"); chỉ số chuỗi dùng chung ngoài bảng thì ô rỗng | `KTI21_excel_cells_keep_their_column_and_show_percent_dates_and_numbers_as_excel` |
+| KTI-23 | vừa | `Read` bắt lỗi zip / XML / định dạng và ném `ToolException` (lỗi cho khách, không phải "internal plugin error"): đầu file OLE → "có mật khẩu, hoặc là .doc / .xls cũ đổi đuôi"; XML có DTD → "có nội dung plugin không đọc vì an toàn (DTD)"; còn lại → "hỏng hoặc không phải file Word / Excel thật". **Không sửa `ToolDispatcher.cs`** | `KTI23_a_protected_or_damaged_office_file_is_explained_to_the_user` |
+| KTI-34a | nhẹ | Không có "%PDF-" trong 1 024 byte đầu → báo "không phải PDF" | `KTI34a_d_e_…` |
+| KTI-34b | nhẹ | Excel so theo `LocalName` mọi chỗ, nên `<x:row>` đọc được | `KTI21_KTI34b_c_…` |
+| KTI-34c | nhẹ | Sheet thiếu file, sheet trống: ghi chú cho Claude; chart sheet bỏ qua, không tính trang | `KTI21_KTI34b_c_…` (PageCount 3) |
+| KTI-34d | nhẹ | `.txt` bỏ dòng trống cuối: 2 dòng ra "dòng 1–2"; file rỗng 0 trang | `KTI34a_d_e_…` |
+| KTI-34e | nhẹ | Regex quét đối tượng PDF có giới hạn thời gian `I1Numbers.PdfScanSeconds` = 20 giây (số mới, mục 3); quá thì báo khách nhờ gửi trang / in lại PDF | `KTI34a_d_e_…` (PDF toàn chữ số đọc dưới 5 giây) |
+| Nghi vấn 6 | — | Không sửa mò cách đọc font. Rẻ: trang ra toàn ký tự rác (trên 30 % ký tự điều khiển / vùng riêng / ký hiệu ngoài chữ-số, từ 20 ký tự) thì coi là trang scan, gửi ảnh, kèm ghi chú "font tiếng Việt cũ". Checklist I-0-9: thử 2–3 PDF thật của công ty, so vài số trên thẻ với file | `Doubt6_a_page_of_symbols_from_an_unmapped_font_is_read_from_its_picture` |
+| Nghi vấn 7 | — | Không đổi hành vi; ghi `docs/dot-i-cho-duyet.md` mục 1 điểm 11 | — |
+| Nghi vấn 8 | — | Không làm gì (theo giao việc) | — |
+
+## 2. Tài liệu (KTI-31, 32, 33)
+
+| Mã | Cách sửa | Test |
+| --- | --- | --- |
+| KTI-31 | Thẻ có bảng có ba nút (nhánh kti-b thêm nút Bỏ): README + checklist B2, thêm B2a (bấm Bỏ), B2b (nguồn giả không lọt, KTI-03). I3-A2 không nhắc tên nhóm khi duyệt. Skill `ve-3d-kien-truc` bỏ "nhóm Kiến trúc 3D" trong ⚙ (thêm mã skill mới vào `SkillSync.KnownShipped`). I1-A7 ví dụ 80 mm; I1-C5 bản vẽ chưa lưu thì file ra Documents | `NangCapH1Tests.Every_skill_file_…` (mã skill mới) |
+| KTI-32 | Giới hạn cứng của số đếm (đơn vị `count`) làm tròn thành số nguyên: số bậc một vế 8 – 40 (trước "7.5 – 40"). Bảng 97 mục (mục 3 `dot-i-cho-duyet.md`) đã có giới hạn cứng của cả 41 số `arch.*`, ghi rõ đó là số khách thấy trong "Vượt giới hạn plugin nhận X – Y". Mục 2 thêm: cắt 160 / 80 / 60 ký tự (câu gốc / tên file / tên bộ), câu trích "khách nói" tối thiểu 4 ký tự, và ba số mới của kti-b (120 / 60 / 40) | `TongTheDotITests.Dot_i_cho_duyet_matches_the_code` |
+| KTI-33 | *(làm sau khi gộp kti-c)* | |
+
+## 3. Gộp
+
+| Nhánh | Commit | Lỗi | Gộp vào | Chỗ chồng |
+| --- | --- | --- | --- | --- |
+| `full/nang-cap-i-sua-kti-b` (thread Test & sửa F1) | `62d5502` | KTI-03, 08, 09, 10, 17 (một nửa), 19, 28, 31 (nút Bỏ), 35, nghi vấn 1–4 | `328f2a9` | Không xung đột. Lõi 1803, trợ lý 480 |
+| `full/nang-cap-i-sua-kti-c` (thread đợt F2) | *(chờ)* | | | |
+
+## 4. Con số chờ chủ dự án duyệt (phần A)
+
+| Số | Ở đâu | Khách thấy gì |
+| --- | --- | --- |
+| 20 giây | `I1Numbers.PdfScanSeconds` | PDF lạ quét quá 20 giây: Claude nhờ gửi trang có số / in lại PDF |
+| 30 % ký tự rác, từ 20 ký tự | `DocumentText.Garbled` | Trang như vậy đọc từ ảnh (tối đa 5 trang scan như cũ) + câu nhắc font cũ |
+| 8 – 40 | giới hạn cứng số bậc một vế (làm tròn) | "Vượt giới hạn plugin nhận 8 – 40" |
+
+## 5. Quyết định tự chọn
+
+- KTI-23: ném `ToolException` ngay trong `DocumentText.Read`, không đụng `ToolDispatcher.cs`.
+- Excel: phần trăm nhân 100 kèm "%", ngày theo kiểu Việt Nam dd/MM/yyyy (cả khi giao diện tiếng Anh: đây là dữ liệu gửi Claude).
+- Nghi vấn 6: dùng cách đếm ký tự rác, không thử giải mã font (không có file thật để kiểm).
+
+## 6. Đã kiểm / CI
+
+- *(điền khi chốt)*
+
+## 7. Chưa kiểm được
+
+- File PDF / Word / Excel thật của công ty (checklist I-0-9), nhất là PDF font tiếng Việt cũ (TCVN3 / VNI).
