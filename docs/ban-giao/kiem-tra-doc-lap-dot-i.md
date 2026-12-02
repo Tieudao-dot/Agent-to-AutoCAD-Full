@@ -420,3 +420,123 @@ Chia theo file để ít chồng nhau khi gộp:
 | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i-sua-kti-c` | KTI-01, 02, 04, 11, 12, 13, 14, 15, 16, 18, 22, 24, 25, 26, 27, 29, 30, 34f / g / h; nghi vấn 5 | `CompanyNumbers.cs`, `CompanyNumbersTools.cs`, `ChatControl.Numbers.cs`, `CompanyStandard*.cs` |
 | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i-sua-kti-b` | KTI-03, 08, 09, 10, 17, 19, 28, 35; nghi vấn 1, 2, 3, 4 | `ParamPlan.cs`, `agent/src`, `ToolDispatcher.cs` (macro, batch), `ChatController.cs` / `ChatControl.cs` (thẻ kế hoạch) |
 | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` (giữ nhánh tích hợp) | `full/nang-cap-i-tong-the` | KTI-05, 06, 07, 20, 21, 23, 34a → e; tài liệu KTI-31, 32, 33; nghi vấn 6, 7 (ghi checklist / báo cáo); gộp hai nhánh kia, CI | `DocumentText.cs`, tài liệu, checklist, `dot-i-cho-duyet.md` |
+
+# LƯỢT SỬA 1 (02/12/2026)
+
+- Thread đợt F2, `full/nang-cap-i-sua-kti-c` @ `8221bc0`: KTI-01, 02, 04, 11 → 16, 18, 22, 24 → 27, 29, 30, 34f / g / h,
+  nghi vấn 5. Bàn giao: `docs/ban-giao/nang-cap-i-sua-kti-c.md`.
+- Thread Test & sửa F1, `full/nang-cap-i-sua-kti-b` @ `62d5502`: KTI-03, 08, 09, 10, 17, 19, 28, 35, nút Bỏ, nghi vấn 1, 3.
+  Bàn giao: `docs/ban-giao/nang-cap-i-sua-kti-b.md`.
+- Thread đợt F1, ngay trên `full/nang-cap-i-tong-the`: KTI-05, 06, 07, 20, 21, 23, 34a → e, 31, 32, 33, nửa còn lại KTI-17,
+  nghi vấn 6, 7; gộp hai nhánh trên → `4cf42ee`.
+
+# SOÁT LẠI LƯỢT 1 (thread kiểm tra độc lập, 02/12/2026 15h34)
+
+Nhánh soát: `full/nang-cap-i-tong-the` @ `4cf42ee`. Test tại máy: lõi **1825 / 1825**, trợ lý **480 / 480** (`# fail 0`).
+Chạy lại toàn bộ test tạm cũ trên commit này, đọc diff `9776927..4cf42ee` của lõi, lệnh, khung chat, trợ lý.
+
+**Kết quả: 33 / 35 mã ĐÚNG, 2 mã SỬA MỘT NỬA (đều nhẹ: KTI-25, KTI-29), 0 mã chưa đúng. Lỗi mới: 5 mã KTI-36 → 40 (1 vừa,
+4 nhẹ).**
+
+| Mã | Kết luận | Căn cứ |
+| --- | --- | --- |
+| KTI-01 | ĐÚNG | Test cũ: `layers after=1; source='mau.dwt'; templateKept=True`. Thẻ có dòng đỏ / xám nói rõ |
+| KTI-02 | ĐÚNG | Nhập ở gói 2D: `riser=160 pad=1200` (số ngoài gói ở trạng thái chờ, không dùng). `review_pending` ở gói Full: tích bậc → 175; không tích móng → vẫn chờ; xuất lại giữ cờ chờ |
+| KTI-03 | ĐÚNG | Loại 6 / 4 có chữ giống tài liệu → "Claude tự chọn, chưa có nguồn", tô màu cảnh báo; cột Nguồn mở đầu bằng tên loại. Còn lại (chấp nhận được): ghi chú loại 6 viết liền "TCVN5574 … pdf t.4" vẫn hiện, nhưng nằm ở dòng nghiêng "ghi chú của Claude:" dưới nhãn "chưa có nguồn" |
+| KTI-04 | ĐÚNG | Đọc code: trang dài chia phần 30 000 ký tự, phần đầu luôn gửi, `from_part` đọc tiếp |
+| KTI-05 | ĐÚNG | `…25\n30d…`, `Bước đai\t150`, `neo 30d xong`, ngắt trang ra 2 trang |
+| KTI-06 | ĐÚNG | `/Length 12 0 R` (nén / không nén), `345 0 R` đều đọc ra chữ |
+| KTI-07 | ĐÚNG | 300 luồng ảnh: cấp phát 5 MB (trước 896 MB). Sheet 40 MB: 491 MB cấp phát, bộ nhớ đỉnh +100 MB, 1,4 giây (trước 1 303 MB / +1 GB / 6,2 giây) |
+| KTI-08 | ĐÚNG | Kế hoạch `terrain` không đổi: 0 dòng báo; "11.700 mm" không so nữa |
+| KTI-09 | ĐÚNG | `draw_mep diameter 110`, `build_roof thickness 120`: 0 dòng báo sai; danh sách số chỉ còn mã lệnh dùng |
+| KTI-10 | ĐÚNG | Đọc code: `RefuseMacroKeys` ở lệnh đơn và lệnh con của batch, chỉ nhận khi đang phát lại macro |
+| KTI-11 | ĐÚNG | Trang do plugin điền: Claude ghi "tr. 99" → lưu "tr. 2". `from_image` kèm file chưa đọc → từ chối. Còn lại: `from_image` không file được nhận là "ảnh gửi trong chat" mà plugin không kiểm lượt đó có ảnh thật (thẻ không tự tích, có "đọc từ ảnh") |
+| KTI-12 | ĐÚNG | "15 mm" trong "115 mm", "30 mm" trong "130 mm", câu trích "30" đều bị từ chối |
+| KTI-13 | ĐÚNG | "5‰" / "40 cm" / "1000 m" với đơn vị trống hoặc lệch: lên thẻ nhưng không tích, có cảnh báo đơn vị |
+| KTI-14 | ĐÚNG | "1.200", "11.700", "2,0%", "1,50 m", "1/1.000", "1 200" đều nhận |
+| KTI-15 | ĐÚNG | 1/150: `EditedByUser=False`, nguồn giữ file + trang + câu gốc |
+| KTI-16 | ĐÚNG | Câu `company_numbers` chỉ kể số của lệnh vừa chạy (`UsedNoteFor`) |
+| KTI-17 | ĐÚNG | Nguồn mặc định còn "mặc định plugin (TCVN 5574)" hoặc không ngoặc; không còn ghi chú nội bộ |
+| KTI-18 | ĐÚNG | `company_numbers delete` qua thẻ, mọi gói |
+| KTI-19 | ĐÚNG | Đọc code: chỉ `approved_numbers` hoặc gõ đồng ý ngay sau thẻ có bảng mới tính; thẻ không bảng xóa bảng cũ. Xem lỗi mới KTI-36 |
+| KTI-20 | ĐÚNG | 3 trang ra "tr. 1, 2, 3" |
+| KTI-21 | ĐÚNG | Có địa chỉ cột (`A: … \| D: 30`), số thực gọn (0.3), chỉ số chuỗi ngoài bảng bỏ. Phần trăm / ngày cần file có `styles.xml`: tin theo test của người sửa |
+| KTI-22 | ĐÚNG | Đọc code: ảnh trang scan lấy từ `from_page` |
+| KTI-23 | ĐÚNG | File có mật khẩu / hỏng / có DTD ra câu báo cho khách |
+| KTI-24 | ĐÚNG | 200 đề xuất × 4,3 triệu ký tự: 392 ms (trước 41,7 giây); `propose` theo giới hạn 30 MB |
+| KTI-25 | SỬA MỘT NỬA | Không còn tạo bộ rỗng. Nhưng xem KTI-39: thẻ đã khóa nút trước khi báo lỗi |
+| KTI-26 | ĐÚNG | Đọc code + test người sửa: `CrossCheck` bỏ tích và cảnh báo |
+| KTI-27 | ĐÚNG | Có dòng "Claude đã chuyển sang bộ…" trong khung chat và lịch sử |
+| KTI-28 | ĐÚNG | Hiện cụm quanh câu trích ("khách nói: “…”") |
+| KTI-29 | SỬA MỘT NỬA | Thẻ duyệt có "(nhập từ f.json, ngày)", "khách gõ" máy khác không còn là loại 1, chữ được cắt. Nhưng nguồn trên thẻ kế hoạch / `numbers_used` / `show` (`ParamPlan.Describe`, `Listing`) không ghi "nhập từ": số nhập trông y như số đọc từ tài liệu tại máy này |
+| KTI-30 | ĐÚNG | Thẻ xóa ghi "and its N saved numbers" |
+| KTI-31 | ĐÚNG | Thẻ có bảng có nút Bỏ; tin theo test khớp tài liệu của người sửa |
+| KTI-32 | ĐÚNG | Số bậc "8 – 40"; bảng chờ duyệt có test đối chiếu code |
+| KTI-33 | ĐÚNG | Đơn vị dễ đọc trên thẻ, dấu thập phân thống nhất, tooltip nhắc kiến trúc 3D |
+| KTI-34 | ĐÚNG | a, b, d, e, f đã chạy lại: đúng; c, g, h đọc code: đúng |
+| KTI-35 | ĐÚNG | Nguồn "số lúc ghi macro" (loại riêng), không còn "tiêu chuẩn của khách" |
+
+Nghi vấn:
+
+| # | Kết luận |
+| --- | --- |
+| 1 (batch) | ĐÚNG: batch gộp `numbers_used` / `defaults_left_out` / `plan_mismatch` |
+| 2 (biến chung theo chat) | Chấp nhận giải thích (một ChatController, `_busy` chặn hai lượt) |
+| 3 (nút trên thẻ cũ) | ĐÚNG, nhưng phát sinh KTI-36 |
+| 4 (ô ⚙ tắt vẫn hiện thẻ) | Giữ nguyên theo quyết định của luồng chính |
+| 5 (tên bộ) | ĐÚNG (`CleanName` khi đọc file) |
+| 6 (PDF) | SỬA MỘT NỬA: phông cũ ra ký tự rác nay thành trang scan (đúng). Chữ đặt bằng `Tm` / `Td` vẫn tách số ("2 5 mm", "3 0d", "1 200 mm"); vẫn cần PDF thật để chốt (checklist I-0-9 đã có) |
+| 7 (đọc file ngoài thư mục khách đưa) | Đã ghi vào điểm cần chốt, không đổi hành vi |
+| 8 (`KnownShipped`) | Không soát thêm; test `Every_skill_file_…` xanh |
+
+## Lỗi mới sau lượt sửa 1
+
+### KTI-36 · vừa · I3 (sửa KTI-19 / nghi vấn 3) — Mã thẻ kế hoạch trùng lại sau khi trợ lý khởi động lại
+
+- File: `ChatController.cs:1815, 2789` (`_paramPlans` chỉ thêm, không bao giờ xóa), `agent/src/tools/interaction.ts:23, 80`
+  (`let seq = 0` ở mức module; mã thẻ `plan-N` đếm lại từ 1 mỗi lần tiến trình trợ lý khởi động lại: đăng nhập, đổi API
+  key, mất kết nối, `CLAUDECHATRESTART`).
+- Tái hiện (đọc code): thẻ `plan-1` có bảng thông số → trợ lý khởi động lại → thẻ mới chỉ có các bước cũng mang mã `plan-1`
+  → `_paramPlans.Contains("plan-1")` vẫn đúng → bấm "Làm" gửi `approved_numbers` (lượt được coi là đã duyệt số, mất câu
+  nhắc: đúng lỗ KTI-19), và bấm "Sửa kế hoạch" thì ô nhập ghi "Sửa thông số: ".
+- Gợi ý: ở `plan_request`, thẻ không có bảng thì `_paramPlans.Remove(id)`; hoặc xóa `_paramPlans` / `_latestPlanId` khi trợ
+  lý khởi động lại và khi Chat mới.
+
+### KTI-37 · nhẹ · I3 (sửa KTI-03) — Dòng "đọc từ bản vẽ" bị hạ thành "Claude tự chọn" khi tên layer chứa chữ thông dụng
+
+- File: `Core/ParamPlan.cs` (`DocLike`, nhánh `OpenDrawing` của `Resolve`).
+- Tái hiện (test tạm): nguồn loại 4 "polyline layer TRANG-TRI" hoặc "layer KT-FILE-NEN" → loại 6, ghi chú "tên đối tượng /
+  layer giống nguồn tài liệu". "layer A-WALL" thì đúng loại 4.
+- Khách thấy: số Claude đọc đúng từ layer "TRANG-TRI" (tên layer rất thường gặp) lại hiện "Claude tự chọn, chưa có nguồn".
+- Gợi ý: với loại 4 chỉ chặn dấu hiệu mạnh (đuôi file, "tr.", ngoặc kép, TCVN, "tiêu chuẩn"), không chặn chữ "trang",
+  "file", "bộ" đứng trong tên layer viết hoa có gạch nối.
+
+### KTI-38 · nhẹ · I3 (sửa KTI-09) — `parameter_plan` báo lỗi nội bộ khi `params.scale` của `terrain` là chữ
+
+- File: `Core/ParamPlan.cs` (`UsedCodes`, nhánh `terrain`): `Convert.ToDouble(sv)` với `sv` là chuỗi.
+- Tái hiện (test tạm): `ParamPlan.For("terrain", {action: "contours", scale: "1:500"})` → `FormatException`. `params` của
+  `parameter_plan` là tự do (`z.record`) nên Claude gửi được chuỗi; lệnh `terrain` thật thì lược đồ đã ép số.
+- Gợi ý: đọc bằng `Normalize(item, …)` hoặc `TryParse`, không đọc được thì lấy tỉ lệ mặc định.
+
+### KTI-39 · nhẹ · I1 (sửa KTI-25) — Bấm Lưu khi chưa tích dòng nào: thẻ khóa luôn, câu báo tiếng Việt cứng
+
+- File: `UI/ChatControl.Numbers.cs` (`Done()` khóa nút và ô trước khi gọi lưu), `Core/CompanyNumbers.cs` (`Save` ném "chưa
+  tích dòng nào: bộ mới chưa được tạo"), `ChatController.cs` (`AnswerNumberReview` bắt lỗi rồi `return`, không báo Claude).
+- Khách thấy: dòng "Chưa lưu được bảng số: chưa tích dòng nào…" (giao diện tiếng Anh vẫn ra câu Việt), thẻ ghi "→ đã lưu 0
+  số" và không bấm lại được; muốn tích lại phải nhờ Claude đề xuất lại. Claude không được báo gì.
+- Gợi ý: kiểm "chưa tích dòng nào" ngay ở nút Lưu của thẻ (như kiểm số không đọc được), không khóa thẻ; câu báo qua `Tr`.
+
+### KTI-40 · nhẹ · I1 (sửa KTI-02) — Số chờ duyệt vẫn được đếm như số đang dùng ở vài câu báo
+
+- File: `Drawing/CompanyNumbersTools.cs` (`use`: `["numbers"] = s.Numbers.Count` và câu "The … tools now use its numbers";
+  `show`: `standards` ghi "(N số)"), `CompanyStandardTools.cs` (`list`: `numbers`).
+- Tái hiện (test tạm): bộ có 1 số đã duyệt + 2 số chờ → `Numbers.Count = 3`. Bộ chỉ toàn số chờ: `use` vẫn trả "tools now
+  use its numbers" dù không số nào được dùng.
+- Gợi ý: đếm riêng số đang dùng và số chờ duyệt.
+
+Chưa kiểm được ở lượt soát này: AutoCAD thật, Claude thật, file Word / PDF / Excel thật (như lượt đầu).
+
+# LƯỢT SỬA 2 (giao 02/12/2026 15h40)
+
+KTI-36 → 40 và nửa còn lại của KTI-25, KTI-29: thread đợt F1 sửa thẳng trên `full/nang-cap-i-tong-the` (7 chỗ nhỏ, một
+thread làm cho gọn vì tài khoản gần ngưỡng dùng 7 ngày), rồi thread kiểm tra độc lập soát lượt 2.
