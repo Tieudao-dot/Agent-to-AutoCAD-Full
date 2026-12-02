@@ -1,7 +1,7 @@
 # Bàn giao: Test & sửa đợt I1 — bộ chuẩn công ty học số từ tài liệu (02/12/2026)
 
 - **Người rà:** thread `session_01D56HmFAo4dZ7c8sbeNB9eh`.
-- **Nhánh:** `full/nang-cap-i1-test`, tách từ `full/nang-cap-i1` @ `93ad903`.
+- **Nhánh:** `full/nang-cap-i1-test`, tách từ `full/nang-cap-i1` @ `93ad903`, gộp thêm `ad05aac` (người viết đẩy sau).
 - **Người viết:** thread đợt F2. Bàn giao người viết: `docs/ban-giao/nang-cap-i1.md`.
 - **Thử tay:** `docs/checklist-dot-i1.md`, thêm mục F.
 
@@ -14,7 +14,7 @@ xanh. Đã sửa 7 lỗi, mỗi lỗi có test; 3 lỗi nặng: số lưu vượ
 | --- | --- | --- | --- | --- |
 | I1T-01 | nặng | **Plugin không chặn số vượt xa khoảng.** Số khách tích / gõ / sửa tay trong file chỉ bị loại khi âm hoặc không phải số. "Đường cái cứ 0,4 đường" làm tròn thành 0 → chia cho 0; tỉ lệ đứng 0,3 → 1:0; khoảng cao đều 0,0001 m → lệnh báo hàng triệu đường; cây thép 1 mm… | Mỗi mục có **giới hạn cứng** = nửa cận dưới – gấp đôi cận trên của khoảng hợp lý (`I1Numbers.HardLimitFactor` = 2), mục số nguyên không dưới 1. Ngoài giới hạn: thẻ báo đỏ và chặn nút Lưu; `Save` từ chối lại lần nữa, báo khách và Claude số nào không lưu; lệnh đọc số (`Value` / `Source` / `UsedNote` / `show`) bỏ qua số đó, dùng mặc định. Trong giới hạn mà ngoài khoảng hợp lý: vẫn như người viết làm (đỏ, không tự tích, khách tích được). | `I1T01_a_number_beyond_the_hard_limits_is_never_used…`, `I1T01_the_card_refuses_to_save…` |
 | I1T-02 | nặng | **Đề xuất "khách gõ" (`from_user`) không bị kiểm.** Không kiểm câu gốc, được **tích sẵn**, thẻ ghi "Cậu gõ". Một tài liệu (hay Claude đọc nhầm) có thể đưa số vào thẻ trông như chính khách gõ. | Khung chat ghi lại 20 tin khách gửi gần nhất (`CompanyNumbers.NoteUserMessage`, bỏ các dòng "[…]" plugin tự gửi). Đề xuất `from_user` chỉ nhận khi câu gốc có trong một tin đó. Mô tả lệnh của trợ lý nói rõ. | `I1T02_a_number_said_to_be_typed_by_the_user_must_quote_the_users_own_message` |
-| I1T-03 | vừa | **Claude không biết bộ nào đang dùng** khi chưa gọi lệnh: mô tả lệnh vẫn ghi số mặc định (30d, 25 mm…), Claude dễ nói số cũ. Thứ tự với tham số `company` (H4) chưa ghi. | Mỗi tin gửi kèm `context.company_numbers` = tên bộ đang dùng. Trợ lý thêm dòng "[Bộ chuẩn công ty đang dùng: … quote those, not the defaults in the tool descriptions]". Prompt chung ghi: tham số `company` chỉ chọn layer / kiểu chữ; số luôn theo bộ đang dùng. | `I1T03_every_message_tells_claude_the_standard_in_use` + test trợ lý mới trong `nangcapi1.test.ts` |
+| I1T-03 | vừa | **Claude không biết bộ nào đang dùng** khi chưa gọi lệnh: mô tả lệnh vẫn ghi số mặc định (30d, 25 mm…), Claude dễ nói số cũ. Thứ tự với tham số `company` (H4) chưa ghi. | Người viết cũng làm phần này song song (`ad05aac`: tên bộ trong mỗi tin, mô tả lệnh nói số theo bộ). Khi gộp, lấy bản của người viết, bỏ dòng trùng. Phần của người rà: prompt chung ghi tham số `company` chỉ chọn layer / kiểu chữ, số luôn theo bộ đang dùng; test kiểm tên bộ chỉ gửi một lần. | `I1T03_every_message_tells_claude_the_standard_in_use` + test trợ lý mới trong `nangcapi1.test.ts` |
 | I1T-04 | vừa | **Danh mục đổi được lúc chạy.** `NumberItem` có trường public ghi được (`Default`, `Min`…); `Items` ép về `List` là thêm / xóa được. Một chỗ code lỡ gán là đổi số mặc định cho cả phiên (cùng loại I2T-01). | Mục bị khóa khi `Register` (setter báo lỗi; `Tools` trả bản sao). `Items` chỉ đọc. Trước khi đăng ký vẫn gán tự do (I3 thêm nhóm 3D theo cách đó). | `I1T04_a_registered_item_and_the_catalog_cannot_change…` |
 | I1T-05 | nhẹ | **Thẻ tiếng Anh còn chữ Việt:** dòng "Đang dùng" ghi "mặc định plugin" / "bộ chuẩn …" nguyên văn; lời nhắc "Dòng … có số không đọc được" dùng tên tiếng Việt. | Hàng có thêm `CurrentStandard`; thẻ hiện qua `Tr`, có tiếng Anh. Tên dòng theo ngôn ngữ. Chữ gửi Claude giữ tiếng Việt. | `I1T05_the_card_shows_its_sources_in_the_palette_language` |
 | I1T-06 | nhẹ | **Nhập file trùng tên bộ làm mất số của gói khác:** số trong file thuộc lệnh ngoài gói máy (vd cỡ ống trên máy 2D) bị bỏ khi bộ cùng tên đã có. Nhập vào bộ mới thì giữ. | Giữ các số đó khi bộ hiện có chưa có số cùng mã. | `I1T06_importing_over_a_standard_keeps_the_files_numbers_of_other_plans` |
@@ -141,7 +141,7 @@ Số thường của người viết (60 000 ký tự, 60 trang, 30 MB, 10 ký t
 
 ## 5. Đã kiểm
 
-- **Test sau lần sửa cuối:** lõi **1748 / 1748** (mới: 8 test của người rà); trợ lý **471 / 471**, `# fail 0` (mới: 1 test).
+- **Test sau lần sửa cuối:** lõi **1748 / 1748** (mới: 8 test của người rà); trợ lý **472 / 472**, `# fail 0` (mới: 1 test của người rà, 1 test của người viết ở `ad05aac`).
 - **Build:** `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi (xóa `obj` / `bin` giữa các lần).
 - **CI:** ghi ở mục 7.
 

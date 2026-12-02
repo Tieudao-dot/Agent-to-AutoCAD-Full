@@ -575,7 +575,8 @@ namespace ClaudeCAD.Core.Tests
         public void I1T03_every_message_tells_claude_the_standard_in_use()
         {
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
-            Assert.Contains("if (CompanyNumbers.Active != null) ctx[\"company_numbers\"] = CompanyNumbers.Active.Name;", ctl);
+            // the name in each message: written by the writer too (ad05aac), kept once
+            Assert.Single(Regex.Matches(ctl, Regex.Escape("ctx[\"company_numbers\"] = CompanyNumbers.Active.Name")).Cast<Match>());
             Assert.Contains("company_numbers?: string;", Src("agent", "src", "ipc", "protocol.ts"));
             Assert.Contains("Bộ chuẩn công ty đang dùng", Src("agent", "src", "agent", "content.ts"));
             Assert.Contains("picks layers / styles only; the numbers always follow the standard in use", Src("agent", "src", "agent", "systemPrompt.ts"));

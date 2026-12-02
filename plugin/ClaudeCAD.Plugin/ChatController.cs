@@ -914,6 +914,7 @@ namespace ClaudeCAD.Plugin
             var ctx = new Dictionary<string, object>();
             if (!string.IsNullOrEmpty(_settings.Scale)) ctx["scale"] = _settings.Scale;
             if (_transcript?.ReadOnly == true) ctx["read_only"] = true;
+            if (CompanyNumbers.Active != null) ctx["company_numbers"] = CompanyNumbers.Active.Name; // I1: the standard whose numbers the tools use
             // service plan: the assistant loads only the tools of the plan (the dispatcher refuses the others anyway)
             // F1: on a Full machine the work mode of the palette narrows the plan of this turn (2D / 3D tools only);
             // it is taken here, once per message, so a switch during a running turn applies from the next message
@@ -928,7 +929,6 @@ namespace ClaudeCAD.Plugin
             if (!_settings.VisualCheck) ctx["visual_check"] = false;
             if (!_settings.PlanFirst) ctx["plan_first"] = false;
             if (!_settings.Suggestions) ctx["suggestions"] = false;
-            if (CompanyNumbers.Active != null) ctx["company_numbers"] = CompanyNumbers.Active.Name; // Test & sửa I1: Claude knows the standard in use
             Dictionary<string, object> manual = null;
             string manualShort = null;
             try

@@ -156,9 +156,24 @@ Số kỹ thuật bên trong (không phải duyệt): thẻ nhớ 24 giờ (`Dra
   số sửa tay; chung kho với H4, giới hạn 20 bộ, bộ chỉ có số bị lệnh bản vẽ từ chối; bộ bị xóa / hỏng thì về mặc định; quay về
   mặc định; xuất / nhập (qua thẻ, lọc gói); đọc Word (trang, bảng), Excel (mọi sheet), PDF (chữ thường, nén + phông Unicode tiếng
   Việt, trang scan), PDF có mật khẩu, `.doc` cũ; nối lệnh / thẻ / nguồn.
-- Trợ lý: `nangcapi1.test.ts` (3 test): hoãn nạp, mọi gói, thẻ ghi đè, mô tả; lược đồ (đề xuất phải có câu gốc, không có hành động
+- Trợ lý: `nangcapi1.test.ts` (4 test, thêm: tên bộ đang dùng trong mỗi tin nhắn, mô tả lệnh nói số theo bộ): hoãn nạp, mọi gói, thẻ ghi đè, mô tả; lược đồ (đề xuất phải có câu gốc, không có hành động
   lưu); trang scan thành ảnh. `nangcaph7` / `nangcaph8` đọc số mặc định từ danh mục.
 - Kết quả: xem §7.
+
+## 6b. Đối chiếu 10 điểm người rà gửi trước (thread đợt F1, 02/12)
+
+| # | Điểm | Cách xử lý |
+| --- | --- | --- |
+| 1 | Không áp bộ số bằng sửa biến tĩnh tạm | Số mặc định nằm cố định trong danh mục; mỗi lần đọc (`CompanyNumbers.Value(mã)`) lấy bộ **đang chọn** (lựa chọn lâu dài của người dùng, như ⚙), không sửa tạm quanh một lệnh nên không rò sang lệnh / file khác. `Use(bộ)` chỉ dùng trong test, trả lại bằng `using` (kể cả khi lỗi). `H6Numbers.ForDrawing` (đổi đơn vị m / mm) giữ như cũ, không dính bộ số. `batch_files` không gọi lệnh H6 / H7 / H8 nên không đụng số |
+| 2 | Không chọn bộ / bộ thiếu mục ra số đã duyệt, từng mục | Có: lấy theo từng mã, thiếu thì mặc định. Test `Without_a_standard_every_number_is_the_approved_default` (H6 / H7 / H8); test H6T / H8 / `nangcaph7` / `nangcaph8` vẫn so số mặc định |
+| 3 | Số viết cứng trong mô tả lệnh / skill | Kết quả lệnh có `company_numbers`: tên bộ + từng số đã dùng. Mô tả `terrain`, `draw_mep`, `build_footing`, `draw_rebar` thêm câu "số trong mô tả là mặc định plugin; đang dùng bộ chuẩn thì theo bộ, kết quả nêu số". Skill giữ số mặc định (không sửa skill, ít đụng file dùng chung) |
+| 4 | Chưa có đường đọc tài liệu | `company_numbers {action: read_document}`: Word (trang, bảng), Excel (mọi sheet, tên sheet thật), PDF chữ (số trang); trang scan thành ảnh, dòng đọc từ ảnh ghi "đọc từ ảnh, kiểm kỹ" |
+| 5 | Chữ tài liệu là dữ liệu; lưu chỉ qua nút; số ngoài khoảng | Lưu chỉ bằng nút **Lưu** trên thẻ (trợ lý không có hành động lưu; "ok" gõ tay không lưu). Plugin tự soát câu gốc có trong tài liệu và chứa số. Số ngoài khoảng: **plugin** tô đỏ và không tự tích (không chỉ Claude đánh dấu); người dùng vẫn tích được nếu tài liệu đúng là vậy, theo yêu cầu chủ dự án "tô đỏ, không tự tích" (02/12), không chặn hẳn |
+| 6 | Đơn vị lẫn lộn, mục dạng bảng | Mỗi mục có đơn vị riêng (mm / m / % / d / x / tỉ lệ); plugin đổi cm, m, ‰, 1:n…, mm cho mục tính theo d bị từ chối. Mục dạng bảng tách thành từng mục: dốc tối thiểu theo cỡ ống (`m.min_slope_50` … `_200`), khoảng cao đều theo tỉ lệ (`t.contour_*`); `m.drain_slope` (dốc mặc định) tách khỏi dốc tối thiểu, gợi ý trong danh mục nói rõ |
+| 7 | Bộ chuẩn H4 cũ | Phần `numbers` tùy chọn, đọc thiếu = mặc định; học lại layer giữ số; lưu số giữ layer / khung tên / file mẫu; chung giới hạn 20, cách đặt tên, xử lý bộ hỏng (về mặc định) |
+| 8 | Lọc gói | Danh mục lọc theo gói hiệu lực (máy Full ở chế độ 2D / 3D cũng lọc). Thẻ duyệt và danh sách chỉ hiện nhóm của gói; số nhóm khác **đã có trong bộ được giữ nguyên, không xóa** (Lưu chỉ ghi các dòng được tích). Khi nhập từ máy gói khác, số nhóm không thuộc gói máy này không hiện trên thẻ nên chưa được thêm vào bộ (nhập lại trên máy có gói đó) |
+| 9 | Bộ đang chọn so với `company` | Hai phần khác nhau: tham số `company` (H4, `batch_files`) chỉ chọn **phần bản vẽ** (layer, kiểu chữ, khung tên); số của lệnh H6 / H7 / H8 luôn theo bộ **đang chọn**. Bộ đang chọn lưu trong kho chuẩn công ty (`active.json`), chung cho mọi bản vẽ trên máy. Mỗi tin nhắn báo Claude tên bộ đang dùng (dòng "[Bộ chuẩn công ty đang dùng …]"). "Quay về mặc định" chỉ bỏ chọn, không sửa bộ |
+| 10 | Chữ (H9) | Thẻ duyệt, ghi chú "theo bộ…" trong khung chat qua `Tr`; câu gốc giữ nguyên văn; không vẽ chữ mới vào bản vẽ / Excel |
 
 ## 7. Kiểm / chưa kiểm
 

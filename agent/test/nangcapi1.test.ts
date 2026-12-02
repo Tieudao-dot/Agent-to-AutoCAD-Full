@@ -53,11 +53,26 @@ describe('I1: company standard numbers from documents', () => {
     const m = parsePluginMessage({ type: 'user_message', text: 'vẽ thép dầm', context: { company_numbers: '  Công ty ABC  ' } }) as any;
     assert.equal(m.context.company_numbers, 'Công ty ABC');
     const text = contextPreamble(m).join('\n');
-    assert.match(text, /Bộ chuẩn công ty đang dùng: "Công ty ABC"/);
-    assert.match(text, /not the defaults in the tool descriptions/);
+    assert.match(text, /Bộ chuẩn công ty đang dùng cho số mặc định: "Công ty ABC"/);
     const none = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: 5 } }) as any;
     assert.equal(none.context?.company_numbers, undefined);
     assert.doesNotMatch(contextPreamble({ type: 'user_message', text: 'x' } as never).join('\n'), /Bộ chuẩn công ty đang dùng/);
     assert.match(systemPromptFor('2d3d'), /picks layers \/ styles only; the numbers always follow the standard in use/);
+  });
+});
+
+describe('I1: the standard in use reaches Claude', () => {
+  it('each message names the standard in use; the tool descriptions say their defaults may follow it', async () => {
+    const { parsePluginMessage } = await import('../src/ipc/protocol.js');
+    const { contextPreamble } = await import('../src/agent/content.js');
+    const m = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: '  ABC  ' } }) as any;
+    assert.equal(m.context.company_numbers, 'ABC');
+    assert.ok(contextPreamble(m).some((l: string) => l.includes('"ABC"') && l.includes('company_numbers')));
+    const none = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: '  ' } }) as any;
+    assert.ok(!contextPreamble(none).some((l: string) => l.includes('Bộ chuẩn công ty')));
+    for (const n of ['terrain', 'draw_mep', 'build_footing', 'draw_rebar']) {
+      const d = (tools.find((t) => t.name === n) as any).description as string;
+      assert.match(d, /company standard is in use \(company_numbers\)/, n);
+    }
   });
 });

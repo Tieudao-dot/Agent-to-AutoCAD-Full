@@ -54,8 +54,8 @@ export function contextPreamble(msg: UserMessage): string[] {
     lines.push('[CHỈ XEM: người dùng bật "Chỉ xem" cho bản vẽ này — only read, measure, look (capture_view) and answer; do not call tools that change the drawing]');
   }
   if (msg.context?.company_numbers) {
-    // Test & sửa I1: the numbers of these tools follow the chosen standard, not the defaults written in their descriptions
-    lines.push(`[Bộ chuẩn công ty đang dùng: ${q(msg.context.company_numbers)} — the structure / MEP / infrastructure tools use its numbers where it sets them (company_numbers show lists them); quote those, not the defaults in the tool descriptions]`);
+    // nâng cấp đợt I1: the standard in use, so Claude quotes its numbers, not the defaults written in the tool descriptions
+    lines.push(`[Bộ chuẩn công ty đang dùng cho số mặc định: ${q(msg.context.company_numbers)} — the structure / MEP / infrastructure defaults may differ from the numbers in the tool descriptions; company_numbers {action: show} lists them]`);
   }
   if (msg.context?.notes) lines.push(`[Ghi chú dự án của người dùng — always apply, they override generic defaults:\n${msg.context.notes}\n]`);
   if (msg.context?.visual_check === false) lines.push('[Người dùng tắt tự kiểm tra bằng ảnh: call capture_view only when asked]');
