@@ -58,7 +58,23 @@ Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiATests.cs`.
 
 - Sau lần sửa cuối (`4cf42ee`): lõi **1825 / 1825**, trợ lý **480 / 480** (`# fail 0`), build `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi.
 - Lệnh mới của kti-c (`delete`, `review_pending`, `from_part`): có trong lược đồ trợ lý (`NUMBERS_ACTIONS`), test trợ lý xanh; lọc gói / thẻ xác nhận / tiếng Anh có test của thread đó (`NangCapISuaKtiCTests`).
-- CI lượt 1: run 46841332695 trên `4cf42ee`: *(kết quả)*
+- CI lượt 1: run 46841332695 trên `4cf42ee`, **xanh**: trợ lý `# pass 480` / `# fail 0`, lõi `Failed: 0, Passed: 1825`.
+
+## 6b. Lượt sửa 2 (sau soát lại `4cf42ee`: 33 / 35 đúng, KTI-25 / 29 một nửa, 5 lỗi mới)
+
+Một thread sửa hết, thẳng trên nhánh tích hợp. Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiLuot2Tests.cs`.
+
+| Mã | Cách sửa | Test |
+| --- | --- | --- |
+| KTI-36 (vừa) | Thẻ kế hoạch không có bảng thì bỏ dấu "có bảng" của mã đó (`_paramPlans.Remove`). `ForgetPlanCards()` xóa `_paramPlans` / `_latestPlanId` khi Chat mới, đổi bản vẽ và khi trợ lý (khởi động lại) báo `ready`. Trợ lý: mã thẻ mang dấu lần chạy (`plan-<run>-N`), không trùng sau khi khởi động lại | `KTI36_…`; trợ lý `v06` (dạng mã mới) |
+| KTI-37 | Nguồn loại 4 (tên đối tượng / layer) chỉ bị hạ khi có dấu hiệu mạnh (`StrongDocLike`: đuôi file, "tr. 4" / "trang 4" / "page 4", ngoặc kép, TCVN / TCXD / ISO số, "tiêu chuẩn", "standard", "quy chuẩn / quy phạm", "tài liệu", "document"). "TRANG-TRI", "KT-FILE-NEN", "BO-VIA", "CHUAN-TRUC" giữ loại 4. Ghi chú của Claude vẫn dùng danh sách rộng | `KTI37_…` (hai chiều) |
+| KTI-38 | `UsedCodes` nhánh `terrain`: tỉ lệ đọc bằng `Normalize` của mục tỉ lệ ("1:500", "1/2000", số); không đọc được hoặc ≤ 0 thì lấy tỉ lệ mặc định. `ParamPlan.cs` không còn `Convert.ToDouble` | `KTI38_…` |
+| KTI-39 + KTI-25 | Nút Lưu của thẻ duyệt kiểm "chưa tích dòng nào" trước khi khóa thẻ (`NothingToSave`, cùng luật với `CompanyNumbers.Save`): thẻ vẫn mở, câu báo qua `Tr` (có bản Anh). Lưu vẫn bị từ chối vì lý do khác thì Claude được báo ("[Bảng duyệt số: chưa lưu được: …]") | `KTI39_…` |
+| KTI-40 | `CompanyNumbers.UsedCount` / `PendingCount`: `use` trả `numbers` (đang dùng) + `numbers_pending`; bộ chỉ toàn số chờ thì `use` nói chưa số nào được dùng; `show` ghi "(N số, M số chờ duyệt)"; `company_standard list` có `numbers_pending` | `KTI40_…` |
+| KTI-29 (nửa còn lại) | `NumberSource.ImportedFrom`; nguồn trên bảng Thông số / `numbers_used` (`ParamPlan.Describe`) thêm "nhập từ <file>, ngày" (cả số khách gõ ở máy khác); `show` (`Listing`) thêm "(nhập từ …)" | `KTI29_…` |
+| KTI-11 (phần còn lại) | Plugin đếm ảnh khách gửi trong đoạn chat (`NotePictures`, xóa khi Chat mới). Số "đọc từ ảnh" không kèm file chỉ được nhận khi đoạn chat có ảnh; không có thì từ chối, nhắc Claude đưa file hoặc xin ảnh. Test I1 cũ có ảnh trong chat thì gửi ảnh trước (`NotePictures(1)`), phép so không đổi | `KTI11_…` |
+
+Không có số mới khách gặp ở lượt 2. Nghi vấn 6 (PDF đặt chữ bằng `Tm` / `Td` tách số) chờ file PDF thật, đã có ở checklist I-0-9.
 
 ## 7. Chưa kiểm được
 

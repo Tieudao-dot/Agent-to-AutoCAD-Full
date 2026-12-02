@@ -45,7 +45,7 @@ namespace ClaudeCAD.Plugin.Drawing
                         {
                             ["name"] = s.Name, ["source"] = s.Source, ["learned_at"] = s.LearnedAt, ["layers"] = s.Layers.Count,
                             ["title_blocks"] = s.TitleBlocks.Count, ["template_kept"] = s.TemplateKept,
-                            ["numbers"] = s.Numbers.Count, // nâng cấp đợt I1
+                            ["numbers"] = CompanyNumbers.UsedCount(s), ["numbers_pending"] = CompanyNumbers.PendingCount(s), // nâng cấp đợt I1; KTI-40: pending apart
                         }).ToList(),
                         ["numbers_in_use"] = CompanyNumbers.Active?.Name ?? "(plugin defaults)",
                         ["folder"] = root,

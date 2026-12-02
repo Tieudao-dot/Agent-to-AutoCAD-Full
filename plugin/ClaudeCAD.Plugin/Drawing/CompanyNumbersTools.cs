@@ -115,8 +115,13 @@ namespace ClaudeCAD.Plugin.Drawing
                     CompanyNumbers.RaiseChosenByChat(s.Name);
                     return new Dictionary<string, object>
                     {
-                        ["in_use"] = s.Name, ["numbers"] = s.Numbers.Count,
-                        ["note"] = s.Numbers.Count == 0 ? "This standard has no numbers from documents yet: the tools keep the plugin's defaults." : "The structure / MEP / infrastructure / 3D architecture tools now use its numbers; the others keep the defaults.",
+                        // KTI-40: numbers waiting for review are counted apart: the tools do not use them
+                        ["in_use"] = s.Name, ["numbers"] = CompanyNumbers.UsedCount(s), ["numbers_pending"] = CompanyNumbers.PendingCount(s),
+                        ["note"] = CompanyNumbers.UsedCount(s) == 0
+                            ? (CompanyNumbers.PendingCount(s) > 0
+                                ? $"No number of this standard is used yet: its {CompanyNumbers.PendingCount(s)} numbers wait for the user's review (review_pending, on a machine / work mode that has their tools); the tools keep the plugin's defaults."
+                                : "This standard has no numbers from documents yet: the tools keep the plugin's defaults.")
+                            : "The structure / MEP / infrastructure / 3D architecture tools now use its numbers; the others keep the defaults." + (CompanyNumbers.PendingCount(s) > 0 ? $" {CompanyNumbers.PendingCount(s)} more wait for review and are not used." : ""),
                     };
                 }
                 case "show":
@@ -127,7 +132,7 @@ namespace ClaudeCAD.Plugin.Drawing
                         ["standard"] = s?.Name ?? "(plugin defaults)",
                         ["in_use"] = CompanyNumbers.Active?.Name ?? "(plugin defaults)",
                         ["numbers"] = CompanyNumbers.Listing(plan, s, en),
-                        ["standards"] = CompanyStandardLogic.List(root).Select(x => (object)$"{x.Name} ({x.Numbers.Count} số)").ToList(),
+                        ["standards"] = CompanyStandardLogic.List(root).Select(x => (object)($"{x.Name} ({CompanyNumbers.UsedCount(x)} số" + (CompanyNumbers.PendingCount(x) > 0 ? $", {CompanyNumbers.PendingCount(x)} số chờ duyệt" : "") + ")")).ToList(),
                     };
                     int hidden = s == null ? 0 : s.Numbers.Keys.Count(k => NumberCatalog.Find(k) is NumberItem i && !NumberCatalog.Visible(i, plan));
                     if (hidden > 0) r["not_shown"] = $"{hidden} numbers of tools outside this machine's plan are kept in the standard but not shown.";

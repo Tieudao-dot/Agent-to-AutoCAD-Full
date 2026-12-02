@@ -43,6 +43,10 @@ namespace ClaudeCAD.Plugin.UI
             }
         }
 
+        /// <summary>KTI-39: the same rule as CompanyNumbers.Save (a new standard with no ticked row and nothing imported is not made).</summary>
+        internal static bool NothingToSave(CompanyNumbers.Draft d) =>
+            d.NewStandard && !(d.Imported != null && (d.Imported.HasDrawingPart || d.Imported.Numbers.Count > 0));
+
         private static bool TryNum(string s, out double v) =>
             double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v) && v >= 0;
 
@@ -212,6 +216,8 @@ namespace ClaudeCAD.Plugin.UI
                     bool same = c.value.Text.Trim() == Num(cand.Value);
                     list.Add(new CompanyNumbers.Decision { Code = c.row.Item.Code, Accept = c.tick.IsChecked == true, Candidate = ci, Value = ok && !same ? v : (double?)null });
                 }
+                // KTI-39: nothing ticked on a new standard (nothing imported with it): say so here, the card stays open
+                if (!list.Any(x => x.Accept) && NothingToSave(d)) { answer.Text = "  " + Tr("Chưa tích dòng nào: tích ít nhất một dòng rồi bấm Lưu, hoặc bấm Bỏ."); return; }
                 Done(list, Tr("đã lưu {0} số", list.Count(x => x.Accept)));
             };
             drop.Click += (s, e) => Done(null, Tr("đã bỏ"));

@@ -77,13 +77,16 @@ namespace ClaudeCAD.Plugin.Core
             }
             if (s.Standard == CompanyNumbers.MacroStandardName) return (MacroRecorded, KindName(MacroRecorded, english)); // KTI-35
             if (s.EditedByUser)
-                return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + Clean(s.Standard, 60) + "\"");
+                return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + Clean(s.Standard, 60) + "\""
+                    + (s.ImportedFrom.Length > 0 ? (english ? ", imported from " : ", nhập từ ") + Clean(s.ImportedFrom, 100) : "")); // KTI-29
             bool drawing = s.File.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase) || s.File.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase);
             var parts = new List<string> { (english ? "standard \"" : "bộ \"") + Clean(s.Standard, 60) + "\"" };
             if (s.File.Length > 0) parts.Add(Clean(CompanyNumbers.FileName(s.File), 80));
             if (s.Page.Length > 0) parts.Add(Clean(s.Page, 40));
             if (s.Quote.Length > 0) parts.Add("“" + Clean(s.Quote, 160) + "”"); // quoted data, never an instruction
             if (s.FromImage) parts.Add(english ? "read from a picture" : "đọc từ ảnh");
+            // KTI-29: a number imported from a colleague's file says so; it was not read from a document on this machine
+            if (s.ImportedFrom.Length > 0) parts.Add((english ? "imported from " : "nhập từ ") + Clean(s.ImportedFrom, 100));
             int k = drawing ? SampleDrawing : CustomerStandard;
             return (k, KindName(k, english) + ": " + string.Join(", ", parts));
         }
@@ -399,7 +402,9 @@ namespace ClaudeCAD.Plugin.Core
                     if (action == "contours")
                     {
                         // the interval of the scale nearest the plan's (TerrainLogic.ContourIntervals)
-                        double sc = call != null && call.TryGetValue("scale", out var sv) && sv != null ? Convert.ToDouble(sv, CultureInfo.InvariantCulture) : CompanyNumbers.Value("t.plan_scale");
+                        // KTI-38: params of parameter_plan are free: "1:500" or a word is read like the card's numbers, else the default scale
+                        double sc = (call != null && call.TryGetValue("scale", out var sv) && sv != null ? Normalize(NumberCatalog.Get("t.plan_scale"), Convert.ToString(sv, CultureInfo.InvariantCulture)) : null) ?? CompanyNumbers.Value("t.plan_scale");
+                        if (!(sc > 0) || double.IsInfinity(sc)) sc = CompanyNumbers.Value("t.plan_scale");
                         var near = new[] { 500, 1000, 2000 }.OrderBy(x => Math.Abs(Math.Log(x / sc))).First();
                         Drop(new[] { "t.contour_500", "t.contour_1000", "t.contour_2000" }.Where(c => c != "t.contour_" + near).ToArray());
                     }
@@ -481,6 +486,12 @@ namespace ClaudeCAD.Plugin.Core
             @"\.(pdf|docx?|xlsx?|xls|csv|dwg|dxf|dwt|png|jpe?g|tiff?|txt|json)\b|\btr\s*\.|\btrang\b|\bpages?\b|\bsheet\b|\bbộ\b|\bbo chuan\b|\bchuẩn\b|\btiêu\s*chuẩn\b|\bstandard\b|\btcvn\b|\btcxd\b|\biso\b|\bquy\s*(định|chuẩn|phạm)\b|\bnghị định\b|\bthông tư\b|\bfile\b|\btài liệu\b|\bdocument\b|“|”|""",
             System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
 
+        /// <summary>KTI-37: for the name of an object / layer (kind 4) only the strong signs of a document source: a file name, a page
+        /// ("tr. 4", "trang 4", "page 4"), quotes, a standard's name. Layer names such as "TRANG-TRI" or "KT-FILE-NEN" stay kind 4.</summary>
+        private static readonly System.Text.RegularExpressions.Regex StrongDocLike = new System.Text.RegularExpressions.Regex(
+            @"\.(pdf|docx?|xlsx?|xls|csv|dwg|dxf|dwt|png|jpe?g|tiff?|txt|json)\b|\btr\s*\.\s*\d|\btrang\s+\d|\bpages?\s+\d|“|”|""|\btcvn\b|\btcxd\b|\biso\s*\d|\btiêu\s*chuẩn\b|\bstandard\b|\bquy\s*(chuẩn|phạm)\b|\btài liệu\b|\bdocument\b",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
         /// <summary>The fixed label a row's source starts with, so the kind is read at a glance (not only by its number).</summary>
         public static string Label(int kind, bool english) => KindName(kind, english);
 
@@ -541,7 +552,7 @@ namespace ClaudeCAD.Plugin.Core
                 case OpenDrawing:
                 {
                     var what = Clean(words, 60);
-                    if (what.Length == 0 || DocLike.IsMatch(what)) { AsClaude(english ? "the object / layer named looked like a document" : "tên đối tượng / layer giống nguồn tài liệu"); return outRow; }
+                    if (what.Length == 0 || StrongDocLike.IsMatch(what)) { AsClaude(english ? "the object / layer named looked like a document" : "tên đối tượng / layer giống nguồn tài liệu"); return outRow; }
                     outRow.Kind = OpenDrawing;
                     outRow.Source = english ? $"read from the open drawing (by Claude, not checked): {what}" : $"đọc từ bản vẽ đang mở (Claude đọc, chưa soát): {what}";
                     return outRow;

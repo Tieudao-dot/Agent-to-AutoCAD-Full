@@ -138,6 +138,8 @@ namespace ClaudeCAD.Plugin.Core
         public string Kind = "plugin_default";
         public string Standard = "", File = "", Page = "", Quote = "";
         public bool FromImage, EditedByUser;
+        /// <summary>KTI-29: "file, date" of an imported number (made on another machine), else empty.</summary>
+        public string ImportedFrom = "";
         /// <summary>For a default: the standard / approval it follows.</summary>
         public string Note = "";
     }
@@ -419,10 +421,14 @@ namespace ClaudeCAD.Plugin.Core
                 return new NumberSource
                 {
                     Code = item.Code, Unit = item.Unit, Value = item.Integer ? Math.Round(v.Value) : v.Value, Kind = "company_standard", Standard = a.Name,
-                    File = v.File, Page = v.Page, Quote = v.Quote, FromImage = v.FromImage, EditedByUser = v.EditedByUser,
+                    File = v.File, Page = v.Page, Quote = v.Quote, FromImage = v.FromImage, EditedByUser = v.EditedByUser, ImportedFrom = v.ImportedFrom ?? "",
                 };
             return new NumberSource { Code = item.Code, Unit = item.Unit, Value = item.Default, Kind = "plugin_default", Note = item.Standard };
         }
+
+        /// <summary>KTI-40: the numbers of a standard the tools use (reviewed), and those still waiting for review (never used).</summary>
+        public static int UsedCount(CompanyStandard s) => s?.Numbers.Count(kv => !kv.Value.Pending) ?? 0;
+        public static int PendingCount(CompanyStandard s) => s?.Numbers.Count(kv => kv.Value.Pending) ?? 0;
 
         /// <summary>The note a result carries when the chosen standard sets numbers of these groups ("theo bộ chuẩn ABC: …"), else null.</summary>
         public static string UsedNote(params string[] groups) => UsedNote(i => groups.Contains(i.Group));
@@ -660,7 +666,12 @@ namespace ClaudeCAD.Plugin.Core
             }
         }
 
-        public static void ForgetUserMessages() { lock (_userMessages) _userMessages.Clear(); }
+        public static void ForgetUserMessages() { lock (_userMessages) { _userMessages.Clear(); _chatPictures = 0; } }
+
+        private static int _chatPictures;
+        /// <summary>KTI-11: pictures the user sent in this chat (a number "read from a picture" without a file needs one).</summary>
+        public static int ChatPictures { get { lock (_userMessages) return _chatPictures; } }
+        public static void NotePictures(int count) { if (count > 0) lock (_userMessages) _chatPictures += count; }
 
         public static bool UserTyped(string quote)
         {
@@ -884,6 +895,12 @@ namespace ClaudeCAD.Plugin.Core
                         if (pageNo == null || !doc.ScanPages.Contains(pageNo.Value)) { rejected.Add($"{p.Code}: page \"{Short(page)}\" of {FileName(p.File)} is not one of its scanned pages ({string.Join(", ", doc.ScanPages.OrderBy(x => x).Take(10))}): a number on a page with text is quoted from its text"); continue; }
                         page = $"tr. {pageNo.Value}";
                     }
+                    else if (ChatPictures == 0)
+                    {
+                        // KTI-11: "read from a picture the user sent" only when this chat has a picture the user sent
+                        rejected.Add($"{p.Code}: from_image without a file, but the user sent no picture in this chat: give the file (read_document) or ask the user for the picture");
+                        continue;
+                    }
                 }
                 // nâng cấp đợt I3: a recognition threshold is never read from a document (only typed by the user)
                 if (item.NoDocument && !p.FromUser) { rejected.Add($"{p.Code}: this number is set only by the user (typed in the chat), not read from a document"); continue; }
@@ -1080,7 +1097,7 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     ["code"] = i.Code, ["group"] = english ? NumberCatalog.GroupNames[i.Group].en : NumberCatalog.GroupNames[i.Group].vi,
                     ["name"] = english ? i.NameEn : i.NameVi, ["value"] = Show(has ? v.Value : i.Default, i.Unit),
-                    ["source"] = has ? $"{s.Name}: {(v.EditedByUser ? "sửa tay" : v.File + (v.Page.Length > 0 ? ", " + v.Page : ""))}" : "mặc định plugin" + (i.Standard.Length > 0 ? " (" + i.Standard + ")" : ""), // vi-data: for Claude / parsing, not shown by the palette
+                    ["source"] = has ? $"{s.Name}: {(v.EditedByUser ? "sửa tay" : v.File + (v.Page.Length > 0 ? ", " + v.Page : ""))}{(string.IsNullOrEmpty(v.ImportedFrom) ? "" : " (nhập từ " + v.ImportedFrom + ")")}" : "mặc định plugin" + (i.Standard.Length > 0 ? " (" + i.Standard + ")" : ""), // vi-data: for Claude / parsing, not shown by the palette
                     ["range"] = $"{Show(i.Min, i.Unit)} – {Show(i.Max, i.Unit)}",
                 };
                 if (has && v.Quote.Length > 0) d["quote"] = Short(v.Quote);

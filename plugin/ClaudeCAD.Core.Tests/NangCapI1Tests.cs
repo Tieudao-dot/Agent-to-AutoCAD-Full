@@ -177,6 +177,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.False(slab.Ticked);
             Assert.Contains("2 số", slab.Warning);
             // a number read from a picture is never ticked by itself
+            CompanyNumbers.NotePictures(1); // KTI-11: the user sent a photo in this chat
             var img = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[]
                 { new CompanyNumbers.Proposal { Code = "s.cover_beam", Value = 30, Unit = "mm", Quote = "lop bao ve dam 30mm", Page = "tr. 2", FromImage = true /* a photo in the chat (KTI-11: a file must have been read) */ } }, null, new List<string>());
             Assert.False(img.Rows.Single().Ticked);

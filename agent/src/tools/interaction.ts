@@ -21,6 +21,8 @@ export const LOCAL_TOOL_NAMES = ['request_confirmation', 'propose_plan', 'report
 export const SKILL_NAME_RX = /^[a-z0-9][a-z0-9-]{0,63}$/;
 
 let seq = 0;
+// KTI-36: a restarted assistant must not reuse an old card's id (the plugin keeps which cards have a parameter table)
+const run = Date.now().toString(36);
 
 /**
  * The SKILL.md text of a drafted skill (frontmatter + body). plan: the machine's service plan; on 2D or 3D the skill
@@ -77,7 +79,7 @@ export function interactionTools(emit: (msg: SidecarToPlugin) => void, plan?: st
         ),
       },
       async (args) => {
-        const id = `plan-${++seq}`;
+        const id = `plan-${run}-${++seq}`;
         emit({ type: 'plan_request', id, summary: args.summary, steps: args.steps, ...(args.parameters ? { parameters: args.parameters } : {}) });
         return textResult('The plan card is shown to the user. End your turn now without changing the drawing; the answer comes in the next message.');
       },

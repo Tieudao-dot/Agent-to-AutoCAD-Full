@@ -437,6 +437,8 @@ namespace ClaudeCAD.Plugin.Core
             ["× đường kính thép (d)"] = "× bar diameter (d)",
             ["× đường kính ống"] = "× pipe diameter",
             ["ảnh gửi trong chat"] = "picture sent in the chat",
+            ["Chưa tích dòng nào: tích ít nhất một dòng rồi bấm Lưu, hoặc bấm Bỏ."] = "No row is ticked: tick at least one row and press Save, or press Skip.",
+            ["[Bảng duyệt số: chưa lưu được: {0}]"] = "[Number review card: not saved: {0}]",
             ["Bảng duyệt số cho bộ chuẩn \"{0}\""] = "Number review for the company standard \"{0}\"",
             // Sửa KTI phần I1
             ["Đơn vị trong câu gốc khác đề xuất hoặc không ghi: kiểm lại số."] = "The unit in the quote differs from the proposal, or is not written: check the number.",

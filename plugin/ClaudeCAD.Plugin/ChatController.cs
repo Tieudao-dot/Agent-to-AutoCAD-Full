@@ -670,6 +670,7 @@ namespace ClaudeCAD.Plugin
             ParamPlan.SetChat(KeyFor(doc)); // Test & sửa I3: plans are kept per chat; this drawing's chat is the one compared now
             CompanyNumbers.ForgetUserMessages(); // Test & sửa I3: "the user said it" only from this chat's messages
             ParamPlan.ForgetTexts(); // KTI-28
+            ForgetPlanCards(); // KTI-36
             _transcriptDoc = doc;
             _transcript = _store.Load(KeyFor(doc), SafeDocName(doc));
             _undoAvailable = false;
@@ -957,6 +958,7 @@ namespace ClaudeCAD.Plugin
             _lastUserEntry = entry;
             // Test & sửa I1: a "from_user" number must quote what the user typed (not the plugin's own "[Bảng duyệt số: …]" lines)
             if (!(m.Text ?? "").TrimStart().StartsWith("[", StringComparison.Ordinal)) CompanyNumbers.NoteUserMessage(m.Text);
+            CompanyNumbers.NotePictures(m.Images.Count); // KTI-11
             if (!(m.Text ?? "").TrimStart().StartsWith("[", StringComparison.Ordinal)) ParamPlan.NoteText(m.Text); // KTI-28: the card shows the words around the number
             _settings.AddHistory(m.Text);
             _settings.Save();
@@ -1108,6 +1110,7 @@ namespace ClaudeCAD.Plugin
             ParamPlan.ForgetPlan(KeyFor(_transcriptDoc)); // nâng cấp đợt I3 / Test & sửa I3: a new chat has no parameter plan
             CompanyNumbers.ForgetUserMessages();
             ParamPlan.ForgetTexts(); // KTI-28
+            ForgetPlanCards(); // KTI-36
             try { History.Reset(_transcriptDoc, KeyFor(_transcriptDoc), DrawingPathOf(_transcriptDoc)); }
             catch (Exception ex) { Logger.Warn("snapshot reset failed: " + ex.Message); }
             if (_transcript != null)
@@ -1817,6 +1820,12 @@ namespace ClaudeCAD.Plugin
         /// <summary>The newest plan card of this palette: an older card's "Làm" does nothing (nghi vấn 3 of the check of đợt I).</summary>
         private string _latestPlanId;
 
+        /// <summary>KTI-36: the cards' ids may start again (new chat, other drawing, restarted assistant): no old card keeps "has a table" or "newest".</summary>
+        private void ForgetPlanCards()
+        {
+            lock (_gate) { _paramPlans.Clear(); _latestPlanId = null; }
+        }
+
         /// <summary>Nâng cấp đợt I3: the rows of a plan card's parameter table, each source checked by the plugin.</summary>
         internal static List<ParamPlan.CardRow> PlanRows(Dictionary<string, object> msg, string plan = null)
         {
@@ -1921,7 +1930,7 @@ namespace ClaudeCAD.Plugin
                 catch (ToolException ex)
                 {
                     Ui.AddNote(Tr("Chưa lưu được bảng số: {0}", ex.Message), true);
-                    return;
+                    text = Tr("[Bảng duyệt số: chưa lưu được: {0}]", ex.Message); // KTI-39: Claude is told too
                 }
             }
             _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = text });
@@ -2748,6 +2757,7 @@ namespace ClaudeCAD.Plugin
                         if (!string.IsNullOrEmpty(info)) _readyInfo = info;
                         Ui.SetConnection(Tr("Đã kết nối") + (string.IsNullOrEmpty(info) ? "" : " · " + Tr(info)), true); // KTP-06: "sidecar sẵn sàng" is sent before the assistant knows the language
                         SchedulePrewarm(); // F4: the assistant (re)started: have Claude ready for the first message
+                        ForgetPlanCards(); // KTI-36: a restarted assistant counts its card ids from 1 again
                         break;
                     }
                 case "skills_reloaded":
@@ -2786,7 +2796,7 @@ namespace ClaudeCAD.Plugin
                         var rows = PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode)); // Test & sửa I3: only this plan's numbers
                         var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
-                        lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); }
+                        lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); else _paramPlans.Remove(id); } // KTI-36: a card without a table never keeps an old card's mark
                         if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
                         else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
                         lock (_gate) _latestPlanId = id; // nghi vấn 3: only the newest card's buttons count

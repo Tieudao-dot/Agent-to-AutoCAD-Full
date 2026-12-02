@@ -64,7 +64,7 @@ describe('plan / next-step / skill-draft tools', () => {
     const m = emitted.at(-1) as Extract<SidecarToPlugin, { type: 'plan_request' }>;
     assert.equal(m.type, 'plan_request');
     assert.deepEqual(m.steps, ['Lưới trục 5x4', 'Tường 220']);
-    assert.match(m.id, /^plan-\d+$/);
+    assert.match(m.id, /^plan-[0-9a-z]+-\d+$/); // KTI-36: the run is in the id, so a restarted assistant never reuses one
     assert.match((r.content[0] as { text: string }).text, /End your turn/);
   });
 
