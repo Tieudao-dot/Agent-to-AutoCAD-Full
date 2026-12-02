@@ -19,7 +19,7 @@ const proposal = z.object({
   page: z.string().max(40).optional().describe('As read_document labels it: "tr. 4", "sheet Thép".'),
   file: z.string().max(260).optional().describe('The document (full path as given to read_document).'),
   from_image: z.boolean().optional().describe('Read from a picture (a scanned page / a photo): the card says "đọc từ ảnh, kiểm kỹ".'),
-  from_user: z.boolean().optional().describe('The user typed it in the chat ("đổi lớp bảo vệ cột thành 35"): quote = their words, no file.'),
+  from_user: z.boolean().optional().describe('The user typed it in the chat ("đổi lớp bảo vệ cột thành 35"): quote = their words copied exactly from their message (the plugin checks), no file. Never for a number read in a document.'),
 });
 
 /** read_document: the scanned pages' pictures as image blocks Claude can read, the rest as text. */

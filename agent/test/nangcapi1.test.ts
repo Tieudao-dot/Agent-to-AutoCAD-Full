@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 import { z } from 'zod';
 import { F5_CARD_TOOLS } from '../src/agent/confirmation.js';
+import { contextPreamble } from '../src/agent/content.js';
+import { parsePluginMessage } from '../src/ipc/protocol.js';
 import { systemPromptFor } from '../src/agent/systemPrompt.js';
 import { toNumbersResult } from '../src/tools/companyNumbers.js';
 import { ALWAYS_LOADED_TOOLS, buildTools } from '../src/tools/index.js';
@@ -45,5 +47,17 @@ describe('I1: company standard numbers from documents', () => {
     const t = toNumbersResult({ id: 'x', ok: true, result: { pages: [{ page: 'tr. 1', text: 'neo 30d' }] } } as any) as any;
     assert.equal(t.content.length, 1);
     assert.equal(t.content[0].type, 'text');
+  });
+
+  it('Test & sửa I1: every message names the company standard in use (absent = plugin defaults)', () => {
+    const m = parsePluginMessage({ type: 'user_message', text: 'vẽ thép dầm', context: { company_numbers: '  Công ty ABC  ' } }) as any;
+    assert.equal(m.context.company_numbers, 'Công ty ABC');
+    const text = contextPreamble(m).join('\n');
+    assert.match(text, /Bộ chuẩn công ty đang dùng: "Công ty ABC"/);
+    assert.match(text, /not the defaults in the tool descriptions/);
+    const none = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: 5 } }) as any;
+    assert.equal(none.context?.company_numbers, undefined);
+    assert.doesNotMatch(contextPreamble({ type: 'user_message', text: 'x' } as never).join('\n'), /Bộ chuẩn công ty đang dùng/);
+    assert.match(systemPromptFor('2d3d'), /picks layers \/ styles only; the numbers always follow the standard in use/);
   });
 });

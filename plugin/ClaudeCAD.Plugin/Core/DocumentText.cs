@@ -86,7 +86,7 @@ namespace ClaudeCAD.Plugin.Core
                     if (t.Length > 0) r.Pages.Add(new Page { Number = page, Label = $"tr. {page}", Text = t });
                     sb.Clear();
                 }
-                using (var s = e.Open())
+                using (var s = Capped(e.Open()))
                 using (var x = XmlReader.Create(s, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
                 {
                     while (x.Read())
@@ -183,7 +183,7 @@ namespace ClaudeCAD.Plugin.Core
         private static XmlDocument Load(ZipArchiveEntry e)
         {
             var doc = new XmlDocument { XmlResolver = null };
-            using (var s = e.Open())
+            using (var s = Capped(e.Open()))
             using (var x = XmlReader.Create(s, new XmlReaderSettings { DtdProcessing = DtdProcessing.Prohibit, XmlResolver = null }))
                 doc.Load(x);
             return doc;
@@ -228,6 +228,7 @@ namespace ClaudeCAD.Plugin.Core
             {
                 string text;
                 try { text = PageText(objs, pages[i]); }
+                catch (ToolException) { throw; } // Test & sửa I1: unpacks too far
                 catch (Exception) { text = ""; }
                 text = Regex.Replace(text, @"[ \t]+\n", "\n").Trim();
                 if (text.Count(char.IsLetterOrDigit) < I1Numbers.ScanPageChars) { r.ScanPages.Add(i + 1); continue; }
@@ -300,6 +301,7 @@ namespace ClaudeCAD.Plugin.Core
                         if (a < s.Length && b > a && !objs.ContainsKey(num)) objs[num] = new PdfObj { Dict = s.Substring(a, b - a) };
                     }
                 }
+                catch (ToolException) { throw; } // Test & sửa I1: unpacks too far
                 catch (Exception) { }
             }
             return objs;
@@ -317,11 +319,19 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     var buf = new byte[8192];
                     int k;
-                    try { while ((k = z.Read(buf, 0, buf.Length)) > 0) o.Write(buf, 0, k); }
+                    try
+                    {
+                        while ((k = z.Read(buf, 0, buf.Length)) > 0)
+                        {
+                            o.Write(buf, 0, k);
+                            if (o.Length > UnpackLimit) throw TooBig(); // Test & sửa I1: a "zip bomb" stream
+                        }
+                    }
                     catch (InvalidDataException) { } // a stream cut short: keep what was read
                     return o.ToArray();
                 }
             }
+            catch (ToolException) { throw; } // Test & sửa I1: unpacks too far
             catch (Exception) { return null; }
         }
 
@@ -539,6 +549,43 @@ namespace ClaudeCAD.Plugin.Core
                 o.Add((byte)c);
             }
             return o.ToArray();
+        }
+
+        // ------------------------------------------------------------ Test & sửa I1: unpacking limit
+
+        /// <summary>Bytes one part of a document may unpack to (a 30 MB file can hold gigabytes of packed text: AutoCAD would run out of memory).</summary>
+        private static long UnpackLimit => TestUnpackLimit ?? (long)I1Numbers.MaxUnpackedMb * 1024 * 1024;
+        /// <summary>Tests only (a small limit instead of building 200 MB): never set by the plugin.</summary>
+        internal static long? TestUnpackLimit;
+
+        private static ToolException TooBig() =>
+            ToolException.Invalid($"{CompanyNumbers.Tool}: the document unpacks to more than {I1Numbers.MaxUnpackedMb} MB (damaged, or not a normal document). Ask the user for the pages with the numbers (a smaller file, or a PDF of those pages).");
+
+        private static Stream Capped(Stream s) => new CappedStream(s, UnpackLimit);
+
+        private sealed class CappedStream : Stream
+        {
+            private readonly Stream _s;
+            private readonly long _cap;
+            private long _read;
+            public CappedStream(Stream s, long cap) { _s = s; _cap = cap; }
+            public override int Read(byte[] buffer, int offset, int count)
+            {
+                int n = _s.Read(buffer, offset, count);
+                _read += n;
+                if (_read > _cap) throw TooBig();
+                return n;
+            }
+            public override bool CanRead => true;
+            public override bool CanSeek => false;
+            public override bool CanWrite => false;
+            public override long Length => throw new NotSupportedException();
+            public override long Position { get => _read; set => throw new NotSupportedException(); }
+            public override void Flush() { }
+            public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+            public override void SetLength(long value) => throw new NotSupportedException();
+            public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+            protected override void Dispose(bool disposing) { if (disposing) _s.Dispose(); base.Dispose(disposing); }
         }
     }
 }

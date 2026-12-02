@@ -61,3 +61,12 @@
 | E1 | *(máy gói 2D)* "Học số từ file này" | Thẻ chỉ có số thép / hạ tầng; số ống MEP, móng 3D bị bỏ qua (Claude nói không thuộc gói máy) |
 | E2 | *(máy gói 3D)* Như E1 | Thẻ chỉ có số ống MEP, móng; không có số thép dầm / hạ tầng |
 | E3 | Bật **Chỉ xem**, "học số từ file này" | Vẫn đọc và hiện thẻ được (không sửa bản vẽ) |
+
+## F. Sau Test & sửa I1 (~3 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| F1 | Trên thẻ duyệt, gõ "0,01" vào ô số của "Khoảng cao đều 1:500", tích, bấm **Lưu** | Dòng đó báo đỏ "Vượt giới hạn plugin nhận 0,05 – 10 m"; bấm Lưu thì thẻ nhắc sửa số hoặc bỏ tích, không lưu |
+| F2 | Gửi tin "lớp bảo vệ cột lấy 35 mm" | Thẻ một dòng, nguồn "Cậu gõ: …" đúng câu cậu vừa gõ |
+| F3 | Có bộ đang dùng, hỏi "lớp bảo vệ dầm đang là bao nhiêu?" | Claude trả lời số của bộ đang dùng và nêu tên bộ (không nói số mặc định 25 mm nếu bộ đặt số khác) |
+| F4 | Giao diện English, mở lại một thẻ duyệt | Dòng "Đang dùng" ghi "plugin default" / "company standard "…"", không còn chữ tiếng Việt |

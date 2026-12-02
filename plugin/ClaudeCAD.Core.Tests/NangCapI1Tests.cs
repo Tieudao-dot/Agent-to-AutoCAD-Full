@@ -454,7 +454,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("CompanyNumbers.RequestReview(draft)", src); // propose / import only show the card
             Assert.DoesNotContain("CompanyNumbers.Save(", src); // the tool never saves: only "Lưu" on the card does
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
-            Assert.Contains("CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now)", ctl);
+            Assert.Contains("CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now, refused)", ctl); // Test & sửa I1: + the numbers refused (hard limits)
             Assert.Contains("result = DrawingService.WithNumbersNote(result, tool);", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs"));
             Assert.Contains("CompanyNumbers.LoadActive(DrawingService.CompanyRoot)", Src("plugin", "ClaudeCAD.Plugin", "PluginApp.cs"));
             Assert.Contains("[\"company_numbers\"] = \"Bộ chuẩn công ty: số\"", Src("plugin", "ClaudeCAD.Plugin", "UI", "ToolLabels.cs"));
@@ -462,6 +462,214 @@ namespace ClaudeCAD.Core.Tests
             var card = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.Numbers.cs");
             Assert.Contains("IsChecked = r.Ticked", card);
             Assert.Contains("Theme.ErrorFg", card); // out of range in red
+        }
+    }
+    /// <summary>Test & sửa I1 (docs/ban-giao/nang-cap-i1-test.md): the fixes of the review, each with its test.</summary>
+    [Collection("H6Numbers")] // the numbers in use are shared: never in parallel with the H6 / H7 / H8 tests
+    public class NangCapI1TestTests : IDisposable
+    {
+        private readonly string _root = Path.Combine(Path.GetTempPath(), "cc-i1t-" + Guid.NewGuid().ToString("N"));
+        private readonly IDisposable _none = CompanyNumbers.Use(null);
+
+        public void Dispose()
+        {
+            _none.Dispose();
+            CompanyNumbers.ForgetUserMessages();
+            try { Directory.Delete(_root, true); } catch (Exception) { }
+        }
+
+        private static string Src(params string[] parts) =>
+            File.ReadAllText(Path.GetFullPath(Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", ".." }.Concat(parts).ToArray())));
+
+        private const string Doc = @"C:\docs\Quy dinh.docx";
+
+        private static CompanyStandard With(string code, double v) =>
+            new CompanyStandard { Name = "Tay", Numbers = { [code] = new NumberValue { Value = v, EditedByUser = true } } };
+
+        [Fact]
+        public void I1T01_a_number_beyond_the_hard_limits_is_never_used_so_no_tool_divides_by_zero_or_stalls()
+        {
+            // a standard file edited by hand (or saved before this fix): the tools keep the default beyond the hard limits
+            using (CompanyNumbers.Use(With("t.major_every", 0.4))) Assert.Equal(5, H6Numbers.MajorEvery);          // rounds to 0: "every 0-th contour"
+            using (CompanyNumbers.Use(With("t.profile_scale_v", 0.3))) Assert.Equal(100, H6Numbers.ProfileScaleV); // 1:0
+            using (CompanyNumbers.Use(With("t.contour_500", 0.0001))) Assert.Equal(0.5, H6Numbers.ContourIntervalFor(500)); // millions of levels
+            using (CompanyNumbers.Use(With("s.stock_length", 1))) Assert.Equal(11700, H8Numbers.StockLengthMm);
+            using (CompanyNumbers.Use(With("s.cover_beam", 1e9))) Assert.Equal(25, H8Numbers.CoverBeam);
+            using (CompanyNumbers.Use(With("t.stake_detail", double.NaN))) Assert.Equal(20, H6Numbers.StakeDetailM);
+            // out of the reasonable range but within the hard limits: used (the user ticked it)
+            using (CompanyNumbers.Use(With("s.cover_beam", 70))) Assert.Equal(70, H8Numbers.CoverBeam);   // range 15 – 60, hard 7.5 – 120
+            using (CompanyNumbers.Use(With("m.clearance", 0))) Assert.Equal(0, H7Numbers.ClearanceMm);     // 0 is in range there
+            using (CompanyNumbers.Use(With("t.major_every", 1))) Assert.Equal(1, H6Numbers.MajorEvery);    // hard 1 – 20
+            // every item: the hard limits hold the reasonable range, an integer item never reaches 0
+            foreach (var i in NumberCatalog.Items)
+            {
+                Assert.True(i.WithinHardLimits(i.Min) && i.WithinHardLimits(i.Max) && i.WithinHardLimits(i.Default), i.Code);
+                Assert.False(i.WithinHardLimits(i.Max * I1Numbers.HardLimitFactor * 1.01 + 1), i.Code);
+                if (i.Integer) Assert.False(i.WithinHardLimits(0.4), i.Code);
+                if (i.Min > 0) Assert.False(i.WithinHardLimits(0), i.Code);
+            }
+            // the listing shows what the tools use
+            var tay = With("s.cover_beam", 1e9);
+            var row = CompanyNumbers.Listing(PlanLogic.PlanFull, tay, false).Cast<Dictionary<string, object>>().First(x => (string)x["code"] == "s.cover_beam");
+            Assert.Equal("25 mm", row["value"]);
+        }
+
+        [Fact]
+        public void I1T01_the_card_refuses_to_save_a_number_beyond_the_hard_limits_even_ticked_or_typed()
+        {
+            var d = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[]
+            {
+                new CompanyNumbers.Proposal { Code = "t.contour_500", Value = 0.01, Unit = "m", Quote = "khoảng cao đều 0,01 m", Page = "tr. 2", File = Doc },
+                new CompanyNumbers.Proposal { Code = "s.cover_beam", Value = 30, Unit = "mm", Quote = "bảo vệ dầm 30 mm", Page = "tr. 2", File = Doc },
+            }, new Dictionary<string, string> { [Doc] = "khoảng cao đều 0,01 m; bảo vệ dầm 30 mm" }, new List<string>());
+            var contour = d.Rows.First(r => r.Item.Code == "t.contour_500");
+            Assert.False(contour.Ticked);
+            Assert.Contains("giới hạn plugin", contour.Warning);
+            CompanyNumbers.Keep(d);
+            var refused = new List<string>();
+            var (s, saved) = CompanyNumbers.Save(_root, d, new[]
+            {
+                new CompanyNumbers.Decision { Code = "t.contour_500", Accept = true },                       // ticked anyway
+                new CompanyNumbers.Decision { Code = "s.cover_beam", Accept = true, Value = 0.5 },           // typed 0.5 mm
+            }, true, DateTime.Now, refused);
+            Assert.Equal(0, saved);
+            Assert.Equal(2, refused.Count);
+            Assert.Empty(s.Numbers);
+            Assert.Equal(0.5, H6Numbers.ContourIntervalFor(500));
+            Assert.Equal(25, H8Numbers.CoverBeam);
+            // the card says it and blocks "Lưu" on such a row; the palette tells the user and Claude what was not saved
+            var card = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.Numbers.cs");
+            Assert.Contains("!r.Item.WithinHardLimits(v)", card);
+            Assert.Contains("!c.row.Item.WithinHardLimits(v)", card);
+            Assert.Contains("Không lưu (vượt giới hạn plugin): {0}", Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs"));
+        }
+
+        [Fact]
+        public void I1T02_a_number_said_to_be_typed_by_the_user_must_quote_the_users_own_message()
+        {
+            // a document (or Claude) cannot claim "the user typed it": no check against a file, ticked, "Cậu gõ" on the card
+            var rejected = new List<string>();
+            var fake = new CompanyNumbers.Proposal { Code = "s.cover_column", Value = 15, Unit = "mm", Quote = "lớp bảo vệ cột 15 mm", FromUser = true };
+            var d = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[] { fake }, null, rejected);
+            Assert.Empty(d.Rows);
+            Assert.Contains(rejected, r => r.Contains("from_user"));
+            // the user did type it: one row, ticked, the user's words as its source
+            CompanyNumbers.NoteUserMessage("Đổi lớp bảo vệ cột thành 35 mm nhé");
+            rejected.Clear();
+            var mine = new CompanyNumbers.Proposal { Code = "s.cover_column", Value = 35, Unit = "mm", Quote = "lớp bảo vệ cột thành 35 mm", FromUser = true };
+            d = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[] { mine, fake }, null, rejected);
+            Assert.Single(d.Rows);
+            Assert.Single(d.Rows[0].Candidates);
+            Assert.Equal(35, d.Rows[0].Candidates[0].Value);
+            Assert.True(d.Rows[0].Ticked);
+            Assert.Single(rejected);
+            // only the last messages count; the palette notes what the user sends, not its own "[Bảng duyệt số: …]" lines
+            for (int i = 0; i < CompanyNumbers.KeptUserMessages; i++) CompanyNumbers.NoteUserMessage("tin " + i);
+            Assert.Empty(CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[] { mine }, null, new List<string>()).Rows);
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("CompanyNumbers.NoteUserMessage(m.Text)", ctl);
+            Assert.Contains("StartsWith(\"[\", StringComparison.Ordinal)) CompanyNumbers.NoteUserMessage", ctl);
+        }
+
+        [Fact]
+        public void I1T03_every_message_tells_claude_the_standard_in_use()
+        {
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("if (CompanyNumbers.Active != null) ctx[\"company_numbers\"] = CompanyNumbers.Active.Name;", ctl);
+            Assert.Contains("company_numbers?: string;", Src("agent", "src", "ipc", "protocol.ts"));
+            Assert.Contains("Bộ chuẩn công ty đang dùng", Src("agent", "src", "agent", "content.ts"));
+            Assert.Contains("picks layers / styles only; the numbers always follow the standard in use", Src("agent", "src", "agent", "systemPrompt.ts"));
+        }
+
+        [Fact]
+        public void I1T04_a_registered_item_and_the_catalog_cannot_change_while_the_plugin_runs()
+        {
+            var item = NumberCatalog.Get("s.cover_beam");
+            Assert.Throws<InvalidOperationException>(() => item.Default = 40);
+            Assert.Throws<InvalidOperationException>(() => item.Min = 0);
+            Assert.Throws<InvalidOperationException>(() => item.Unit = "cm");
+            item.Tools[0] = "nothing"; // a copy
+            Assert.Equal("draw_rebar", item.Tools[0]);
+            Assert.Equal(25, H8Numbers.CoverBeam);
+            var list = (IList<NumberItem>)NumberCatalog.Items;
+            Assert.True(list.IsReadOnly);
+            Assert.Throws<NotSupportedException>(() => list.Clear());
+            // an item is set freely until it is registered (I3 adds the 3D architecture group this way)
+            var fresh = new NumberItem { Code = "x.test", Min = 1, Max = 2, Default = 1.5 };
+            fresh.Default = 1.2;
+            Assert.Equal(1.2, fresh.Default);
+        }
+
+        [Fact]
+        public void I1T05_the_card_shows_its_sources_in_the_palette_language()
+        {
+            var d = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[]
+            {
+                new CompanyNumbers.Proposal { Code = "s.cover_beam", Value = 30, Unit = "mm", Quote = "bảo vệ dầm 30 mm", Page = "tr. 2", File = Doc },
+            }, new Dictionary<string, string> { [Doc] = "bảo vệ dầm 30 mm" }, new List<string>());
+            Assert.Equal("", d.Rows[0].CurrentStandard);
+            Assert.Equal("mặc định plugin", d.Rows[0].CurrentSource); // what Claude reads stays Vietnamese
+            Assert.True(L.HasEnglish("mặc định plugin") && L.HasEnglish("bộ chuẩn \"{0}\""));
+            using (CompanyNumbers.Use(With("s.cover_beam", 28)))
+            {
+                var d2 = CompanyNumbers.BuildReview("ABC", true, PlanLogic.PlanFull, new[]
+                {
+                    new CompanyNumbers.Proposal { Code = "s.cover_beam", Value = 30, Unit = "mm", Quote = "bảo vệ dầm 30 mm", Page = "tr. 2", File = Doc },
+                }, new Dictionary<string, string> { [Doc] = "bảo vệ dầm 30 mm" }, new List<string>());
+                Assert.Equal("Tay", d2.Rows[0].CurrentStandard);
+            }
+            var card = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.Numbers.cs");
+            Assert.Contains("Tr(\"bộ chuẩn \\\"{0}\\\"\", r.CurrentStandard) : Tr(\"mặc định plugin\")", card);
+            Assert.DoesNotContain("r.CurrentSource", card);
+        }
+
+        [Fact]
+        public void I1T06_importing_over_a_standard_keeps_the_files_numbers_of_other_plans()
+        {
+            Directory.CreateDirectory(_root);
+            // the existing standard on this 2D machine has its own cover; the file brings a 3D-only number (pipe size)
+            CompanyStandardLogic.Save(_root, new CompanyStandard { Name = "ABC", Numbers = { ["s.cover_beam"] = new NumberValue { Value = 30 } } });
+            var file = new CompanyStandard
+            {
+                Name = "ABC",
+                Numbers = { ["s.cover_beam"] = new NumberValue { Value = 35 }, ["m.size_drain_wc"] = new NumberValue { Value = 125 } },
+            };
+            var imported = CompanyNumbers.ImportJson(CompanyNumbers.ExportJson(file));
+            var d = CompanyNumbers.ImportReview(imported, "f.json", PlanLogic.Plan2D, null, new List<string>());
+            Assert.Single(d.Rows); // the pipe size is not shown on a 2D machine
+            CompanyNumbers.Keep(d);
+            var (s, _) = CompanyNumbers.Save(_root, d, new[] { new CompanyNumbers.Decision { Code = "s.cover_beam", Accept = true } }, false, DateTime.Now);
+            Assert.Equal(35, s.Numbers["s.cover_beam"].Value);
+            Assert.Equal(125, s.Numbers["m.size_drain_wc"].Value); // kept for the 3D machines of the company
+            Assert.Equal(125, CompanyStandardLogic.Load(_root, "ABC", "t").Numbers["m.size_drain_wc"].Value);
+        }
+
+        [Fact]
+        public void I1T07_a_document_that_unpacks_too_far_is_refused_before_autocad_runs_out_of_memory()
+        {
+            byte[] Docx(int chars)
+            {
+                using (var ms = new MemoryStream())
+                {
+                    using (var zip = new ZipArchive(ms, ZipArchiveMode.Create, true))
+                    using (var w = new StreamWriter(zip.CreateEntry("word/document.xml").Open(), new UTF8Encoding(false)))
+                        w.Write("<w:document xmlns:w=\"http://schemas.openxmlformats.org/wordprocessingml/2006/main\"><w:body><w:p><w:r><w:t>" +
+                            "Lớp bảo vệ dầm 30 mm " + new string('x', chars) + "</w:t></w:r></w:p></w:body></w:document>");
+                    return ms.ToArray();
+                }
+            }
+            DocumentText.TestUnpackLimit = 1024 * 1024;
+            try
+            {
+                Assert.Contains("30 mm", DocumentText.Read("a.docx", Docx(1000)).AllText);
+                var big = Docx(3 * 1024 * 1024);
+                Assert.True(big.Length < 100 * 1024); // small on disk
+                var ex = Assert.Throws<ToolException>(() => DocumentText.Read("a.docx", big));
+                Assert.Contains("unpacks to more than", ex.Message);
+            }
+            finally { DocumentText.TestUnpackLimit = null; }
+            Assert.Equal(200, I1Numbers.MaxUnpackedMb);
+            Assert.Contains("if (o.Length > UnpackLimit) throw TooBig();", Src("plugin", "ClaudeCAD.Plugin", "Core", "DocumentText.cs")); // a PDF stream too
         }
     }
 }

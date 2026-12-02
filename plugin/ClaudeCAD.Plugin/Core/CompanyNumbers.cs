@@ -20,12 +20,19 @@ namespace ClaudeCAD.Plugin.Core
         public const int MaxPages = 60;
         /// <summary>Largest document read (MB).</summary>
         public const int MaxDocumentMb = 30;
+        /// <summary>Test & sửa I1: the most one part of a document (a Word / Excel part, a PDF stream) may unpack to (MB).</summary>
+        public const int MaxUnpackedMb = 200;
         /// <summary>A PDF page with fewer characters of text than this is taken as a scan (read it from its picture).</summary>
         public const int ScanPageChars = 10;
         /// <summary>Most proposals in one review card.</summary>
         public const int MaxProposals = 200;
         /// <summary>Most PDF pages made into pictures for Claude in one call (a scan).</summary>
         public const int MaxScanPages = 5;
+        /// <summary>
+        /// Test & sửa I1: the hard limits of every item are its reasonable range widened this many times (half the lowest, twice the
+        /// highest): a number beyond them is never saved nor used (chờ chủ dự án duyệt).
+        /// </summary>
+        public const double HardLimitFactor = 2;
         /// <summary>Internal: a review card not saved within this many hours is forgotten.</summary>
         public const int DraftKeepHours = 24;
     }
@@ -33,18 +40,47 @@ namespace ClaudeCAD.Plugin.Core
     /// <summary>Nâng cấp đợt I1: one number a company may set (its code, names, unit, reasonable range, the plugin's default).</summary>
     public sealed class NumberItem
     {
-        public string Code = "", NameVi = "", NameEn = "", Group = "";
+        // Test & sửa I1: set once, before NumberCatalog.Register; after it every setter refuses, so nothing can change a default,
+        // a range or a unit while the plugin runs (the tools read these through CompanyNumbers.Value)
+        private bool _frozen;
+        private string _code = "", _nameVi = "", _nameEn = "", _group = "", _unit = "mm", _hint = "", _standard = "";
+        private double _min, _max, _default;
+        private bool _integer;
+        private string[] _tools = new string[0];
+        private T Set<T>(T v) { if (_frozen) throw new InvalidOperationException("number item " + _code + " is registered: it cannot change"); return v; }
+        internal void Freeze() { _tools = (string[])_tools.Clone(); _frozen = true; }
+
+        public string Code { get => _code; set => _code = Set(value ?? ""); }
+        public string NameVi { get => _nameVi; set => _nameVi = Set(value ?? ""); }
+        public string NameEn { get => _nameEn; set => _nameEn = Set(value ?? ""); }
+        public string Group { get => _group; set => _group = Set(value ?? ""); }
         /// <summary>mm, m, %, d (× bar diameter), x (× pipe size), scale (1 : n), count.</summary>
-        public string Unit = "mm";
-        public double Min, Max, Default;
-        /// <summary>The tools that use it (a plan sees the item when it has one of them).</summary>
-        public string[] Tools = new string[0];
+        public string Unit { get => _unit; set => _unit = Set(value ?? ""); }
+        public double Min { get => _min; set => _min = Set(value); }
+        public double Max { get => _max; set => _max = Set(value); }
+        public double Default { get => _default; set => _default = Set(value); }
+        /// <summary>The tools that use it (a plan sees the item when it has one of them). A copy: the item's own list cannot change.</summary>
+        public string[] Tools { get => (string[])_tools.Clone(); set => _tools = Set(value ?? new string[0]); }
         /// <summary>What to look for in a document (English for Claude, with the Vietnamese words a document uses).</summary>
-        public string Hint = "";
+        public string Hint { get => _hint; set => _hint = Set(value ?? ""); }
         /// <summary>The standard / approval the plugin's default follows ("" when none).</summary>
-        public string Standard = "";
-        public bool Integer;
+        public string Standard { get => _standard; set => _standard = Set(value ?? ""); }
+        public bool Integer { get => _integer; set => _integer = Set(value); }
         public bool InRange(double v) => v >= Min - 1e-9 && v <= Max + 1e-9;
+        /// <summary>
+        /// Test & sửa I1: the plugin's hard limits. A number outside the reasonable range may still be saved when the user ticks it,
+        /// but never beyond half the lowest / twice the highest reasonable value (a contour interval of 0.0001 m or "every 0-th
+        /// contour" would stall or break the tool). Beyond these the card refuses to save it and the tools keep the default.
+        /// </summary>
+        public double HardMin => Min / I1Numbers.HardLimitFactor;
+        public double HardMax => Max * I1Numbers.HardLimitFactor;
+        public bool WithinHardLimits(double v)
+        {
+            if (double.IsNaN(v) || double.IsInfinity(v)) return false;
+            if (Integer) v = Math.Round(v);
+            if (Integer && v < 1) return false;
+            return v >= HardMin - 1e-9 && v <= HardMax + 1e-9 && (v > 0 || Min <= 0);
+        }
     }
 
     /// <summary>Nâng cấp đợt I1: a number saved in a company standard, with where it was read.</summary>
@@ -82,13 +118,14 @@ namespace ClaudeCAD.Plugin.Core
             [Structure] = ("Kết cấu", "Structure"), [Mep] = ("Ống MEP", "MEP pipes"), [Infra] = ("Hạ tầng", "Infrastructure"),
         };
 
-        public static IReadOnlyList<NumberItem> Items => _items;
+        public static IReadOnlyList<NumberItem> Items => _items.AsReadOnly(); // Test & sửa I1: a cast back to List cannot add or remove
 
         public static void Register(NumberItem item)
         {
             if (item == null || string.IsNullOrWhiteSpace(item.Code)) throw new ArgumentException("number item without a code");
             if (_byCode.ContainsKey(item.Code)) throw new ArgumentException("number item registered twice: " + item.Code);
             if (!(item.Min <= item.Default && item.Default <= item.Max)) throw new ArgumentException("default outside the range: " + item.Code);
+            item.Freeze();
             _items.Add(item);
             _byCode[item.Code] = item;
         }
@@ -205,8 +242,11 @@ namespace ClaudeCAD.Plugin.Core
             return item.Default;
         }
 
-        /// <summary>Any finite positive number is used once the user saved it (out of the range too: the user ticked it); 0 where 0 is in range.</summary>
-        private static bool Usable(NumberItem item, double v) => !double.IsNaN(v) && !double.IsInfinity(v) && (v > 0 || (v == 0 && item.Min <= 0));
+        /// <summary>
+        /// A number the user saved is used, out of the reasonable range too (the user ticked it), but only within the plugin's hard
+        /// limits (Test & sửa I1: a file edited by hand or an old save beyond them falls back to the default).
+        /// </summary>
+        public static bool Usable(NumberItem item, double v) => item.WithinHardLimits(v);
 
         /// <summary>For I3 ("kế hoạch thông số + nguồn"): the value and where it comes from.</summary>
         public static NumberSource Source(string code)
@@ -250,6 +290,10 @@ namespace ClaudeCAD.Plugin.Core
             public Restore(Action a) { _a = a; }
             public void Dispose() { _a?.Invoke(); _a = null; }
         }
+
+        /// <summary>Test & sửa I1: the words of a number beyond the hard limits (card, refusal).</summary>
+        public static string HardLimitText(NumberItem i) =>
+            $"ngoài giới hạn plugin nhận {Show(i.HardMin, i.Unit)} – {Show(i.HardMax, i.Unit)}: không lưu, lệnh giữ số mặc định";
 
         public static string Show(double v, string unit)
         {
@@ -388,6 +432,8 @@ namespace ClaudeCAD.Plugin.Core
             public NumberItem Item;
             public double Current;
             public string CurrentSource = "";
+            /// <summary>Test & sửa I1: the standard the current number comes from ("" = the plugin's default), for the card in either language.</summary>
+            public string CurrentStandard = "";
             public List<Candidate> Candidates = new List<Candidate>();
             /// <summary>Ticked by default: one number, in range, not read from a picture.</summary>
             public bool Ticked;
@@ -402,6 +448,32 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Import: the drawing part of the imported standard (layers, styles…), saved with the numbers.</summary>
             public CompanyStandard Imported;
             public DateTime CreatedUtc = DateTime.UtcNow;
+        }
+
+        // ------------------------------------------------------------ Test & sửa I1: what the user typed in the chat
+
+        private static readonly List<string> _userMessages = new List<string>();
+        /// <summary>The last messages the user typed that are kept to check a "from_user" proposal (Claude cannot write them).</summary>
+        public const int KeptUserMessages = 20;
+
+        /// <summary>The chat palette notes each message the user sends (a proposal "the user typed it" must quote one of them).</summary>
+        public static void NoteUserMessage(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            lock (_userMessages)
+            {
+                _userMessages.Add(text);
+                if (_userMessages.Count > KeptUserMessages) _userMessages.RemoveAt(0);
+            }
+        }
+
+        public static void ForgetUserMessages() { lock (_userMessages) _userMessages.Clear(); }
+
+        private static bool UserTyped(string quote)
+        {
+            var k = QuoteKey(quote);
+            if (k.Length == 0) return false;
+            lock (_userMessages) return _userMessages.Any(m => QuoteKey(m).Contains(k));
         }
 
         private static readonly Dictionary<string, Draft> _drafts = new Dictionary<string, Draft>(StringComparer.Ordinal);
@@ -461,6 +533,8 @@ namespace ClaudeCAD.Plugin.Core
                 if (!NumberCatalog.Visible(item, plan)) { rejected.Add($"{p.Code}: its tools are not in this machine's plan"); continue; }
                 if (string.IsNullOrWhiteSpace(p.Quote)) { rejected.Add($"{p.Code}: no quote: a number is proposed only with the sentence it was read from"); continue; }
                 if (double.IsNaN(p.Value) || double.IsInfinity(p.Value) || p.Value < 0) { rejected.Add($"{p.Code}: the value is not a number ≥ 0"); continue; }
+                // Test & sửa I1: "the user typed it" only when the quote is the user's own words in this chat (a document cannot claim it)
+                if (p.FromUser && !UserTyped(p.Quote)) { rejected.Add($"{p.Code}: from_user needs the quote to be the user's own words in this chat, copied exactly; a number from a document needs its file and sentence"); continue; }
                 if (!p.FromUser && !p.FromImage)
                 {
                     if (string.IsNullOrWhiteSpace(p.File)) { rejected.Add($"{p.Code}: give the file the quote is from"); continue; }
@@ -481,6 +555,7 @@ namespace ClaudeCAD.Plugin.Core
                     {
                         Item = item, Current = src.Value,
                         CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin",
+                        CurrentStandard = src.Kind == "company_standard" ? src.Standard : "",
                     };
                     rows[item.Code] = row;
                 }
@@ -499,6 +574,7 @@ namespace ClaudeCAD.Plugin.Core
                 var w = new List<string>();
                 if (r.Candidates.Count > 1) w.Add("tài liệu có " + r.Candidates.Count + " số khác nhau: chọn một");
                 if (r.Candidates.Any(x => !x.InRange)) w.Add($"ngoài khoảng hợp lý {Show(r.Item.Min, r.Item.Unit)} – {Show(r.Item.Max, r.Item.Unit)}");
+                if (r.Candidates.Any(x => !r.Item.WithinHardLimits(x.Value))) w.Add(HardLimitText(r.Item));
                 if (r.Candidates.Any(x => x.FromImage)) w.Add("đọc từ ảnh, kiểm kỹ");
                 r.Warning = string.Join("; ", w);
             }
@@ -540,7 +616,7 @@ namespace ClaudeCAD.Plugin.Core
         /// "Lưu" on the card: the ticked rows go into the standard (created when new), which is saved; nothing else changes.
         /// Returns the saved standard and how many numbers it took.
         /// </summary>
-        public static (CompanyStandard standard, int saved) Save(string root, Draft d, IEnumerable<Decision> decisions, bool use, DateTime now)
+        public static (CompanyStandard standard, int saved) Save(string root, Draft d, IEnumerable<Decision> decisions, bool use, DateTime now, List<string> refused = null)
         {
             var name = CompanyStandardLogic.ValidName(d.Standard, Tool);
             var s = CompanyStandardLogic.Load(root, name, Tool);
@@ -555,6 +631,9 @@ namespace ClaudeCAD.Plugin.Core
             {
                 // import over a standard of the same name: its drawing part comes from the file too
                 var keep = s.Numbers;
+                // Test & sửa I1: the file's numbers of tools outside this machine's plan (kept in d.Imported.Numbers, not shown) are
+                // kept as well, where the standard has none of its own (before, they were lost when the name existed)
+                foreach (var kv in d.Imported.Numbers) if (!keep.ContainsKey(kv.Key)) keep[kv.Key] = kv.Value;
                 s = d.Imported;
                 s.Name = name;
                 s.Numbers = keep;
@@ -569,6 +648,8 @@ namespace ClaudeCAD.Plugin.Core
                 double v = dec.Value ?? c.Value;
                 if (double.IsNaN(v) || double.IsInfinity(v) || v < 0) continue;
                 if (row.Item.Integer) v = Math.Round(v);
+                // Test & sửa I1: the plugin refuses a number beyond its hard limits, whatever was ticked or typed
+                if (!row.Item.WithinHardLimits(v)) { refused?.Add($"{row.Item.NameVi} {Show(v, row.Item.Unit)}: {HardLimitText(row.Item)}"); continue; }
                 s.Numbers[row.Item.Code] = new NumberValue
                 {
                     Value = v, Original = c.Original, File = c.File, Page = c.Page, Quote = c.Quote, FromImage = c.FromImage,
@@ -602,7 +683,7 @@ namespace ClaudeCAD.Plugin.Core
             foreach (var i in NumberCatalog.ForPlan(plan))
             {
                 NumberValue v = null;
-                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v);
+                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v) && Usable(i, v.Value); // Test & sửa I1: a number beyond the hard limits is not used
                 var d = new Dictionary<string, object>
                 {
                     ["code"] = i.Code, ["group"] = english ? NumberCatalog.GroupNames[i.Group].en : NumberCatalog.GroupNames[i.Group].vi,
@@ -658,9 +739,11 @@ namespace ClaudeCAD.Plugin.Core
                 d.Rows.Add(new ReviewRow
                 {
                     Item = item, Current = src.Value, CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin",
+                    CurrentStandard = src.Kind == "company_standard" ? src.Standard : "",
                     Candidates = { new Candidate { Value = v.Value, Original = v.Original, Quote = v.Quote, Page = v.Page, File = v.File, FromImage = v.FromImage, FromUser = v.EditedByUser, InRange = item.InRange(v.Value) } },
                     Ticked = item.InRange(v.Value),
-                    Warning = item.InRange(v.Value) ? (v.FromImage ? "đọc từ ảnh, kiểm kỹ" : "") : $"ngoài khoảng hợp lý {Show(item.Min, item.Unit)} – {Show(item.Max, item.Unit)}",
+                    Warning = item.InRange(v.Value) ? (v.FromImage ? "đọc từ ảnh, kiểm kỹ" : "") : $"ngoài khoảng hợp lý {Show(item.Min, item.Unit)} – {Show(item.Max, item.Unit)}" +
+                        (item.WithinHardLimits(v.Value) ? "" : "; " + HardLimitText(item)),
                 });
             }
             // numbers of tools outside the plan stay in the standard (another machine of the company may use them)

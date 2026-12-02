@@ -85,7 +85,9 @@ namespace ClaudeCAD.Plugin.UI
                 var tick = new CheckBox { IsChecked = r.Ticked, Content = name, FontWeight = FontWeights.SemiBold };
                 Theme.Ref(tick, ForegroundProperty, Theme.Fg);
                 box.Children.Add(tick);
-                var cur = MutedText(Tr("Đang dùng: {0} ({1})", CompanyNumbers.Show(r.Current, r.Item.Unit), r.CurrentSource));
+                // Test & sửa I1: the source in the palette language (the row's CurrentSource is the Vietnamese kept for Claude)
+                var curSrc = r.CurrentStandard.Length > 0 ? Tr("bộ chuẩn \"{0}\"", r.CurrentStandard) : Tr("mặc định plugin");
+                var cur = MutedText(Tr("Đang dùng: {0} ({1})", CompanyNumbers.Show(r.Current, r.Item.Unit), curSrc));
                 cur.Margin = new Thickness(20, 0, 0, 0);
                 box.Children.Add(cur);
 
@@ -120,6 +122,7 @@ namespace ClaudeCAD.Plugin.UI
                     var c = r.Candidates[pick?.SelectedIndex >= 0 ? pick.SelectedIndex : 0];
                     var w = new List<string>();
                     if (!TryNum(value.Text, out var v)) w.Add(Tr("Số không đọc được."));
+                    else if (!r.Item.WithinHardLimits(v)) w.Add(Tr("Vượt giới hạn plugin nhận {0} – {1}: không lưu được, sửa số hoặc bỏ tích.", CompanyNumbers.Show(r.Item.HardMin, r.Item.Unit), CompanyNumbers.Show(r.Item.HardMax, r.Item.Unit)));
                     else if (!r.Item.InRange(v)) w.Add(Tr("Ngoài khoảng hợp lý {0} – {1}: kiểm kỹ trước khi nhận.", CompanyNumbers.Show(r.Item.Min, r.Item.Unit), CompanyNumbers.Show(r.Item.Max, r.Item.Unit)));
                     if (r.Candidates.Count > 1) w.Add(Tr("Tài liệu có {0} số khác nhau cho mục này: chọn một.", r.Candidates.Count));
                     if (c.FromImage) w.Add(Tr("Đọc từ ảnh, kiểm kỹ."));
@@ -161,7 +164,10 @@ namespace ClaudeCAD.Plugin.UI
                 foreach (var c in controls)
                 {
                     bool ok = TryNum(c.value.Text, out var v);
-                    if (c.tick.IsChecked == true && !ok) { answer.Text = "  " + Tr("Dòng \"{0}\" có số không đọc được: sửa hoặc bỏ tích.", c.row.Item.NameVi); return; }
+                    var rowName = L.Lang == "en" ? c.row.Item.NameEn : c.row.Item.NameVi;
+                    if (c.tick.IsChecked == true && !ok) { answer.Text = "  " + Tr("Dòng \"{0}\" có số không đọc được: sửa hoặc bỏ tích.", rowName); return; }
+                    // Test & sửa I1: a number beyond the plugin's hard limits is not saved (the plugin refuses it again on saving)
+                    if (c.tick.IsChecked == true && !c.row.Item.WithinHardLimits(v)) { answer.Text = "  " + Tr("Dòng \"{0}\" vượt giới hạn plugin nhận: sửa số hoặc bỏ tích.", rowName); return; }
                     list.Add(new CompanyNumbers.Decision { Code = c.row.Item.Code, Accept = c.tick.IsChecked == true, Candidate = c.pick?.SelectedIndex ?? 0, Value = ok ? v : (double?)null });
                 }
                 Done(list, Tr("đã lưu {0} số", list.Count(x => x.Accept)));

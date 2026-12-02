@@ -928,6 +928,7 @@ namespace ClaudeCAD.Plugin
             if (!_settings.VisualCheck) ctx["visual_check"] = false;
             if (!_settings.PlanFirst) ctx["plan_first"] = false;
             if (!_settings.Suggestions) ctx["suggestions"] = false;
+            if (CompanyNumbers.Active != null) ctx["company_numbers"] = CompanyNumbers.Active.Name; // Test & sửa I1: Claude knows the standard in use
             Dictionary<string, object> manual = null;
             string manualShort = null;
             try
@@ -946,6 +947,8 @@ namespace ClaudeCAD.Plugin
             var entry = new ChatEntry { Role = "user", Text = m.Text, SelectionCount = selCount, ImageCount = m.Images.Count, Layers = m.Layers.ToList() };
             _lastPayload = payload;
             _lastUserEntry = entry;
+            // Test & sửa I1: a "from_user" number must quote what the user typed (not the plugin's own "[Bảng duyệt số: …]" lines)
+            if (!(m.Text ?? "").TrimStart().StartsWith("[", StringComparison.Ordinal)) CompanyNumbers.NoteUserMessage(m.Text);
             _settings.AddHistory(m.Text);
             _settings.Save();
             if (selCount > 0) { _selection = null; Ui.SetSelectionChip(null, false); }
@@ -1850,10 +1853,13 @@ namespace ClaudeCAD.Plugin
             {
                 try
                 {
-                    var (s, saved) = CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now);
+                    var refused = new List<string>(); // Test & sửa I1: numbers beyond the plugin's hard limits are not saved
+                    var (s, saved) = CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now, refused);
                     var inUse = CompanyNumbers.Active != null && CompanyStandardLogic.SameName(CompanyNumbers.Active.Name, s.Name);
                     Ui.AddNote(Tr("Đã lưu {0} số vào bộ chuẩn \"{1}\".", saved, s.Name) + (inUse ? Tr(" Các lệnh đang dùng bộ này.") : ""));
-                    text = Tr("[Bảng duyệt số: người dùng bấm Lưu: {0} số vào bộ chuẩn \"{1}\"{2}.]", saved, s.Name, inUse ? Tr(", đang dùng bộ này") : Tr(", chưa chọn dùng"));
+                    if (refused.Count > 0) Ui.AddNote(Tr("Không lưu (vượt giới hạn plugin): {0}", string.Join("; ", refused)), true);
+                    text = Tr("[Bảng duyệt số: người dùng bấm Lưu: {0} số vào bộ chuẩn \"{1}\"{2}.]", saved, s.Name, inUse ? Tr(", đang dùng bộ này") : Tr(", chưa chọn dùng")) +
+                        (refused.Count > 0 ? " [Not saved, beyond the plugin's hard limits: " + string.Join("; ", refused) + "]" : "");
                 }
                 catch (ToolException ex)
                 {

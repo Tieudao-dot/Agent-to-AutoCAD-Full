@@ -972,6 +972,12 @@ namespace ClaudeCAD.Plugin.Core
             ["Key không đúng với máy này (mã máy {0}). Kiểm tra lại key, hoặc xin key mới."] = "The key does not match this PC (machine code {0}). Check the key, or ask for a new one.",
             ["sidecar sẵn sàng"] = "assistant ready",
             ["Máy này đã bị chủ plugin tạm khóa."] = "The plugin owner has locked this PC.",
+            // Test & sửa I1
+            ["bộ chuẩn \"{0}\""] = "company standard \"{0}\"",
+            ["mặc định plugin"] = "plugin default",
+            ["Vượt giới hạn plugin nhận {0} – {1}: không lưu được, sửa số hoặc bỏ tích."] = "Beyond the limits the plugin accepts, {0} – {1}: it cannot be saved; change the number or untick it.",
+            ["Dòng \"{0}\" vượt giới hạn plugin nhận: sửa số hoặc bỏ tích."] = "Row \"{0}\" is beyond the limits the plugin accepts: change the number or untick it.",
+            ["Không lưu (vượt giới hạn plugin): {0}"] = "Not saved (beyond the plugin's limits): {0}",
         };
     }
 }
