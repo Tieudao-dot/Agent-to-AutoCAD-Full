@@ -540,3 +540,36 @@ Chưa kiểm được ở lượt soát này: AutoCAD thật, Claude thật, fil
 
 KTI-36 → 40 và nửa còn lại của KTI-25, KTI-29: thread đợt F1 sửa thẳng trên `full/nang-cap-i-tong-the` (7 chỗ nhỏ, một
 thread làm cho gọn vì tài khoản gần ngưỡng dùng 7 ngày), rồi thread kiểm tra độc lập soát lượt 2.
+
+Kết quả lượt sửa 2: thread đợt F1, `full/nang-cap-i-tong-the` @ `db5291c` (test mới `NangCapISuaKtiLuot2Tests.cs`; lõi 1832,
+trợ lý 480 tại máy). Sửa đủ KTI-36 → 40, nửa còn lại KTI-25 / 29, phần còn lại KTI-11.
+
+# SOÁT LẠI LƯỢT 2 (thread kiểm tra độc lập, 02/12/2026 15h51)
+
+Nhánh soát: `full/nang-cap-i-tong-the` @ `db5291c`, chỉ soát diff `4cf42ee..db5291c`. Test tại máy: lõi **1832 / 1832**, trợ
+lý **480 / 480** (`# fail 0`).
+
+**Kết luận: 8 / 8 mục ĐÚNG, không có lỗi mới. Không còn lỗi nặng hay vừa nào chặn việc build bộ cài.**
+
+| Mục | Kết luận | Căn cứ |
+| --- | --- | --- |
+| KTI-36 | ĐÚNG | Đọc code: mã thẻ có thêm dấu của lượt chạy trợ lý (`plan-<run>-<n>`); `_paramPlans` / `_latestPlanId` xóa khi Chat mới, đổi bản vẽ, trợ lý khởi động lại; thẻ không có bảng thì gỡ dấu. Chưa tái hiện được vì cần trợ lý chạy thật |
+| KTI-37 | ĐÚNG | Test tạm: "polyline layer TRANG-TRI", "layer KT-FILE-NEN" giữ loại 4; "text "TCVN5574 điều 10"" vẫn thành loại 6 |
+| KTI-38 | ĐÚNG | Test tạm: `terrain` với `scale: "1:500"` trả 4 dòng, không còn lỗi |
+| KTI-39 + nửa còn lại KTI-25 | ĐÚNG | Đọc code: nút Lưu báo "Chưa tích dòng nào…" (có bản Anh) và thẻ vẫn mở; nếu vẫn lỗi lúc lưu thì Claude được báo |
+| KTI-40 | ĐÚNG | Đọc code: `use`, `show`, `list` đếm riêng số đang dùng và số chờ duyệt; bộ toàn số chờ thì báo "chưa số nào được dùng" |
+| Nửa còn lại KTI-29 | ĐÚNG | Test tạm: nguồn trên thẻ kế hoạch ghi thêm "nhập từ f.json, 2026-12-02"; `show` cũng ghi |
+| Phần còn lại KTI-11 | ĐÚNG | Test tạm: `from_image` không kèm file khi chat chưa có ảnh → từ chối với lý do rõ |
+
+Ghi chú, không tính lỗi: sau khi đổi sang bản vẽ khác rồi quay lại, nếu thẻ kế hoạch có bảng của bản vẽ cũ còn bấm được thì
+nút "Làm theo kế hoạch" chỉ gửi kiểu duyệt thường (Claude sẽ nhắc lại số + nguồn). Hướng này an toàn; chưa kiểm trên
+AutoCAD xem thẻ cũ có còn hiện không.
+
+# TỔNG KẾT
+
+- **40 mã KTI, 40 sửa đúng** qua hai lượt sửa và hai lượt soát lại.
+- Còn mở theo chủ ý: nghi vấn 4 (ô ⚙ tắt mà Claude vẫn gửi thẻ có bảng thì thẻ vẫn hiện), nghi vấn 6 (PDF đặt chữ rời có
+  thể tách số, cần PDF thật của khách), nghi vấn 7 (`read_document` đọc được file ngoài thư mục khách đưa, chờ chủ dự án
+  chốt).
+- Chưa kiểm được: AutoCAD thật, Claude thật, file Word / PDF / Excel thật.
+- Chi phí thread kiểm tra: `get_session` của thread không trả số; luồng chính đọc được $19,5 sau lượt 1.
