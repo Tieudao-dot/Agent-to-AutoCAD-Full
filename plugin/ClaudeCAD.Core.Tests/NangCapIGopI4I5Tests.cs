@@ -432,5 +432,34 @@ namespace ClaudeCAD.Core.Tests
             Assert.False(Gave("ống cấp nhánh D25", "m.size_supply_branch", 250));
             ParamPlan.ForgetTexts();
         }
+
+        // ------------------------------------------------------------ Sửa KTJ-23 (soát lại lượt 4): số không phải cỡ
+
+        [Theory]
+        [InlineData("ống cấp nhánh theo bản vẽ KT-D25", "m.size_supply_branch", 25)]
+        [InlineData("ống cấp nhánh mã D25-01", "m.size_supply_branch", 25)]
+        [InlineData("ống cấp nhánh mã D25", "m.size_supply_branch", 25)]
+        [InlineData("thép sàn ghi chú a150 sai, dùng a200", "s.slab_bar_spacing", 150)]
+        [InlineData("thép sàn như tầng a 150", "s.slab_bar_spacing", 150)]
+        [InlineData("thép sàn không phải a150", "s.slab_bar_spacing", 150)]
+        [InlineData("móng sâu 1500", "s.pad_size", 1500)]
+        [InlineData("móng sâu 1500", "s.strip_width", 1500)]
+        [InlineData("đai đầu dầm a100 nhầm", "s.stirrup_end_spacing", 100)]
+        public void KTJ23_a_code_a_loose_letter_a_denied_number_or_a_depth_is_not_a_size_given(string said, string code, double v)
+        {
+            Assert.False(Gave(said, code, v), said + " must not give " + code + " " + v);
+            ParamPlan.ForgetTexts();
+        }
+
+        [Fact]
+        public void KTJ23_the_number_said_instead_still_counts()
+        {
+            Assert.True(Gave("thép sàn a150 sai; thép sàn a200", "s.slab_bar_spacing", 200));
+            Assert.True(Gave("thép sàn a200 chứ không phải a150", "s.slab_bar_spacing", 200));
+            Assert.False(Gave("thép sàn a200 chứ không phải a150", "s.slab_bar_spacing", 150));
+            Assert.True(Gave("ống cấp nhánh D25", "m.size_supply_branch", 25));
+            Assert.True(Gave("đai đầu dầm Ø6a100", "s.stirrup_end_spacing", 100));
+            ParamPlan.ForgetTexts();
+        }
     }
 }

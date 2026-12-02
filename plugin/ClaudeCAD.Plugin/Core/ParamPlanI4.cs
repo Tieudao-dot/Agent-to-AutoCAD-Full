@@ -339,6 +339,7 @@ namespace ClaudeCAD.Plugin.Core
                             var after = System.Text.RegularExpressions.Regex.Match(said.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
                             var unit = after.Success ? after.Groups[1].Value.ToLowerInvariant() : "";
                             if (forms.Any(f => Math.Abs(f.v - n) < 1e-9 && WrittenWith(unit, f.unit, f.v, f.unit == item.Unit))
+                                && !Denied(said.Substring(0, m.Index), said.Substring(m.Index + m.Length))
                                 && NamedBefore(item, Subject(said.Substring(0, cut)) + " " + said.Substring(cut, m.Index - cut))) return true;
                             var isUnit = Units.Contains(unit);
                             if (isUnit || Math.Abs(n) >= 10) cut = m.Index + m.Length + (isUnit ? after.Length : 0);
@@ -359,10 +360,34 @@ namespace ClaudeCAD.Plugin.Core
         {
             var t = clause ?? "";
             t = System.Text.RegularExpressions.Regex.Replace(t, @"[ØøφΦ]\s?\d+(?:[.,]\d+)?\s?(?=[a@]\s?\d)", " ");
-            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}])[a@]\s?(\d+)(?![\d.,])", " $1 mm");
-            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}\d.,])(?:DN|D)\s?(\d+)(?![\d.,])", " $1 mm", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            // KTJ-23: a loose "a 150" is not read as a spacing, nor as a bare size
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}\d])[a@]\s+\d+(?:[.,]\d+)?", " ");
+            // KTJ-23: only stuck to the number ("a150", not "a 150"), not part of a code ("KT-D25", "D25-01") nor after "mã" / "code"
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}\-_/])[a@](\d+)(?![\d.,\-_/\p{L}])", m => CodeBefore(t, m.Index) ? m.Value : " " + m.Groups[1].Value + " mm");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}\d.,\-_/])(?:DN|D)(\d+)(?![\d.,\-_/\p{L}])", m => CodeBefore(t, m.Index) ? m.Value : " " + m.Groups[1].Value + " mm", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             t = System.Text.RegularExpressions.Regex.Replace(t, @"(\d)\s*[x×*]\s*(?=\d)", "$1 x ");
             return t;
+        }
+
+        /// <summary>KTJ-23: the word right before is "mã" / "ký hiệu" / "code" / "ref" / "số hiệu": a name of a part, not a size.</summary>
+        private static bool CodeBefore(string text, int at)
+        {
+            var w = System.Text.RegularExpressions.Regex.Matches(text.Substring(0, at).ToLowerInvariant(), @"\p{L}+").Cast<System.Text.RegularExpressions.Match>().Select(x => x.Value).ToList();
+            if (w.Count == 0) return false;
+            var last = w[w.Count - 1];
+            return last == "mã" || last == "code" || last == "ref" || last == "hiệu" || last == "id" || last == "no";
+        }
+
+        /// <summary>KTJ-23: a number the user says is wrong ("a150 sai", "không phải 150", "150 nhầm") is not the one they give.</summary>
+        private static bool Denied(string before, string after)
+        {
+            var b = " " + System.Text.RegularExpressions.Regex.Replace((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+", " ").Trim() + " ";
+            var a = System.Text.RegularExpressions.Regex.Replace((after ?? "").ToLowerInvariant(), @"[^\p{L}\d]+", " ").Trim();
+            var nextNumber = System.Text.RegularExpressions.Regex.Match(a, @"\d");
+            if (nextNumber.Success) a = a.Substring(0, nextNumber.Index);
+            var aw = a.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries);
+            if (aw.Take(3).Any(x => x == "sai" || x == "nhầm" || x == "wrong" || x == "bỏ" || x == "cũ" || x == "old")) return true;
+            return b.EndsWith(" không phải ") || b.EndsWith(" chứ không phải ") || b.EndsWith(" không ") || b.EndsWith(" not ") || b.EndsWith(" instead of ") || b.EndsWith(" thay vì ");
         }
 
         /// <summary>KTJ-20: the words of a clause before the previous size, without the measure words ("cửa sổ rộng" → "cửa sổ"): the thing the next size is of.</summary>
@@ -478,9 +503,9 @@ namespace ClaudeCAD.Plugin.Core
             ["s.stirrup_mid_spacing"] = new[] { ("đai giữa nhịp", ""), ("đai giữa dầm", ""), ("đai đoạn giữa", ""), ("đai giữa", "cột"), ("stirrup mid", ""), ("stirrup middle", "") },
             ["s.tie_spacing"] = new[] { ("đai cột", ""), ("column tie", ""), ("column stirrup", "") },
             ["s.slab_bar_spacing"] = new[] { ("thép sàn", "bảo vệ nối"), ("slab bar", "cover lap"), ("slab bars", "cover lap") },
-            ["s.pad_size"] = new[] { ("móng đơn", "cao dày lót bảo vệ"), ("móng", "cao dày băng lót bảo vệ neo"), ("pad footing", "height thick"), ("footing size", "") },
+            ["s.pad_size"] = new[] { ("móng đơn", "cao dày sâu lót bảo vệ"), ("móng", "cao dày sâu băng lót bảo vệ neo"), ("pad footing", "height thick"), ("footing size", "") },
             ["s.pad_height"] = new[] { ("móng đơn cao", ""), ("móng cao", "băng"), ("cao móng", "băng"), ("pad height", ""), ("footing height", "strip") },
-            ["s.strip_width"] = new[] { ("móng băng rộng", ""), ("móng băng", "cao dày lót bảo vệ"), ("strip footing width", ""), ("strip width", "") },
+            ["s.strip_width"] = new[] { ("móng băng rộng", ""), ("móng băng", "cao dày sâu lót bảo vệ"), ("strip footing width", ""), ("strip width", "") },
             ["s.strip_height"] = new[] { ("móng băng cao", ""), ("cao móng băng", ""), ("strip height", ""), ("strip footing height", "") },
             ["m.drain_slope"] = new[] { ("dốc thoát", "nhỏ"), ("độ dốc ống", "nhỏ"), ("dốc ống thoát", "nhỏ"), ("drain slope", "least"), ("pipe slope", "least") },
             ["m.size_supply_branch"] = new[] { ("ống cấp nhánh", ""), ("ống nhánh", "thoát"), ("supply branch", ""), ("branch pipe", "drain") },
