@@ -140,5 +140,60 @@ namespace ClaudeCAD.Core.Tests
             var wall = NumberCatalog.Get("arch.wall_height"); var slab = NumberCatalog.Get("arch.slab_thickness");
             Assert.Equal((wall.Default + slab.Default, wall.Min + slab.Min, wall.Max + slab.Max), (storey.Default, storey.Min, storey.Max));
         }
+
+        private static bool Gave(string said, string code, double v)
+        {
+            ParamPlan.ForgetTexts();
+            ParamPlan.NoteText(said);
+            return ParamPlan.UserGave(NumberCatalog.Get(code), v);
+        }
+
+        [Fact]
+        public void KTJ13_one_name_of_the_item_is_enough_short_names_included()
+        {
+            Assert.True(Gave("tường cao 3300", "arch.wall_height", 3300));
+            Assert.True(Gave("sàn 150", "arch.slab_thickness", 150));
+            Assert.True(Gave("thang rộng 1200", "arch.stair_width", 1200));
+            Assert.True(Gave("mỗi tầng cao 3,3 m", "arch.storey_height", 3300));
+            // checklist C5: every number of the sentence is the user's, each for its own item
+            const string c5 = "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100, bản thang 120";
+            Assert.True(Gave(c5, "arch.stair_riser", 150));
+            Assert.True(Gave(c5, "arch.stair_tread", 280));
+            Assert.True(Gave(c5, "arch.stair_width", 1100));
+            Assert.True(Gave(c5, "arch.stair_waist", 120));
+            // never for the neighbour item
+            Assert.False(Gave(c5, "arch.stair_riser", 280)); // "rộng bậc 280" is the tread
+            Assert.False(Gave(c5, "arch.stair_width", 120)); // "bản thang" is the waist
+            Assert.False(Gave("tường dày 220", "arch.wall_height", 220));
+            Assert.False(Gave("tường cao 3300", "arch.storey_height", 3300));
+            Assert.False(Gave("bậc cao 150", "arch.stair_tread", 150));
+        }
+
+        [Fact]
+        public void KTJ13_a_fraction_is_a_number_and_only_real_paths_are_left_out()
+        {
+            Assert.Contains("1/100", ParamPlan.StripPaths("tỉ lệ 1/100"));
+            Assert.Contains("1/2", ParamPlan.StripPaths("độ dốc 1/2"));
+            Assert.DoesNotContain("180", ParamPlan.StripPaths(@"đọc D:\DuAn\QD-180.pdf giúp"));
+            Assert.DoesNotContain("180", ParamPlan.StripPaths(@"\\maychu\DuAn\180\a.pdf"));
+            Assert.DoesNotContain("180", ParamPlan.StripPaths("QD-180.pdf"));
+            Assert.False(Gave(@"đọc D:\DuAn\bac-150.pdf", "arch.stair_riser", 150));
+        }
+
+        [Fact]
+        public void KTJ13_a_number_not_found_in_the_users_words_is_labelled_as_passed_by_Claude_not_chosen_by_Claude()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.ForgetTexts();
+                ParamPlan.NoteText("dựng cầu thang cho nhà");
+                var rows = ParamPlan.GateRows(new[] { ("build_stair", (IDictionary<string, object>)Call(("riser", 170.0))) }, PlanLogic.PlanFull, false);
+                var riser = rows.Single(r => r.Code == "arch.stair_riser");
+                Assert.Equal("Claude truyền vào lệnh (khách có thể đã nói)", riser.Source);
+                Assert.Equal(ParamPlan.Claude, riser.Kind); // still a suggestion to check, highlighted
+                var en = ParamPlan.GateRows(new[] { ("build_stair", (IDictionary<string, object>)Call(("riser", 170.0))) }, PlanLogic.PlanFull, true);
+                Assert.Equal("passed by Claude in the call (you may have said it)", en.Single(r => r.Code == "arch.stair_riser").Source);
+            }
+        }
     }
 }

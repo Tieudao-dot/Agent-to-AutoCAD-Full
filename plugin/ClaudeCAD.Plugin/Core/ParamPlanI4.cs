@@ -315,8 +315,9 @@ namespace ClaudeCAD.Plugin.Core
         public static string StripPaths(string text)
         {
             var t = text ?? "";
-            t = System.Text.RegularExpressions.Regex.Replace(t, @"""[^""]*[\\/][^""]*""", " ");
-            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?:[A-Za-z]:)?[^\s""]*[\\/][^\s""]*", " ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"""[^""]*\\[^""]*""", " ");
+            // KTJ-13: only real paths (a "\\", a drive "X:" or a file name below); "1/100" or "1/2" is a number, not a path
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?:[A-Za-z]:[\\/]|\\\\)[^\s""]*|[^\s""]*\\[^\s""]*", " ");
             t = System.Text.RegularExpressions.Regex.Replace(t, @"[^\s""]+\.(?:pdf|docx?|xlsx?|xls|csv|txt|dwg|dxf|dwt|png|jpe?g|tiff?|json|zip)\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
             return t;
         }
@@ -333,18 +334,49 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>KTJ-02: the user names this item before the number: every word of its name (but the filler words) is in the clause before it.</summary>
         public static bool NamedBefore(NumberItem item, string before)
         {
-            // KTJ-12: "mỗi tầng cao 3,3 m", "tầng cao 3300", "cao tầng 3,3m" name the storey height (without the word "chiều")
-            if (item.Code == "arch.storey_height")
-            {
-                var w = System.Text.RegularExpressions.Regex.Split((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+");
-                if (w.Contains("tầng") && w.Contains("cao") && !w.Contains("tường")) return true;
-            }
-            var words = System.Text.RegularExpressions.Regex.Replace(item.NameVi ?? "", @"\([^)]*\)", " ").ToLowerInvariant()
-                .Split(new[] { ' ', ',', ':', '/', '-', '×', '·' }, StringSplitOptions.RemoveEmptyEntries)
-                .Where(w => w.Any(char.IsLetter) && !NameStopWords.Contains(w)).Distinct().ToList();
-            if (words.Count == 0) return false;
+            // KTJ-13: one name of the item is enough (its catalog name, a keyword of its document search, or a short name below), all its
+            // words in the clause before the number; a word that names a neighbour item ("rộng bậc" is the tread) rules a short name out
             var said = System.Text.RegularExpressions.Regex.Split((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+").Where(w => w.Length > 0).ToList();
-            return words.All(w => said.Contains(w));
+            if (said.Count == 0) return false;
+            foreach (var name in NamesOf(item))
+            {
+                var words = name.words.Where(w => !NameStopWords.Contains(w)).ToList();
+                if (words.Count == 0 || !words.All(w => said.Contains(w))) continue;
+                if (name.not.Any(w => said.Contains(w))) continue;
+                return true;
+            }
+            return false;
+        }
+
+        /// <summary>KTJ-13: short names people write (words all present, none of "not" present), by catalog code.</summary>
+        private static readonly Dictionary<string, (string say, string not)[]> ShortNames = new Dictionary<string, (string, string)[]>(StringComparer.Ordinal)
+        {
+            ["arch.stair_riser"] = new[] { ("bậc cao", ""), ("cổ bậc", ""), ("bậc", "rộng mặt vế bản tầng") },
+            ["arch.stair_tread"] = new[] { ("rộng bậc", ""), ("mặt bậc", ""), ("bước thang", "") },
+            ["arch.stair_width"] = new[] { ("vế", "bản"), ("rộng thang", "bậc"), ("bề rộng thang", "bậc") },
+            ["arch.stair_waist"] = new[] { ("bản thang", "") },
+            ["arch.slab_thickness"] = new[] { ("sàn", "tầng mái") },
+            ["arch.wall_height"] = new[] { ("tường cao", "dày"), ("cao tường", "dày") },
+            ["arch.storey_height"] = new[] { ("tầng cao", "tường"), ("cao tầng", "tường") },
+            ["arch.railing_height"] = new[] { ("lan can cao", ""), ("cao lan can", "") },
+            ["arch.beam_width"] = new[] { ("dầm rộng", "cao"), ("rộng dầm", "") },
+            ["arch.beam_height"] = new[] { ("dầm cao", "rộng"), ("cao dầm", "") },
+            ["arch.door_height"] = new[] { ("cửa đi cao", ""), ("cửa cao", "sổ") },
+            ["arch.roof_slope"] = new[] { ("dốc mái", ""), ("mái dốc", "") },
+        };
+
+        private static IEnumerable<(List<string> words, List<string> not)> NamesOf(NumberItem item)
+        {
+            List<string> Words(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\([^)]*\)", " ").ToLowerInvariant()
+                .Split(new[] { ' ', ',', ':', '/', '-', '×', '·' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Any(char.IsLetter)).Distinct().ToList();
+            yield return (Words(item.NameVi), new List<string>());
+            // the keywords the document search uses (ArchNumbers / catalog description), each a name of its own
+            var hint = item.Hint ?? "";
+            if (item.Group == NumberCatalog.Arch && hint.IndexOf(':') >= 0) hint = hint.Substring(hint.IndexOf(':') + 1); // "Tầng, tường, sàn: …": the group is not a name
+            foreach (var k in hint.Split(','))
+                if (Words(k).Count > 0) yield return (Words(k), new List<string>());
+            if (ShortNames.TryGetValue(item.Code, out var shorts))
+                foreach (var (say, not) in shorts) yield return (Words(say), Words(not));
         }
 
         /// <summary>
@@ -383,8 +415,8 @@ namespace ClaudeCAD.Plugin.Core
                         rows.Add(new CardRow
                         {
                             Code = r.Code, Name = r.Name, Value = r.Value, Kind = Claude, Number = Normalize(item, r.Value),
-                            Source = english ? "Claude's own choice, no source" : "Claude tự chọn, chưa có nguồn",
-                            Note = english ? "passed by Claude in the call" : "Claude truyền vào lệnh",
+                            // KTJ-13: not found in the user's messages is not "Claude chose it": the user may have said it another way
+                            Source = english ? "passed by Claude in the call (you may have said it)" : "Claude truyền vào lệnh (khách có thể đã nói)",
                         });
                     else
                         rows.Add(new CardRow { Code = r.Code, Name = r.Name, Value = r.Value, Kind = r.Kind, Source = r.Source, Number = r.Number });

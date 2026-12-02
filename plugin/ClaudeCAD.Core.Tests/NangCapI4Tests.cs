@@ -258,7 +258,7 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal(rows.Count, rows.Select(r => r.Code).Distinct().Count());
                 var riser = rows.Single(r => r.Code == "arch.stair_riser");
                 Assert.Equal(ParamPlan.Claude, riser.Kind); // passed by Claude: a suggestion, with its own label
-                Assert.Equal("Claude truyền vào lệnh", riser.Note);
+                Assert.Equal("Claude truyền vào lệnh (khách có thể đã nói)", riser.Source); // KTJ-13: not "Claude chose it" (the user may have said it)
                 Assert.Equal(170, riser.Number);
                 var tread = rows.Single(r => r.Code == "arch.stair_tread");
                 Assert.Equal(ParamPlan.PluginDefault, tread.Kind);
