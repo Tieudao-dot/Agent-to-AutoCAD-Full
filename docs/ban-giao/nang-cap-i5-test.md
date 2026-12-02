@@ -1,14 +1,15 @@
 # Bàn giao: Test & sửa đợt I5 — hỏi trước khi đọc tài liệu ở thư mục khác (02/12/2026)
 
 - **Người rà:** thread đợt F2 (`session_01D56HmFcYrzsme7GoBm8tNC`).
-- **Nhánh:** `full/nang-cap-i5-test`, tách từ `full/nang-cap-i5` @ `8799702` (code `aee3529`, CI 46863698054 xanh).
+- **Nhánh:** `full/nang-cap-i5-test`, tách từ `full/nang-cap-i5` @ `8799702` (code `aee3529`, CI 46863698054 xanh); gộp thêm tài liệu `c5d6d99`.
 - **Người viết:** thread đợt F1. Bàn giao người viết: `docs/ban-giao/nang-cap-i5.md`. Thử tay: `docs/checklist-dot-i5.md`.
 
 ## Đang dở (cập nhật mỗi lần push)
 
 - Đã soát: 9 điểm bước 0 trên code thật, cộng kéo file vào chat, tên 8.3 / `.lnk`, một thẻ cho nhiều file.
 - Đã sửa (có test): I5T-01, I5T-02, I5T-03 (mục 1). Lõi 1852/1852; build 3 target không lỗi.
-- Kế tiếp: chạy trợ lý `npm test`, CI lượt 1, ghi số run vào mục 4, báo luồng chính.
+- Trợ lý 483 `# fail 0`. CI lượt 1: run 46888542360 trên `f533c29` (đang chờ).
+- Kế tiếp: CI xanh thì ghi vào mục 4 và báo luồng chính. Đỏ thì đọc log, sửa, chạy lượt 2.
 
 **Kết luận:** người viết làm đủ 9 điểm người rà gửi trước. Luật "kéo vào chat hoặc cạnh bản vẽ thì đọc ngay, chỗ khác thì hỏi"
 đúng trên code. Lượt rà sửa thêm 3 lỗi: hai lỗi làm khách bị hỏi hoặc bị chặn sai, một lỗi để thẻ không cho khách thấy chắc
@@ -38,6 +39,12 @@ file nào sắp được đọc. Lệnh vẽ và số mặc định không đổ
 
 **Soát thêm:**
 
+- Chữ trên thẻ (luồng chính hỏi, theo "Quyết định tự chọn" mục 5 của người viết). Trước bản sửa, câu Claude viết là chữ duy nhất
+  trên thẻ. Claude có thể viết "file bản vẽ" trong khi mã thẻ là của file khác, và khách không thấy được. Nay thẻ có dòng
+  "Đọc file: <đường dẫn>" (bản tiếng Anh: "Read the file: <path>"). Plugin dựng dòng này từ đường dẫn thật đã chuẩn hóa, bỏ ký
+  tự điều khiển / RTL. Hai nút Đồng ý / Hủy là của plugin. Đồng ý chỉ cho phép đúng các file có mã trên thẻ, tức đúng các dòng
+  "Đọc file" khách thấy. Câu của Claude vẫn giữ để giải thích vì sao cần đọc (I5T-03).
+
 - Kéo PDF / Word / Excel vào chat: chèn đường dẫn trong ngoặc kép và nhớ là file khách chọn. Từ mạng: lỗi I5T-02, đã sửa.
 - File `.doc`, `.xls` đời cũ: không chèn đường dẫn, như trước (trình đọc tài liệu không đọc được hai loại này).
 
@@ -52,7 +59,7 @@ Không có con số mới chờ chủ dự án duyệt.
 ## 4. Test
 
 - Lõi: 1852/1852 (thêm 3 test). Build net48 / net8.0-windows / net10.0-windows: 0 lỗi.
-- Trợ lý: (điền sau khi chạy). CI: (điền số run).
+- Trợ lý: 483, `# fail 0`. CI: run 46888542360 trên `f533c29` (code cuối).
 
 ## 5. Chưa kiểm
 
