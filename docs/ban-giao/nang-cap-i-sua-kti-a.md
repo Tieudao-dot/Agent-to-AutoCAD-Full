@@ -30,14 +30,15 @@ Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiATests.cs`.
 | --- | --- | --- |
 | KTI-31 | Thẻ có bảng có ba nút (nhánh kti-b thêm nút Bỏ): README + checklist B2, thêm B2a (bấm Bỏ), B2b (nguồn giả không lọt, KTI-03). I3-A2 không nhắc tên nhóm khi duyệt. Skill `ve-3d-kien-truc` bỏ "nhóm Kiến trúc 3D" trong ⚙ (thêm mã skill mới vào `SkillSync.KnownShipped`). I1-A7 ví dụ 80 mm; I1-C5 bản vẽ chưa lưu thì file ra Documents | `NangCapH1Tests.Every_skill_file_…` (mã skill mới) |
 | KTI-32 | Giới hạn cứng của số đếm (đơn vị `count`) làm tròn thành số nguyên: số bậc một vế 8 – 40 (trước "7.5 – 40"). Bảng 97 mục (mục 3 `dot-i-cho-duyet.md`) đã có giới hạn cứng của cả 41 số `arch.*`, ghi rõ đó là số khách thấy trong "Vượt giới hạn plugin nhận X – Y". Mục 2 thêm: cắt 160 / 80 / 60 ký tự (câu gốc / tên file / tên bộ), câu trích "khách nói" tối thiểu 4 ký tự, và ba số mới của kti-b (120 / 60 / 40) | `TongTheDotITests.Dot_i_cho_duyet_matches_the_code` |
-| KTI-33 | *(làm sau khi gộp kti-c)* | |
+| KTI-33 | Thẻ duyệt: cạnh ô số ghi đơn vị dễ đọc (`UnitLabel`: `deg` → °, `count` → không ghi, `d` → "× đường kính thép (d)", `x` → "× đường kính ống", `scale` → (1:n)); ô số dùng dấu chấm như số trên thẻ ("2.5"), vẫn nhận "2,5". Tooltip ⚙ Bộ chuẩn công ty, mô tả lệnh `company_numbers` (trợ lý) và `note` của `use` nhắc nhóm kiến trúc 3D (cả bản Anh). Checklist I1-F1 ghi "0.05 m – 10 m" | `KTI33_the_card_shows_units_and_decimals_as_the_customer_reads_them` |
+| KTI-17 (nửa còn lại) | Mọi dòng có chữ tiếng Việt trong `CompanyNumbers.cs` phải là danh mục (`Add(` có tên Anh), cặp Việt / Anh, hoặc đánh dấu `vi-data` (chữ gửi Claude / dùng để đọc đơn vị, không hiện trên khung chat). Chữ duy nhất thẻ hiện thẳng ("ảnh gửi trong chat", `CompanyNumbers.ChatPicture`) nay qua `Tr` | `KTI17_every_vietnamese_text_of_company_numbers_has_its_english_or_is_marked_as_data_for_claude` |
 
 ## 3. Gộp
 
 | Nhánh | Commit | Lỗi | Gộp vào | Chỗ chồng |
 | --- | --- | --- | --- | --- |
 | `full/nang-cap-i-sua-kti-b` (thread Test & sửa F1) | `62d5502` | KTI-03, 08, 09, 10, 17 (một nửa), 19, 28, 31 (nút Bỏ), 35, nghi vấn 1–4 | `328f2a9` | Không xung đột. Lõi 1803, trợ lý 480 |
-| `full/nang-cap-i-sua-kti-c` (thread đợt F2) | *(chờ)* | | | |
+| `full/nang-cap-i-sua-kti-c` (thread đợt F2) | `8221bc0` | KTI-01, 02, 04, 11 → 16, 18, 22, 24 → 27, 29, 30, 34f / g / h, nghi vấn 5 | `8abd248` | Không xung đột. Một test của phần A (`TongTheDotITests`) đổi theo: câu trích tối thiểu nay là `I1Numbers.MinQuoteChars`. KTI-04 (cắt trang 30 000 ký tự) nằm trên kết quả `DocumentText` của phần A: số trang, nhãn "tr. 1 (phần 2/3)" khớp, test hai phần đều xanh |
 
 ## 4. Con số chờ chủ dự án duyệt (phần A)
 
@@ -55,7 +56,9 @@ Test ở `plugin/ClaudeCAD.Core.Tests/NangCapISuaKtiATests.cs`.
 
 ## 6. Đã kiểm / CI
 
-- *(điền khi chốt)*
+- Sau lần sửa cuối (`4cf42ee`): lõi **1825 / 1825**, trợ lý **480 / 480** (`# fail 0`), build `net48` / `net8.0-windows` / `net10.0-windows` 0 lỗi.
+- Lệnh mới của kti-c (`delete`, `review_pending`, `from_part`): có trong lược đồ trợ lý (`NUMBERS_ACTIONS`), test trợ lý xanh; lọc gói / thẻ xác nhận / tiếng Anh có test của thread đó (`NangCapISuaKtiCTests`).
+- CI lượt 1: run 46841332695 trên `4cf42ee`: *(kết quả)*
 
 ## 7. Chưa kiểm được
 

@@ -74,7 +74,8 @@ schema `propose_plan` (luôn nạp). `company_numbers` / `parameter_plan` chỉ 
 
 ## 6. CI
 
-- Lượt 1: ghi khi có.
+- Lượt 1: run 46827414251 trên `8034bcd`, **xanh**: trợ lý `# pass 479` / `# fail 0`, lõi `Failed: 0, Passed: 1785`.
+- Sửa sau kiểm tra độc lập (KTI): xem `docs/ban-giao/nang-cap-i-sua-kti-a.md`.
 
 ## 7. Chưa kiểm được
 
