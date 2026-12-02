@@ -455,7 +455,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.DoesNotContain("CompanyNumbers.Save(", src); // the tool never saves: only "Lưu" on the card does
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
             Assert.Contains("CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now, refused)", ctl); // Test & sửa I1: + the numbers refused (hard limits)
-            Assert.Contains("result = DrawingService.WithNumbersNote(result, tool);", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs"));
+            Assert.Contains("return DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool);", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs")); // Test & sửa I1: inside CompanyNumbers.Pin()
             Assert.Contains("CompanyNumbers.LoadActive(DrawingService.CompanyRoot)", Src("plugin", "ClaudeCAD.Plugin", "PluginApp.cs"));
             Assert.Contains("[\"company_numbers\"] = \"Bộ chuẩn công ty: số\"", Src("plugin", "ClaudeCAD.Plugin", "UI", "ToolLabels.cs"));
             Assert.Contains("company_numbers", Src("plugin", "ClaudeCAD.Plugin", "Core", "Ucs.cs"));
@@ -671,6 +671,38 @@ namespace ClaudeCAD.Core.Tests
             finally { DocumentText.TestUnpackLimit = null; }
             Assert.Equal(200, I1Numbers.MaxUnpackedMb);
             Assert.Contains("if (o.Length > UnpackLimit) throw TooBig();", Src("plugin", "ClaudeCAD.Plugin", "Core", "DocumentText.cs")); // a PDF stream too
+        }
+
+        [Fact]
+        public void I1T08_one_tool_call_reads_one_standard_even_if_the_user_picks_another_meanwhile()
+        {
+            var a = With("s.cover_beam", 30);
+            var b = new CompanyStandard { Name = "B", Numbers = { ["s.cover_beam"] = new NumberValue { Value = 40 } } };
+            CompanyNumbers.SetActive(a);
+            using (CompanyNumbers.Pin()) // the dispatcher, at the start of a call
+            {
+                Assert.Equal(30, H8Numbers.CoverBeam);
+                CompanyNumbers.SetActive(b);                    // "Lưu" / ⚙ while the call runs
+                Assert.Equal(30, H8Numbers.CoverBeam);          // the call keeps its standard: no half old, half new
+                Assert.Equal("Tay", CompanyNumbers.Active.Name);
+                Assert.Equal("Tay", CompanyNumbers.Source("s.cover_beam").Standard);
+                Assert.Contains("\"Tay\"", CompanyNumbers.UsedNote(NumberCatalog.Structure)); // the note of the same call
+                using (CompanyNumbers.Pin()) Assert.Equal(30, H8Numbers.CoverBeam); // nested: the same
+                using (CompanyNumbers.Use(null)) Assert.Equal(25, H8Numbers.CoverBeam); // the self-test inside a call
+                Assert.Equal(30, H8Numbers.CoverBeam);
+            }
+            Assert.Equal(40, H8Numbers.CoverBeam); // the next call reads the new choice
+            // another thread (a background call) is not pinned by this one
+            using (CompanyNumbers.Pin())
+            {
+                double other = 0;
+                var t = new System.Threading.Thread(() => other = H8Numbers.CoverBeam);
+                CompanyNumbers.SetActive(a);
+                t.Start(); t.Join();
+                Assert.Equal(30, other);
+                Assert.Equal(40, H8Numbers.CoverBeam);
+            }
+            CompanyNumbers.SetActive(null);
         }
     }
 }
