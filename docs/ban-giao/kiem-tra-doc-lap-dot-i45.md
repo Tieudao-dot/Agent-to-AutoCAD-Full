@@ -264,3 +264,26 @@ Lỗi mới (đều vừa, không có lỗi nặng mới):
 | Test & sửa F1 | `full/nang-cap-i-sua-ktj-b` | KTJ-20 | Không dùng gợi ý tìm tài liệu để bắt số; tên chính + tên ngắn có từ loại trừ; thêm tên cửa / khe / mái / dầm / chiều cao tầng và tên tiếng Anh (nhận cả hai ngôn ngữ); mơ hồ thì không tính là khách đưa |
 | Đợt F2 | `full/nang-cap-i-sua-ktj-c` | KTJ-18 | Dùng kết quả từ chối của trợ lý báo về plugin; nếu làm ở plugin thì câu phải LÀ câu từ chối; mơ hồ thì không cấm |
 | Đợt F1 | `full/nang-cap-i-tong-the` | KTJ-19 + tài liệu; gộp, CI | Lệnh đọc `arch.storey_height` của bộ chuẩn (tường = tầng − sàn); bộ cũ lưu "chiều cao tầng" vào `arch.wall_height` giữ cách hiểu cũ |
+
+## Soát lại lượt 3 (02/12 ~21h33, trên `fd87955`)
+
+Lõi 1916 / 1916, trợ lý 482 (`# fail 0`), build 3 target 0 lỗi. Test tạm lượt 3 (KTJ-01, 02, 05, 12, 13, 14, 19) đạt hết;
+bảng 50 câu bắt số khách đưa, 7 tình huống chiều cao tầng / tường, 23 câu gõ đồng ý / từ chối.
+
+- KTJ-18, 19, 20: **sửa đúng**. KTJ-01 → 17 không bị hỏng. Không còn lỗi nặng.
+- Vài câu từ chối không được nhận ("không cần", "không cho đọc"): an toàn, thẻ vẫn là câu hỏi.
+
+Lỗi mới:
+
+- **KTJ-21 — VỪA** (`FloorPlan.cs` `HeightsFor`): lệnh có `wall_height` mà không có `storey_height` vẫn lấy chiều cao tầng
+  của bộ chuẩn → bộ có tầng 3600, Claude gọi `{storeys:2, wall_height:3000}` → tường hở 480 mm dưới sàn tầng trên. Bộ có cả
+  tầng 3600 và tường 3300 → hở 180 mm.
+- **KTJ-22 — NHẸ**: sau khi bỏ `Hint`, nhóm thép / ống / hạ tầng hầu như luôn hiện thẻ dù khách đã nói đủ số ("lớp bảo vệ
+  dầm 25", "neo 40d", "thép sàn a150", "ống cấp nhánh D25", "tỉ lệ 1:500"…). An toàn nhưng hỏi thừa.
+
+### Phân việc sửa lượt 4 (luồng chính, 02/12 ~21h36)
+
+| Thread | Lỗi | Cách chọn |
+| --- | --- | --- |
+| Đợt F1 (nhánh tích hợp) | KTJ-21; gộp, CI lượt cuối | Lệnh có `wall_height` không có `storey_height` thì tầng = tường + sàn như cũ, không lấy tầng của bộ chuẩn; cả hai từ bộ chuẩn mà lệch thì ưu tiên chiều cao tầng, tường = tầng − sàn, ghi rõ trong kết quả |
+| Test & sửa F1 (`ktj-b`) | KTJ-22 | Thêm tên ngắn (Việt + Anh) có từ loại trừ cho các cách nói hay gặp của thép / ống / hạ tầng; mơ hồ thì không tính |
