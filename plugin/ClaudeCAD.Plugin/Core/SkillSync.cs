@@ -244,6 +244,7 @@ namespace ClaudeCAD.Plugin.Core
             "dec710822a7d9445e620c4e046ee55242b808f25070b822ea1b775edc9ce4b96",
             "e48f4cdd93331a80cbb8fa6b1026c7faf36fdf73ebfae132bd8d030ec3393bdb",
             "e908fc41d273b47d046e14f4ba53ef9359e181d4fc6eea3dd60aab2e48787588",
+            "559855ae7fe15dd45a2c5abac31ae7d4d01300210481b6281177eeaa501ee9a9",
         };
     }
 }

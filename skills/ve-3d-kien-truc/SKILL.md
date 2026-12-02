@@ -62,7 +62,7 @@ dày sàn, sàn tầng trên không chồng vào tường tầng dưới. Ngư�
 | Cao cửa sổ | 1500 (WC: 600) | `window_height` |
 | Tường nhận diện | dày 100–330 | `min_thickness` 80, `max_thickness` 400 |
 
-Bộ chuẩn công ty đang chọn (⚙, nhóm "Kiến trúc 3D") có số nào thì dùng số của bộ thay cho số ở bảng trên và trong các
+Bộ chuẩn công ty đang chọn (⚙) có số kiến trúc 3D nào thì dùng số của bộ thay cho số ở bảng trên và trong các
 mục dưới. Để trống tham số thì lệnh tự lấy số của bộ. Kết quả lệnh ghi "theo bộ chuẩn …" cho các số đó. Muốn biết số
 nào lấy từ đâu thì gọi `parameter_plan`.
 

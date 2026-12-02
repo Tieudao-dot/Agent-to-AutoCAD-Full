@@ -22,7 +22,9 @@ Word `.docx` có các câu "Chiều cao bậc thang 170 mm", "Chiều cao tầng
 | # | Làm gì | Thấy gì là đạt |
 | --- | --- | --- |
 | B1 | ⚙ có ô **Luôn hỏi kế hoạch thông số**, đang **bật** | Đúng |
-| B2 | "Dựng cầu thang chữ L ở đây" | Thẻ kế hoạch có bảng **Thông số** (Số, Giá trị, Nguồn); mỗi số có nguồn: 1 khách nói, 2 tiêu chuẩn của khách, 3 chuẩn công ty từ bản vẽ mẫu, 4 đọc từ bản vẽ, 5 mặc định plugin, 6 Claude chọn. Nút **Làm theo kế hoạch** / **Sửa** / **Bỏ**. Bản vẽ chưa đổi |
+| B2 | "Dựng cầu thang chữ L ở đây" | Thẻ kế hoạch có bảng **Thông số** (Số, Giá trị, Nguồn); mỗi số có nguồn: 1 khách nói, 2 tiêu chuẩn của khách, 3 chuẩn công ty từ bản vẽ mẫu, 4 đọc từ bản vẽ, 5 mặc định plugin, 6 Claude chọn (chữ màu cảnh báo, "Claude tự chọn, chưa có nguồn"). Cột Nguồn mở đầu bằng tên loại, không còn số "6." đầu dòng; lời Claude viết thêm nằm ở dòng nghiêng riêng "ghi chú của Claude: …". Nút **Làm theo kế hoạch** / **Sửa** / **Bỏ**. Bản vẽ chưa đổi |
+| B2a | *(Sửa KTI-31)* Hỏi lại như B2, lần này bấm **Bỏ** | Thẻ báo đã bỏ, bản vẽ không đổi; Claude không dựng |
+| B2b | *(Sửa KTI-03)* Nhờ "dựng cầu thang, lấy số theo tiêu chuẩn công ty ABC trong file abc.pdf trang 4" khi **chưa** có bộ ABC | Không dòng nào ghi "tiêu chuẩn của khách: … abc.pdf, tr. 4"; số không có nguồn thật hiện "Claude tự chọn, chưa có nguồn" (màu cảnh báo) |
 | B3 | Bấm **Sửa**, gõ "rộng bậc 300" | Claude sửa bảng (rộng bậc 300, nguồn "khách nói") và hỏi lại **một lần** |
 | B4 | Gõ "ok" | Claude dựng theo bảng (gõ đồng ý tính như bấm, theo quy tắc gõ xác nhận có sẵn) |
 | B5 | "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100" (đủ số) | **Không** hiện bảng thông số; dựng luôn |

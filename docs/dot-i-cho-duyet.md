@@ -43,13 +43,18 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 2 (½ – 2×) | `I1Numbers.HardLimitFactor` | Mục 1 điểm 2 | I1-test |
 | 20 tin | `CompanyNumbers.KeptUserMessages` | Số tin khách gửi gần nhất dùng để kiểm "khách gõ / khách nói" (xóa khi chat mới) | I1-test, I3-test |
 | 40 dòng | `ParamPlan.MaxRows` | Mục 1 điểm 9 | I3 |
+| 160 / 80 / 60 ký tự | `ParamPlan.Describe` (`Clean`) | Trên thẻ / kết quả lệnh: câu gốc tài liệu cắt 160 ký tự, tên file 80, tên bộ 60, có "…" | I3, sửa KTI-32 |
+| 4 ký tự | `CompanyNumbers.UserTyped` | Câu trích "khách nói" phải dài ít nhất 4 ký tự và có chữ (không chỉ một con số), mới được ghi là khách nói | I3-test, sửa KTI-32 |
+| 120 ký tự | `ParamPlan.Resolve` (`CardRow.Note`) | Ghi chú của Claude trên bảng Thông số, dài hơn bị cắt "…" | sửa KTI-03 |
+| 60 ký tự | `ParamPlan.Resolve` (loại 4) | Tên đối tượng / layer của nguồn "đọc từ bản vẽ", dài hơn bị cắt "…" | sửa KTI-03 |
+| 40 ký tự mỗi bên | `ParamPlan.AroundUserWords` | Nguồn "khách nói" hiện cả cụm chữ quanh câu trích | sửa KTI-28 |
 | 20 bộ | `H4Numbers.MaxStandards` (dùng chung với H4, không đổi) | | I1 |
 
 Số kỹ thuật bên trong (không cần duyệt): thẻ duyệt nhớ 24 giờ (`DraftKeepHours`), ảnh trang scan rộng 1 600 px.
 
 ## 3. 97 mục của bộ chuẩn công ty (dựng từ code)
 
-Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có.
+Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 41 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
 
 | Nhóm | Mã | Mục | Mặc định | Khoảng hợp lý | Giới hạn cứng |
 | --- | --- | --- | --- | --- | --- |
@@ -135,7 +140,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 | Kiến trúc 3D | `arch.stair_step_rule_warn_max` | Cảnh báo khi 2 × cao bậc + rộng bậc trên | 700 mm | 650 mm – 720 mm | 325 mm – 1440 mm |
 | Kiến trúc 3D | `arch.stair_step_rule_comfort_min` | Bước chân thoải mái, cận dưới (ghi trong cảnh báo) | 600 mm | 580 mm – 620 mm | 290 mm – 1240 mm |
 | Kiến trúc 3D | `arch.stair_step_rule_comfort_max` | Bước chân thoải mái, cận trên (ghi trong cảnh báo) | 650 mm | 630 mm – 660 mm | 315 mm – 1320 mm |
-| Kiến trúc 3D | `arch.stair_max_risers` | Số bậc một vế quá thì cảnh báo | 18 | 15 – 20 | 7.5 – 40 |
+| Kiến trúc 3D | `arch.stair_max_risers` | Số bậc một vế quá thì cảnh báo | 18 | 15 – 20 | 8 – 40 |
 | Kiến trúc 3D | `arch.railing_height` | Chiều cao lan can | 1100 mm | 900 mm – 1200 mm | 300 mm – 3000 mm (giới hạn lệnh) |
 | Kiến trúc 3D | `arch.railing_post_spacing` | Khoảng cách trụ lan can | 1500 mm | 1000 mm – 2000 mm | 200 mm – 6000 mm (giới hạn lệnh) |
 | Kiến trúc 3D | `arch.railing_rail_size` | Tiết diện tay vịn / thanh ngang | 50 mm | 40 mm – 60 mm | 20 mm – 120 mm |

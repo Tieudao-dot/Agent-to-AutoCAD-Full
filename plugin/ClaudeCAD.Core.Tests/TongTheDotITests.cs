@@ -42,6 +42,16 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("| 20 tin | `CompanyNumbers.KeptUserMessages`", doc); Assert.Equal(20, CompanyNumbers.KeptUserMessages);
             Assert.Contains("| 40 dòng | `ParamPlan.MaxRows`", doc); Assert.Equal(40, ParamPlan.MaxRows);
             Assert.Contains("| 20 bộ | `H4Numbers.MaxStandards`", doc); Assert.Equal(20, H4Numbers.MaxStandards);
+            // KTI-32: the cut lengths the customer meets, and whole-number limits for counts
+            Assert.Contains("| 160 / 80 / 60 ký tự | `ParamPlan.Describe`", doc);
+            var plan = Src("plugin", "ClaudeCAD.Plugin", "Core", "ParamPlan.cs");
+            Assert.Contains("Clean(s.Quote, 160)", plan); Assert.Contains("FileName(s.File), 80)", plan); Assert.Contains("Clean(s.Standard, 60)", plan);
+            Assert.Contains("| 4 ký tự | `CompanyNumbers.UserTyped`", doc);
+            Assert.Contains("k.Length < 4", Src("plugin", "ClaudeCAD.Plugin", "Core", "CompanyNumbers.cs"));
+            foreach (var i in NumberCatalog.Items.Where(i => i.Unit == "count"))
+                Assert.True(i.HardMin == Math.Floor(i.HardMin) && i.HardMax == Math.Floor(i.HardMax), i.Code + " limits are whole numbers");
+            var risers = NumberCatalog.Get("arch.stair_max_risers");
+            Assert.Equal((8.0, 40.0), (risers.HardMin, risers.HardMax));
             var trace = NumberCatalog.Get("arch.trace_wall_thickness");
             Assert.Equal((200.0, 100.0, 400.0), (trace.Default, trace.Min, trace.Max));
         }

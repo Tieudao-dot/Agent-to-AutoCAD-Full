@@ -91,8 +91,9 @@ namespace ClaudeCAD.Plugin.Core
         /// but never beyond half the lowest / twice the highest reasonable value (a contour interval of 0.0001 m or "every 0-th
         /// contour" would stall or break the tool). Beyond these the card refuses to save it and the tools keep the default.
         /// </summary>
-        public double HardMin => double.IsNaN(LimitMin) ? Min / I1Numbers.HardLimitFactor : LimitMin;
-        public double HardMax => double.IsNaN(LimitMax) ? Max * I1Numbers.HardLimitFactor : LimitMax;
+        // KTI-32: a count (số bậc) is a whole number, so its limits are too ("8 – 40", not "7.5 – 40")
+        public double HardMin => !double.IsNaN(LimitMin) ? LimitMin : Unit == "count" ? Math.Ceiling(Min / I1Numbers.HardLimitFactor) : Min / I1Numbers.HardLimitFactor;
+        public double HardMax => !double.IsNaN(LimitMax) ? LimitMax : Unit == "count" ? Math.Floor(Max * I1Numbers.HardLimitFactor) : Max * I1Numbers.HardLimitFactor;
         public bool WithinHardLimits(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return false;
