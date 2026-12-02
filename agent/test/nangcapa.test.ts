@@ -14,6 +14,7 @@ import type { ToolBridge } from '../src/tools/common.js';
 import { buildTools } from '../src/tools/index.js';
 import { RAILING } from '../src/tools/plan3d.js';
 import { SOLID_ALIASES, SOLID_SHAPES } from '../src/tools/solids.js';
+import { withArchNumbers } from './archSource.js'; // nâng cấp đợt I2: the defaults moved to Core/ArchNumbers.cs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -169,7 +170,7 @@ describe('nâng cấp đợt A: build_railing', () => {
   it('is a 3D tool with documented defaults that match the plugin', () => {
     const t = byName('build_railing');
     assert.match(t.description, /1100 mm high/);
-    const cs = src('plugin', 'ClaudeCAD.Plugin', 'Core', 'Railing.cs');
+    const cs = withArchNumbers(src('plugin', 'ClaudeCAD.Plugin', 'Core', 'Railing.cs'), repo);
     for (const [k, v] of Object.entries(RAILING)) {
       if (typeof v === 'number') assert.match(cs, new RegExp(`${k} = ${v}[;,]`), `${k} = ${v}`);
       else assert.match(cs, new RegExp(`${k} = "${v}"`), k);

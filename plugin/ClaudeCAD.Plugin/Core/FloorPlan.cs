@@ -78,7 +78,7 @@ namespace ClaudeCAD.Plugin.Core
     /// <summary>Recognition settings, all in drawing units.</summary>
     public sealed class PlanOptions
     {
-        public double MinThickness = 50, MaxThickness = 600;
+        public double MinThickness = ArchNumbers.WallMinThickness, MaxThickness = ArchNumbers.WallMaxThickness; // nâng cấp đợt I2
         /// <summary>Two points closer than this are the same point (gaps / overlaps of sloppy drawings).</summary>
         public double JoinTol = 5;
         /// <summary>Lines closer than this to each other's line are collinear.</summary>
@@ -153,8 +153,10 @@ namespace ClaudeCAD.Plugin.Core
         public const double MaxThicknessLimit = 3000;                       // mm
         public const double MaxSlabThickness = 5000;                        // mm
 
-        public const double DefaultWallHeight = 3300, DefaultDoorHeight = 2200, DefaultSill = 900, DefaultWindowHeight = 1500, DefaultSlabThickness = 150;
-        public const double DefaultMinThickness = 50, DefaultMaxThickness = 600;
+        // nâng cấp đợt I2: the default sizes live in ArchNumbers (one place); the names stay for the tools
+        public const double DefaultWallHeight = ArchNumbers.WallHeight, DefaultDoorHeight = ArchNumbers.DoorHeight, DefaultSill = ArchNumbers.WindowSill,
+            DefaultWindowHeight = ArchNumbers.WindowHeight, DefaultSlabThickness = ArchNumbers.SlabThickness;
+        public const double DefaultMinThickness = ArchNumbers.WallMinThickness, DefaultMaxThickness = ArchNumbers.WallMaxThickness;
 
         public static readonly string[] DefaultWallLayers = { "A-WALL" };
         public static readonly string[] DefaultDoorLayers = { "A-DOOR" };
