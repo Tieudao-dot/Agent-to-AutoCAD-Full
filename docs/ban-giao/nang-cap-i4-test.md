@@ -8,7 +8,8 @@
 
 - Đã soát: 11 điểm bước 0 và các điểm (a)–(d) luồng chính dặn (mục 2).
 - Đã sửa, có test: I4T-01, I4T-03 (mục 1). Lõi 1846/1846.
-- Kế tiếp: build 3 target, trợ lý `npm test`, CI lượt 1, ghi số run vào mục 4, báo luồng chính.
+- Build 3 target: 0 lỗi. Trợ lý 479 `# fail 0`.
+- Kế tiếp: CI I5 (run 46888542360) xong thì chạy CI lượt 1 cho I4, ghi số run vào mục 4, báo luồng chính.
 
 **Kết luận:** người viết làm đủ 11 điểm. Cơ chế dừng lệnh (D) đúng: lệnh bị dừng trước khi mở transaction, nên không vẽ dở. Số trên
 thẻ thắng số Claude truyền, cả khi gọi qua `batch_execute`. Phát lại macro giữ số lúc ghi. Lượt rà sửa 1 lỗi làm thủng cổng dừng
@@ -61,7 +62,7 @@ Không có con số mới chờ chủ dự án duyệt. Sàn 120 vẫn chờ duy
 
 ## 4. Test
 
-- Lõi: 1846/1846 (thêm 2 test). Trợ lý: (điền). Build 3 target: (điền). CI: (điền số run).
+- Lõi: 1846/1846 (thêm 2 test). Trợ lý: 479, `# fail 0`. Build net48 / net8.0-windows / net10.0-windows: 0 lỗi. CI: (điền số run).
 
 ## 5. Chưa kiểm
 
