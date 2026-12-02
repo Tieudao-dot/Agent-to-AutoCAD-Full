@@ -17,6 +17,7 @@ import type { ToolBridge } from '../src/tools/common.js';
 import { buildTools } from '../src/tools/index.js';
 import { PLAN3D_LAYERS, PLAN3D_LIMITS, PLAN3D_TOOL_NAMES } from '../src/tools/plan3d.js';
 import { SOLID_TOOL_NAMES } from '../src/tools/solids.js';
+import { withArchNumbers } from './archSource.js'; // nâng cấp đợt I2: the defaults moved to Core/ArchNumbers.cs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -60,7 +61,7 @@ describe('3D phase 3 tools', () => {
   });
 
   it('limits, defaults and layers match the plugin (Core/FloorPlan.cs)', () => {
-    const cs = src('plugin', 'ClaudeCAD.Plugin', 'Core', 'FloorPlan.cs');
+    const cs = withArchNumbers(src('plugin', 'ClaudeCAD.Plugin', 'Core', 'FloorPlan.cs'), repo);
     const alias: Record<string, string> = { MaxSectionSolids: 'MaxSolids' };
     for (const [k, v] of Object.entries(PLAN3D_LIMITS)) assert.match(cs, new RegExp(`\\b${alias[k] ?? k} = ${v}[,;]`), k);
     for (const l of [...PLAN3D_LAYERS.wall, ...PLAN3D_LAYERS.door, ...PLAN3D_LAYERS.window, ...PLAN3D_LAYERS.slab]) assert.ok(cs.includes(`"${l}"`), l);

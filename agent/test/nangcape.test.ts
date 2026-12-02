@@ -14,6 +14,7 @@ import { timeoutFor } from '../src/ipc/rpc.js';
 import type { ToolBridge } from '../src/tools/common.js';
 import { buildTools } from '../src/tools/index.js';
 import { STAIR_ROOF, STAIR_ROOF_TOOL_NAMES } from '../src/tools/solids3.js';
+import { withArchNumbers } from './archSource.js'; // nâng cấp đợt I2: the defaults moved to Core/ArchNumbers.cs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -64,7 +65,7 @@ describe('nâng cấp đợt E: stairs and roofs', () => {
   });
 
   it('the agreed defaults are in the descriptions and match the plugin (Core/StairRoof.cs)', () => {
-    const src = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'StairRoof.cs'), 'utf8');
+    const src = withArchNumbers(fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'StairRoof.cs'), 'utf8'), repo);
     const E = STAIR_ROOF;
     assert.match(src, new RegExp(`DefaultRiser = ${E.DefaultRiser}, DefaultTread = ${E.DefaultTread}, DefaultWidth = ${E.DefaultWidth};`));
     assert.match(src, new RegExp(`DefaultWaist = ${E.DefaultWaist}, DefaultGap = ${E.DefaultGap};`));

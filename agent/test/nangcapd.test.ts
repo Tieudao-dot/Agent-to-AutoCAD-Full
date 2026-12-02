@@ -13,6 +13,7 @@ import { timeoutFor } from '../src/ipc/rpc.js';
 import type { ToolBridge } from '../src/tools/common.js';
 import { buildTools } from '../src/tools/index.js';
 import { SOLID3, SOLID3_TOOL_NAMES } from '../src/tools/solids3.js';
+import { withArchNumbers } from './archSource.js'; // nâng cấp đợt I2: the defaults moved to Core/ArchNumbers.cs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -82,7 +83,7 @@ describe('nâng cấp đợt D: tools and plan labels', () => {
   });
 
   it('defaults match the plugin (Core/Solids3.cs)', () => {
-    const src = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'Solids3.cs'), 'utf8');
+    const src = withArchNumbers(fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'Solids3.cs'), 'utf8'), repo);
     assert.match(src, new RegExp(`DefaultBeamWidth = ${SOLID3.DefaultBeamWidth}, DefaultBeamHeight = ${SOLID3.DefaultBeamHeight};`));
     assert.match(src, new RegExp(`MinBeamSize = ${SOLID3.MinBeamSize}, MaxBeamWidth = ${SOLID3.MaxBeamWidth}, MaxBeamHeight = ${SOLID3.MaxBeamHeight};`));
     assert.match(src, new RegExp(`MaxBeamPaths = ${SOLID3.MaxBeamPaths}, MaxBeamSegments = ${SOLID3.MaxBeamSegments};`));

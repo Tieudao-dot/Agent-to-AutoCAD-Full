@@ -92,7 +92,7 @@ namespace ClaudeCAD.Plugin.Core
     /// </summary>
     public static class Solid3Logic
     {
-        public const double DefaultBeamWidth = 220, DefaultBeamHeight = 400; // mm
+        public const double DefaultBeamWidth = ArchNumbers.BeamWidth, DefaultBeamHeight = ArchNumbers.BeamHeight; // mm (nâng cấp đợt I2: ArchNumbers)
         public const double MinBeamSize = 50, MaxBeamWidth = 3000, MaxBeamHeight = 5000;
         public const int MaxBeamPaths = 500, MaxBeamSegments = 2000;
         /// <summary>KT2-19: segments of every path of one build_beam call together (each is an extrusion + a union on AutoCAD's main thread).</summary>

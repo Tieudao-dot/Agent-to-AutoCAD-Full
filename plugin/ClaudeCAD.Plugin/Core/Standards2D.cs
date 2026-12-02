@@ -512,14 +512,14 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_di", Name = "Cửa đi 1 cánh", Category = "cửa", BlockPrefix = "CUA-DI", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua di", "cua di 1 canh", "door" }, Width = 900, MinWidth = 500, MaxWidth = 1500,
+                Aliases = new[] { "cua di", "cua di 1 canh", "door" }, Width = ArchNumbers.DoorWidth, MinWidth = 500, MaxWidth = 1500,
                 Base = "hinge; opening along +x, leaf open 90° to +y",
                 Draw = (w, d) => new List<LibPrim> { LibPrim.Line(0, 0, 0, w), LibPrim.Arc(0, 0, w, 0, 90) },
             });
             l.Add(new LibItem
             {
                 Key = "cua_di_2_canh", Name = "Cửa đi 2 cánh", Category = "cửa", BlockPrefix = "CUA-DI-2C", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua 2 canh", "double door" }, Width = 1400, MinWidth = 1000, MaxWidth = 3000,
+                Aliases = new[] { "cua 2 canh", "double door" }, Width = ArchNumbers.DoubleDoorWidth, MinWidth = 1000, MaxWidth = 3000,
                 Base = "left jamb; opening along +x, leaves open 90° to +y",
                 Draw = (w, d) => new List<LibPrim>
                 {
@@ -530,8 +530,8 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_truot", Name = "Cửa trượt 2 cánh", Category = "cửa", BlockPrefix = "CUA-DI-TRUOT", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua lua", "sliding door" }, Width = 1800, MinWidth = 1000, MaxWidth = 4000,
-                Depth = 220, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
+                Aliases = new[] { "cua lua", "sliding door" }, Width = ArchNumbers.SlidingDoorWidth, MinWidth = 1000, MaxWidth = 4000,
+                Depth = ArchNumbers.OpeningWallDepth, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
                 Base = "corner of the opening on one wall face; opening along +x, wall thickness along +y",
                 Draw = (w, d) =>
                 {
@@ -546,8 +546,8 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_so", Name = "Cửa sổ", Category = "cửa", BlockPrefix = "CUA-SO", Layer = F2Numbers.WindowLayer,
-                Aliases = new[] { "window" }, Width = 1200, MinWidth = 300, MaxWidth = 4000,
-                Depth = 220, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
+                Aliases = new[] { "window" }, Width = ArchNumbers.WindowWidth, MinWidth = 300, MaxWidth = 4000,
+                Depth = ArchNumbers.OpeningWallDepth, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
                 Base = "corner of the opening on one wall face; opening along +x, wall thickness along +y",
                 Draw = (w, d) => new List<LibPrim> { LibPrim.Rect(0, 0, w, d), LibPrim.Line(0, d / 3, w, d / 3), LibPrim.Line(0, 2 * d / 3, w, 2 * d / 3) },
             });

@@ -86,21 +86,22 @@ namespace ClaudeCAD.Plugin.Core
     /// </summary>
     public static class StairLogic
     {
-        public const double DefaultRiser = 160, DefaultTread = 280, DefaultWidth = 1000;
+        // nâng cấp đợt I2: the default sizes live in ArchNumbers (one place); the names stay for the tools
+        public const double DefaultRiser = ArchNumbers.StairRiser, DefaultTread = ArchNumbers.StairTread, DefaultWidth = ArchNumbers.StairWidth;
         /// <summary>Waist (bản thang) and landing slab thickness; the gap between the two flights of a U stair.</summary>
         // nâng cấp đợt F3 (chủ dự án chốt 25/11/2026): stair waist / landing slab 150 → 120 mm; the U gap stays 100
-        public const double DefaultWaist = 120, DefaultGap = 100;
+        public const double DefaultWaist = ArchNumbers.StairWaist, DefaultGap = ArchNumbers.StairGap;
         public const double MinRiser = 100, MaxRiser = 250, MinTread = 150, MaxTread = 500;
         public const double MinWidth = 500, MaxWidth = 5000, MinHeight = 200, MaxHeight = 20000;
         public const double MinWaist = 50, MaxWaist = 500, MaxGap = 5000;
         /// <summary>Landing depth limits (kiểm tra độc lập KT2-09: the same in the schema of the assistant).</summary>
         public const double MinLanding = 600, MaxLanding = 10000;
         /// <summary>The top step reaches the upper floor: the stair runs this far onto it (its last riser is built).</summary>
-        public const double TopLedge = 100;
+        public const double TopLedge = ArchNumbers.StairTopLedge;
         /// <summary>Flights reach this far into a landing so the pieces overlap and unite.</summary>
         public const double LandingOverlap = 100;
-        public const int MaxRisersPerFlightHint = 18;
-        public const double RailHeight = 900, RailSize = 50, PostSize = 50, MaxPostSpacing = 1500;
+        public const int MaxRisersPerFlightHint = ArchNumbers.StairMaxRisersPerFlight; // nâng cấp đợt I2
+        public const double RailHeight = ArchNumbers.StairRailHeight, RailSize = ArchNumbers.StairRailSize, PostSize = ArchNumbers.StairPostSize, MaxPostSpacing = ArchNumbers.StairPostSpacing;
         public const string Layer3d = "A-STAIR-3D";
         /// <summary>A corner counts as square when the cosine of its angle is below this (about 0.1°: hand-drawn outlines).</summary>
         public const double SquareTol = 2e-3;
@@ -272,8 +273,8 @@ namespace ClaudeCAD.Plugin.Core
             if (!(r >= MinRiser && r <= MaxRiser))
                 throw ToolException.Invalid($"{tool}: the height {o.Height} mm gives {n} risers of {Math.Round(r)} mm, outside {MinRiser}–{MaxRiser} mm. Nothing was built.");
             double blondel = 2 * r + t;
-            if (blondel < 550 || blondel > 700)
-                lay.Warnings.Add($"2 × riser + tread = {Math.Round(blondel)} mm (comfortable stairs: 600–650 mm).");
+            if (blondel < ArchNumbers.StairStepRuleWarnMin || blondel > ArchNumbers.StairStepRuleWarnMax)
+                lay.Warnings.Add($"2 × riser + tread = {Math.Round(blondel)} mm (comfortable stairs: {ArchNumbers.StairStepRuleComfortMin}–{ArchNumbers.StairStepRuleComfortMax} mm).");
             double ov = Math.Min(LandingOverlap, lt);
             var X = new[] { 1.0, 0 }; var Y = new[] { 0.0, 1 }; var nX = new[] { -1.0, 0 };
             if (o.Type == "straight")
@@ -543,8 +544,9 @@ namespace ClaudeCAD.Plugin.Core
     public static partial class RoofLogic
     {
         // nâng cấp đợt F3 (chủ dự án chốt 25/11/2026): the sloped roof slab is 120 mm, the flat roof slab stays 150 (13/11)
-        public const double DefaultFlatThickness = 150, DefaultSlopedThickness = 120;
-        public const double DefaultSlopeDeg = 30, DefaultOverhang = 600;
+        // nâng cấp đợt I2: the default sizes live in ArchNumbers (one place); the names stay for the tools
+        public const double DefaultFlatThickness = ArchNumbers.RoofFlatThickness, DefaultSlopedThickness = ArchNumbers.RoofSlopedThickness;
+        public const double DefaultSlopeDeg = ArchNumbers.RoofSlopeDeg, DefaultOverhang = ArchNumbers.RoofOverhang;
         public const double MinThickness = 30, MaxThickness = 1000, MinSlopeDeg = 5, MaxSlopeDeg = 60, MaxOverhang = 3000;
         public const int MaxPoints = 200;
         public const string Layer3d = "A-ROOF-3D";
