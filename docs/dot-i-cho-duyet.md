@@ -18,15 +18,15 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | --- | --- | --- | --- | --- |
 | 1 | **Khoảng hợp lý** của 97 mục (56 kết cấu / ống / hạ tầng + 41 kiến trúc), mục 3 | Số đọc từ tài liệu nằm ngoài khoảng: tô đỏ trên thẻ duyệt, không tự tích; khách vẫn tích được | Như bảng | I1, I2 |
 | 2 | **Giới hạn cứng** = nửa cận dưới – gấp đôi cận trên của khoảng; riêng mục kiến trúc có giới hạn của lệnh thì lấy giới hạn của lệnh | Số ngoài giới hạn: thẻ không cho lưu; số trong file nhập / sửa tay vượt giới hạn thì lệnh dùng mặc định | ½ – 2× | I1-test, I3 |
-| 3 | **Không chặn cứng lệnh** khi chưa duyệt kế hoạch thông số: chỉ nhắc Claude kể số + nguồn và hỏi lại | Khách nói "làm luôn" thì Claude làm, sau đó kể số đã dùng | Chỉ nhắc (chặn cứng: ~nửa ngày, rủi ro chặn nhầm batch / macro) | I3 §5 |
+| 3 | **Claude quên đưa kế hoạch thông số** *(chủ dự án chốt 02/12 ~17h20, điểm 1 của báo cáo)*: plugin tự hiện thẻ, khách duyệt hoặc sửa xong mới vẽ. Đã làm ở **I4**: lệnh có số mặc định chưa duyệt bị từ chối, thẻ hiện, Claude chạy lại sau khi khách duyệt; batch một thẻ cho cả batch | Số Claude đề xuất in đậm, ghi "số đề xuất, cậu sửa được"; khách sửa ngay trên thẻ, tích "Dùng số này cho các lần sau" thì lưu vào bộ chuẩn | Đã chốt | I3 §5, I4 |
 | 4 | **Block cửa đã có trong bản vẽ giữ nguyên**, block mới mang tên theo cỡ (vd `CUA-SO-1200x200`) | Bảng thống kê block / dự toán có hai dòng cho hai cỡ cửa | Giữ nguyên (định nghĩa lại sẽ đổi cả cửa đã vẽ, không đảo được) | I3-test I3T-07 |
 | 5 | **Hai ô ⚙ độc lập:** "Kế hoạch trước việc lớn" và "Luôn hỏi kế hoạch thông số" (mặc định bật) | Tắt ô mới: không có thẻ, Claude vẫn kể số + nguồn; thẻ xác nhận xóa / sửa nhiều không đổi | Hai ô độc lập, ô mới bật | I3 |
-| 6 | **Sàn: skill 120, lệnh 150** khi không chọn bộ. **Đợt I4 đã đổi lệnh về 120** (theo đề xuất luồng chính, chờ cậu duyệt; xem `docs/ban-giao/nang-cap-i4.md`) | Nay cả skill và lệnh đều 120. Chọn bộ có số: cả hai theo bộ | Duyệt 120 hoặc chọn số khác | I2-test, I3, I4 |
+| 6 | **Sàn 120 mm cho cả skill và lệnh** *(chủ dự án chốt 02/12 ~17h20 hướng làm "sửa ngay trên thẻ + lưu cho lần sau"; số 120 vẫn chờ duyệt)*. I4 đổi mặc định lệnh 150 → 120 (`arch.slab_thickness`) | Lệnh dựng 3D để trống độ dày sàn ra 120; khách sửa trên thẻ được. Chọn bộ có số: theo bộ | Duyệt 120 hoặc chọn số khác | I2-test, I3, I4 |
 | 7 | **Ngưỡng nhận tường: skill 80–400, lệnh 50–600** | Như trên; hai số này chỉ nhận khi khách gõ, không đọc từ tài liệu | Giữ (ngưỡng nhận dạng, không phải kích thước) | I2-test, I3 |
 | 8 | **200 MB** giải nén tối đa cho cả tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
 | 9 | **40 dòng** tối đa của bảng Thông số / `numbers_used` | Dài hơn: "… còn N dòng không hiện" | 40 | I3 |
 | 10 | **100–400 mm**: khoảng hợp lý dày tường khi vẽ lại từ ảnh (`arch.trace_wall_thickness`, mặc định 200) | Như mục 1 | 100–400 | I3 |
-| 11 | **`read_document` đọc được mọi file** PDF / Word / Excel / `.txt` / `.csv` tới 30 MB ở bất kỳ thư mục nào trên máy, không hỏi thẻ, cả khi bật "Chỉ xem" (như `trace_image` / `terrain` đã có). Chỉ đọc, không gửi đi đâu ngoài Claude | Khách nhờ "học số từ file X" là đọc được ngay | Giữ như cũ (đọc là việc khách nhờ; không sửa file). Muốn chặt hơn: chỉ đọc file khách đính kèm / thư mục bản vẽ, ~nửa giờ sửa | Kiểm tra độc lập, nghi vấn 7 |
+| 11 | **Đọc tài liệu ở đâu** *(chủ dự án chốt 02/12 ~17h20: "file đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi", điểm 3 của báo cáo)*. Đã làm ở **I5**: file kéo vào chat hoặc cùng thư mục bản vẽ đã lưu (không tính thư mục con) đọc ngay; chỗ khác thẻ "Cho phép đọc file …?" có dòng "Đọc file: <đường dẫn>" do plugin viết; Đồng ý cho đúng file đó tới hết đoạn chat (file đổi thì hỏi lại); cả khi bật "Chỉ xem"; `read_document`, `import`, `propose` cùng luật | Khách kéo file vào chat là đọc ngay; file khác hỏi một lần | Đã chốt | Kiểm tra độc lập nghi vấn 7, I5 |
 
 ## 2. Số thường của đợt I (đã soát với code)
 
@@ -43,6 +43,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 2 (½ – 2×) | `I1Numbers.HardLimitFactor` | Mục 1 điểm 2 | I1-test |
 | 20 tin | `CompanyNumbers.KeptUserMessages` | Số tin khách gửi gần nhất dùng để kiểm "khách gõ / khách nói" (xóa khi chat mới) | I1-test, I3-test |
 | 40 dòng | `ParamPlan.MaxRows` | Mục 1 điểm 9 | I3 |
+| "Số riêng dd-MM-yyyy" / "My numbers dd-MM-yyyy" | `ParamPlan.OwnStandardName` | Tên bộ chuẩn tự tạo khi chưa chọn bộ mà khách tích "Dùng số này cho các lần sau" trên thẻ kế hoạch (đổi tên được ở ⚙). Ô đó mặc định không tích | I4 |
 | 160 / 80 / 60 ký tự | `ParamPlan.Describe` (`Clean`) | Trên thẻ / kết quả lệnh: câu gốc tài liệu cắt 160 ký tự, tên file 80, tên bộ 60, có "…" | I3, sửa KTI-32 |
 | 4 ký tự | `I1Numbers.MinQuoteChars` | Câu gốc tài liệu, câu "khách gõ" và nguồn "khách nói" phải dài ít nhất 4 ký tự và có chữ (không chỉ một con số), khớp trọn từ | I3-test, sửa KTI-12, 32 |
 | 30 000 ký tự | `I1Numbers.PagePartChars` | Trang quá dài đọc thành nhiều phần, nhãn "tr. 1 (phần 2/3)" | sửa KTI-04 |

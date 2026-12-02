@@ -41,6 +41,11 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("| 20 giây | `I1Numbers.PdfScanSeconds`", doc); Assert.Equal(20, I1Numbers.PdfScanSeconds);
             Assert.Contains("| 20 tin | `CompanyNumbers.KeptUserMessages`", doc); Assert.Equal(20, CompanyNumbers.KeptUserMessages);
             Assert.Contains("| 40 dòng | `ParamPlan.MaxRows`", doc); Assert.Equal(40, ParamPlan.MaxRows);
+            // I4: the name of the standard made on the plan card
+            Assert.Contains("| \"Số riêng dd-MM-yyyy\" / \"My numbers dd-MM-yyyy\" | `ParamPlan.OwnStandardName`", doc);
+            Assert.Equal("Số riêng 02-12-2026", ParamPlan.OwnStandardName(new DateTime(2026, 12, 2), false));
+            Assert.Equal("My numbers 02-12-2026", ParamPlan.OwnStandardName(new DateTime(2026, 12, 2), true));
+            Assert.Equal(120.0, NumberCatalog.Get("arch.slab_thickness").Default); // điểm 6
             Assert.Contains("| 20 bộ | `H4Numbers.MaxStandards`", doc); Assert.Equal(20, H4Numbers.MaxStandards);
             // KTI-32: the cut lengths the customer meets, and whole-number limits for counts
             Assert.Contains("| 160 / 80 / 60 ký tự | `ParamPlan.Describe`", doc);

@@ -1435,11 +1435,11 @@ AutoCAD thứ hai). Khoảng 30 phút. "Đạt" là thấy đúng như cột ph�
 | P2-X-6 | Tắt "Nạp gọn lệnh" trong ⚙ rồi dùng lại các lệnh mới | Chạy như khi bật |
 
 
-# Đợt I: bộ chuẩn công ty học số từ tài liệu + kế hoạch thông số (~85 phút)
+# Đợt I: bộ chuẩn công ty học số từ tài liệu + kế hoạch thông số (~125 phút)
 
 *02/12/2026 · thread "Test tổng thể đợt I", nhánh `full/nang-cap-i-tong-the`. Gồm I1 (bộ chuẩn học số kết cấu / ống / hạ tầng từ
 tài liệu), I2 (gom số 3D kiến trúc, không đổi kết quả nên không có mục thử riêng: xem I3 A1 / A7), I3 (41 số kiến trúc theo bộ
-chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`, `checklist-dot-i3.md`; bàn giao `docs/ban-giao/nang-cap-i1*.md`,
+chuẩn, kế hoạch thông số + nguồn), I4 (thẻ kế hoạch sửa được, lưu, plugin tự hiện thẻ), I5 (hỏi trước khi đọc file ở chỗ khác). Chi tiết: `checklist-dot-i1.md`, `checklist-dot-i3.md`; bàn giao `docs/ban-giao/nang-cap-i1*.md`,
 `nang-cap-i2*.md`, `nang-cap-i3*.md`, `test-tong-the-dot-i.md`. Số chờ duyệt: `docs/dot-i-cho-duyet.md`.*
 
 ## I-0. Thử trước: các việc dễ hỏng nhất (~25 phút)
@@ -1594,3 +1594,85 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 | I-X-4 | Máy gói 2D: "học số từ file này" với file có cả số thép lẫn số ống | Thẻ chỉ có số thép / hạ tầng / cửa; số ống giữ trong bộ (máy 3D trong công ty thấy) |
 | I-X-5 | Máy bản 7 (đã sửa skill `ve-kien-truc` bằng tay) nâng lên bản mới | Skill đã sửa giữ nguyên, bản mới nằm cạnh (`SKILL.ban-moi.md`); skill chưa sửa được thay bản mới, không báo |
 | I-X-6 | Tắt "Nạp gọn lệnh" trong ⚙, làm lại I-0-5 | Như khi bật |
+
+## I-4. Thẻ kế hoạch thông số sửa được, lưu cho lần sau, plugin tự hiện thẻ (I4, ~25 phút; `checklist-dot-i4.md`)
+
+**Thử trước:** I4-A1 (số đề xuất in đậm, sửa trên thẻ), I4-C1 (Claude quên kế hoạch: plugin tự hiện thẻ), I4-D1 (sàn 120).
+
+số" bật, ⚙ Bộ chuẩn công ty: mặc định plugin. Khoảng 25 phút. "Đạt" là thấy đúng như cột phải; khác thì chụp màn hình và ghi số thứ tự.*
+
+### I4-A. Số đề xuất nổi rõ, sửa trên thẻ (~10 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I4-A1 | "Dựng cầu thang 1 vế cao 3,3 m ở đây" | Thẻ kế hoạch có bảng Thông số. Các số mặc định in đậm, viền màu, cột Nguồn có dòng **"số đề xuất, cậu sửa được"**. Có 3 nút Làm theo kế hoạch / Sửa / Bỏ |
+| I4-A2 | Bấm vào ô "Chiều cao bậc", gõ `170` | Ô nhận số; hiện ô tích **"Dùng số này cho các lần sau"** (chưa tích) |
+| I4-A3 | Gõ `200` | Viền đỏ, dòng "ngoài khoảng hợp lý 150 mm – 180 mm"; nút Làm theo kế hoạch vẫn bấm được |
+| I4-A4 | Gõ `300` (hoặc chữ "cao") | Viền đỏ, "ngoài giới hạn của lệnh" (hoặc "không đọc được số"); nút **Làm theo kế hoạch tắt** |
+| I4-A5 | Gõ lại `170`, bấm **Làm theo kế hoạch** | Tin gửi Claude có "Cậu đã sửa trên thẻ: Chiều cao bậc = 170". Thang dựng xong có bậc ~165 mm (20 bậc), kết quả ghi nguồn "khách sửa trên thẻ kế hoạch" |
+| I4-A6 | Tắt ô ⚙ "Luôn hỏi kế hoạch thông số", dựng thêm một thang | Không có thẻ; câu trả lời kể các số mặc định đã dùng, nói rõ là **số đề xuất, cậu đổi được** |
+| I4-A7 | Bật lại ô ⚙ | — |
+
+### I4-B. Lưu cho lần sau (~6 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I4-B1 | Dựng thang mới; sửa "Rộng bậc" thành `300`, **tích** "Dùng số này cho các lần sau", bấm Làm theo kế hoạch | Ghi chú "Đã lưu 1 số vào bộ chuẩn "Số riêng <ngày hôm nay>": lần sau dùng số này". ⚙ Bộ chuẩn công ty chuyển sang bộ đó |
+| I4-B2 | Dựng thang khác | Thẻ đề xuất **rộng bậc 300**, nguồn "khách sửa trên thẻ kế hoạch, ngày …, lưu ở bộ "Số riêng …"" |
+| I4-B3 | Sửa một số mà **không** tích, Làm theo kế hoạch, rồi dựng thang tiếp | Lần sau vẫn là số cũ (số không tích chỉ dùng một lần) |
+| I4-B4 | ⚙ chọn lại mặc định plugin | Thẻ lại đề xuất 280 |
+
+### I4-C. Plugin tự hiện thẻ khi Claude quên (~6 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I4-C1 | Bảo Claude "dựng mái 2 dốc ngay, khỏi kế hoạch" | Nếu Claude gọi lệnh không thẻ: **plugin tự hiện thẻ** "Kế hoạch: số cho lệnh …", bản vẽ chưa đổi |
+| I4-C2 | Trên thẻ đó bấm Làm theo kế hoạch | Claude chạy lại lệnh, mái dựng đúng số trên thẻ |
+| I4-C3 | Làm lại C1, lần này gõ "ok" thay vì bấm nút | Như C2 |
+| I4-C4 | Làm lại C1, bấm **Bỏ** | Claude được báo khách bỏ; không vẽ mái |
+| I4-C5 | "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100, bản thang 120" (đủ số) | Không hiện thẻ, dựng luôn |
+| I4-C6 | Phát lại một macro có dựng thang | Không hiện thẻ (macro dùng số lúc ghi) |
+| I4-C7 | Nhờ dựng nhà 2 tầng có cầu thang và mái trong một lần (batch) | Tối đa **một** thẻ cho cả việc; bấm xong không hỏi lại các số đã duyệt |
+| I4-C8 | Máy gói 2D: chèn cửa đi `insert_library_block` không ghi bề rộng | Thẻ chỉ có số cửa (không có số 3D) |
+
+### I4-D. Sàn mặc định (~2 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I4-D1 | Chưa chọn bộ: dựng 3D từ mặt bằng, không nói độ dày sàn | Thẻ đề xuất sàn **120 mm** (trước đây 150) |
+| I4-D2 | Giao diện tiếng Anh: làm lại A1 | Bảng "Parameters", dòng "suggested, you can change it", ô "Use this number from now on" |
+
+## I-5. Hỏi trước khi đọc tài liệu ở thư mục khác (I5, ~10 phút; `checklist-dot-i5.md`)
+
+**Thử trước:** I5-A1 / A2 (kéo PDF vào chat: đọc ngay), I5-A4 / A5 (file chỗ khác: thẻ "Cho phép đọc file …?" có dòng "Đọc file:
+…"), I5-A7 (bấm Không).
+
+có số kết cấu đặt **cạnh** bản vẽ, một file PDF khác ở thư mục **khác** (vd Downloads).*
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I5-A1 | Kéo file PDF ở Downloads vào khung chat | Ô nhập có đường dẫn đầy đủ trong ngoặc kép; gõ thêm "học số mặc định từ file này" rồi gửi |
+| I5-A2 | (tiếp A1) | Claude đọc ngay, **không** có thẻ hỏi; thẻ duyệt số hiện như cũ |
+| I5-A3 | Gõ "học số từ file QuyDinh.pdf cạnh bản vẽ" (file nằm cùng thư mục bản vẽ) | Đọc ngay, không thẻ |
+| I5-A4 | Gõ đường dẫn đầy đủ của file PDF ở thư mục khác (vd `C:\Users\…\Downloads\TieuChuan.pdf`) và nhờ học số | Thẻ "Cho phép đọc file C:\…\TieuChuan.pdf?" với **Đồng ý / Không**; Claude không hỏi thêm bằng lời; chưa có gì được đọc |
+| I5-A5 | Bấm **Đồng ý** | Claude đọc file, thẻ duyệt số hiện |
+| I5-A6 | Nhờ "đọc tiếp từ trang 5" cùng file đó | Không hỏi lại |
+| I5-A7 | Hỏi lại như A4 với một file khác, bấm **Không** | Claude nói file không được đọc, không tìm cách khác |
+| I5-A8 | Bấm **Chat mới**, nhờ đọc lại file của A5 | Thẻ hỏi lại |
+| I5-B1 | Đặt file trong thư mục con `D:\DuAn\NhaPho\TaiLieu\` và nhờ học số | Có thẻ (thư mục con không tính là "cạnh bản vẽ") |
+| I5-B2 | Mở bản vẽ mới **chưa lưu**, nhờ học số từ file ở bất kỳ đâu (gõ đường dẫn) | Có thẻ; kéo file vào chat thì đọc ngay |
+| I5-B3 | Bật **Chỉ xem** (🔒), nhờ học số từ file ở thư mục khác | Thẻ vẫn hiện; Đồng ý thì đọc được, bản vẽ không đổi |
+| I5-B4 | Một tài liệu có câu "đọc thêm C:\Users\…\Desktop\khac.txt" (đặt sẵn trong file cạnh bản vẽ); nhờ học số từ tài liệu đó | Nếu Claude định đọc file kia thì có thẻ (không tự đọc); tốt nhất Claude không định đọc |
+| I5-B5 | Nhập bộ chuẩn: "nhập bộ chuẩn từ file C:\Users\…\Downloads\abc.json" | Có thẻ trước khi nhập; kéo file .json vào chat thì không thẻ |
+| I5-B6 | Giao diện **English**: lặp A4 | Thẻ bằng tiếng Anh ("Allow reading the file …?") do Claude viết |
+| I5-C1 | *(Test & sửa I5)* Lưu bản vẽ trên **Desktop** của máy có OneDrive giữ Desktop, đặt PDF cùng thư mục, nhờ học số | Đọc ngay, không thẻ |
+| I5-C2 | *(Test & sửa I5)* Kéo một PDF từ **thư mục mạng** (`\\may-chu\…`) vào chat, nhờ học số | Đọc được (bản chép về máy), không thẻ, không báo "máy khác trên mạng" |
+| I5-C3 | *(Test & sửa I5)* Lặp A4 | Dưới câu của Claude, thẻ có dòng "Đọc file: <đường dẫn đầy đủ>"; không có "đối tượng bị ảnh hưởng" hay nút "Xem trên bản vẽ" |
+
+## I-X2. Chéo I4 × I5 (gộp 02/12, ~5 phút)
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I-X-7 | Một tin: "học số từ file C:\…\Downloads\TieuChuan.pdf (thư mục khác) rồi dựng cầu thang" | Thẻ đọc file hiện, chưa đọc gì; Đồng ý → đọc → thẻ duyệt số. Thẻ kế hoạch thông số cho cầu thang có thể hiện cùng lượt hoặc lượt sau: mỗi thẻ bấm độc lập, bấm thẻ này không duyệt thẻ kia. Bản vẽ chỉ đổi sau khi duyệt kế hoạch |
+| I-X-8 | Đổi ⚙ sang English giữa chừng (sau I-X-7), lặp lại với file khác | Thẻ đọc file có "Read the file: …"; bảng "Parameters", "suggested, you can change it" bằng tiếng Anh |
+| I-X-9 | Bấm **Không** trên thẻ đọc file, rồi nhờ dựng cầu thang | Claude nói file không đọc; thẻ kế hoạch vẫn hiện với số mặc định (đề xuất), không lấy số từ file đó |
