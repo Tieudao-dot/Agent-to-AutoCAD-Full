@@ -84,7 +84,9 @@ describe('nâng cấp đợt D: tools and plan labels', () => {
 
   it('defaults match the plugin (Core/Solids3.cs)', () => {
     const src = withArchNumbers(fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'Solids3.cs'), 'utf8'), repo);
-    assert.match(src, new RegExp(`DefaultBeamWidth = ${SOLID3.DefaultBeamWidth}, DefaultBeamHeight = ${SOLID3.DefaultBeamHeight};`));
+    // nâng cấp đợt I3: one declaration per default (they read the chosen company standard); each value still checked
+    assert.match(src, new RegExp(`DefaultBeamWidth = ${SOLID3.DefaultBeamWidth};`));
+    assert.match(src, new RegExp(`DefaultBeamHeight = ${SOLID3.DefaultBeamHeight};`));
     assert.match(src, new RegExp(`MinBeamSize = ${SOLID3.MinBeamSize}, MaxBeamWidth = ${SOLID3.MaxBeamWidth}, MaxBeamHeight = ${SOLID3.MaxBeamHeight};`));
     assert.match(src, new RegExp(`MaxBeamPaths = ${SOLID3.MaxBeamPaths}, MaxBeamSegments = ${SOLID3.MaxBeamSegments};`));
     assert.match(src, new RegExp(`BeamLayer = "${SOLID3.BeamLayer}";`));

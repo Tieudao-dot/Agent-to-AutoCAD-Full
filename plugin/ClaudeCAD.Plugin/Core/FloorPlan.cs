@@ -154,9 +154,13 @@ namespace ClaudeCAD.Plugin.Core
         public const double MaxSlabThickness = 5000;                        // mm
 
         // nâng cấp đợt I2: the default sizes live in ArchNumbers (one place); the names stay for the tools
-        public const double DefaultWallHeight = ArchNumbers.WallHeight, DefaultDoorHeight = ArchNumbers.DoorHeight, DefaultSill = ArchNumbers.WindowSill,
-            DefaultWindowHeight = ArchNumbers.WindowHeight, DefaultSlabThickness = ArchNumbers.SlabThickness;
-        public const double DefaultMinThickness = ArchNumbers.WallMinThickness, DefaultMaxThickness = ArchNumbers.WallMaxThickness;
+        public static double DefaultWallHeight => ArchNumbers.WallHeight;
+        public static double DefaultDoorHeight => ArchNumbers.DoorHeight;
+        public static double DefaultSill => ArchNumbers.WindowSill;
+        public static double DefaultWindowHeight => ArchNumbers.WindowHeight;
+        public static double DefaultSlabThickness => ArchNumbers.SlabThickness;
+        public static double DefaultMinThickness => ArchNumbers.WallMinThickness;
+        public static double DefaultMaxThickness => ArchNumbers.WallMaxThickness;
 
         public static readonly string[] DefaultWallLayers = { "A-WALL" };
         public static readonly string[] DefaultDoorLayers = { "A-DOOR" };

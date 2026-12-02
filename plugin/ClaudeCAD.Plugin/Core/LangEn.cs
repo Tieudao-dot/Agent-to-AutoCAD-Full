@@ -1026,6 +1026,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Chiều dài mái chìa"] = "Roof overhang",
             ["Bề rộng dầm"] = "Beam width",
             ["Chiều cao dầm"] = "Beam height",
+            ["Dày tường khi vẽ lại từ ảnh (ảnh không cho thấy)"] = "Wall thickness when tracing a picture (not shown on it)", // nâng cấp đợt I3
         };
     }
 }

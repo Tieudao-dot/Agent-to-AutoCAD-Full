@@ -12,16 +12,16 @@ namespace ClaudeCAD.Plugin.Core
     /// </summary>
     public static class RailingLogic
     {
-        public const double DefaultHeight = ArchNumbers.RailingHeight; // mm, top of the rail above the floor (nâng cấp đợt I2: sizes in ArchNumbers)
+        public static double DefaultHeight => ArchNumbers.RailingHeight; // mm, top of the rail above the floor (nâng cấp đợt I2: sizes in ArchNumbers)
         public const double MinHeight = 300, MaxHeight = 3000;
-        public const double RailSize = ArchNumbers.RailingRailSize;      // top / bottom rail section 50 × 50
-        public const double PostSize = ArchNumbers.RailingPostSize;      // posts 50 × 50
-        public const double DefaultPostSpacing = ArchNumbers.RailingPostSpacing; // posts at most 1.5 m apart
+        public static double RailSize => ArchNumbers.RailingRailSize;      // top / bottom rail section 50 × 50
+        public static double PostSize => ArchNumbers.RailingPostSize;      // posts 50 × 50
+        public static double DefaultPostSpacing => ArchNumbers.RailingPostSpacing; // posts at most 1.5 m apart
         public const double MinPostSpacing = 200, MaxPostSpacing = 6000;
-        public const double BarSize = ArchNumbers.RailingBarSize;        // bars 20 × 20
+        public static double BarSize => ArchNumbers.RailingBarSize;        // bars 20 × 20
         public const double MaxBarGap = 100;           // clear gap between bars (child safety)
-        public const double BottomGap = ArchNumbers.RailingBottomGap;    // bottom rail / panel starts 100 mm above the floor
-        public const double PanelThickness = ArchNumbers.RailingPanelThickness;
+        public static double BottomGap => ArchNumbers.RailingBottomGap;    // bottom rail / panel starts 100 mm above the floor
+        public static double PanelThickness => ArchNumbers.RailingPanelThickness;
         public const int MaxPoints = 2000;
         /// <summary>Every piece is united into one solid, one by one: more pieces than this take AutoCAD too long.</summary>
         public const int MaxBoxes = 2000;

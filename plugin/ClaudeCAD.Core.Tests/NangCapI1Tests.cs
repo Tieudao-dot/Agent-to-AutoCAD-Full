@@ -504,7 +504,7 @@ namespace ClaudeCAD.Core.Tests
             foreach (var i in NumberCatalog.Items)
             {
                 Assert.True(i.WithinHardLimits(i.Min) && i.WithinHardLimits(i.Max) && i.WithinHardLimits(i.Default), i.Code);
-                Assert.False(i.WithinHardLimits(i.Max * I1Numbers.HardLimitFactor * 1.01 + 1), i.Code);
+                Assert.False(i.WithinHardLimits(i.HardMax * 1.01 + 1), i.Code); // nâng cấp đợt I3: an item may carry its tool's own hard limits
                 if (i.Integer) Assert.False(i.WithinHardLimits(0.4), i.Code);
                 if (i.Min > 0) Assert.False(i.WithinHardLimits(0), i.Code);
             }

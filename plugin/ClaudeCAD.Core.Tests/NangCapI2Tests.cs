@@ -60,6 +60,7 @@ namespace ClaudeCAD.Core.Tests
             ("arch.roof_overhang", 600, RoofLogic.DefaultOverhang),
             ("arch.beam_width", 220, Solid3Logic.DefaultBeamWidth),
             ("arch.beam_height", 400, Solid3Logic.DefaultBeamHeight),
+            ("arch.trace_wall_thickness", 200, G5Numbers.DefaultWallMm), // nâng cấp đợt I3: gathered from trace_image (đợt G5)
         };
 
         [Fact]
@@ -98,14 +99,16 @@ namespace ClaudeCAD.Core.Tests
         public void The_old_names_read_ArchNumbers_so_the_numbers_live_in_one_place()
         {
             string Core(string f) => Src("plugin", "ClaudeCAD.Plugin", "Core", f);
-            Assert.Contains("DefaultWallHeight = ArchNumbers.WallHeight", Core("FloorPlan.cs"));
+            // nâng cấp đợt I3: the old names read the number in use (the chosen company standard, else ArchNumbers.Defaults)
+            Assert.Contains("DefaultWallHeight => ArchNumbers.WallHeight", Core("FloorPlan.cs"));
             Assert.Contains("MinThickness = ArchNumbers.WallMinThickness, MaxThickness = ArchNumbers.WallMaxThickness", Core("FloorPlan.cs"));
-            Assert.Contains("DefaultRiser = ArchNumbers.StairRiser", Core("StairRoof.cs"));
-            Assert.Contains("DefaultFlatThickness = ArchNumbers.RoofFlatThickness", Core("StairRoof.cs"));
+            Assert.Contains("DefaultRiser => ArchNumbers.StairRiser", Core("StairRoof.cs"));
+            Assert.Contains("DefaultFlatThickness => ArchNumbers.RoofFlatThickness", Core("StairRoof.cs"));
             Assert.Contains("blondel < ArchNumbers.StairStepRuleWarnMin || blondel > ArchNumbers.StairStepRuleWarnMax", Core("StairRoof.cs"));
-            Assert.Contains("DefaultHeight = ArchNumbers.RailingHeight", Core("Railing.cs"));
-            Assert.Contains("DefaultBeamWidth = ArchNumbers.BeamWidth", Core("Solids3.cs"));
-            Assert.Contains("Width = ArchNumbers.DoorWidth", Core("Standards2D.cs"));
+            Assert.Contains("DefaultHeight => ArchNumbers.RailingHeight", Core("Railing.cs"));
+            Assert.Contains("DefaultBeamWidth => ArchNumbers.BeamWidth", Core("Solids3.cs"));
+            Assert.Contains("WidthCode = \"arch.door_width\"", Core("Standards2D.cs"));
+            Assert.Contains("public static double WallHeight => CompanyNumbers.Value(\"arch.wall_height\");", Core("ArchNumbers.cs"));
             // no number of the catalogue is written as a literal default in those classes any more
             var stair = Core("StairRoof.cs");
             Assert.DoesNotMatch(new Regex(@"DefaultRiser = 160|DefaultWaist = 120|DefaultOverhang = 600"), stair);
@@ -162,7 +165,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.True(list.IsReadOnly);
             Assert.Throws<NotSupportedException>(() => list[0] = list[1]);
             Assert.Throws<NotSupportedException>(() => list.Clear());
-            Assert.Equal(40, ArchNumbers.Items.Count);
+            Assert.Equal(41, ArchNumbers.Items.Count); // nâng cấp đợt I3: + arch.trace_wall_thickness
         }
 
         [Fact]

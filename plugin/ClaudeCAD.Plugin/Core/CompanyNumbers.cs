@@ -47,8 +47,12 @@ namespace ClaudeCAD.Plugin.Core
         private double _min, _max, _default;
         private bool _integer;
         private string[] _tools = new string[0];
+        // nâng cấp đợt I3: hard limits of a tool (NaN = from the range), numbers read only from the user, the tool parameters
+        private double _limitMin = double.NaN, _limitMax = double.NaN;
+        private bool _noDocument;
+        private string[] _params = new string[0];
         private T Set<T>(T v) { if (_frozen) throw new InvalidOperationException("number item " + _code + " is registered: it cannot change"); return v; }
-        internal void Freeze() { _tools = (string[])_tools.Clone(); _frozen = true; }
+        internal void Freeze() { _tools = (string[])_tools.Clone(); _params = (string[])_params.Clone(); _frozen = true; }
 
         public string Code { get => _code; set => _code = Set(value ?? ""); }
         public string NameVi { get => _nameVi; set => _nameVi = Set(value ?? ""); }
@@ -66,14 +70,27 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>The standard / approval the plugin's default follows ("" when none).</summary>
         public string Standard { get => _standard; set => _standard = Set(value ?? ""); }
         public bool Integer { get => _integer; set => _integer = Set(value); }
+        /// <summary>
+        /// Nâng cấp đợt I3: the hard limits when the tool has its own (a stair riser 100 – 250 mm: build_stair refuses beyond them);
+        /// NaN: half the lowest / twice the highest reasonable value (I1).
+        /// </summary>
+        public double LimitMin { get => _limitMin; set => _limitMin = Set(value); }
+        public double LimitMax { get => _limitMax; set => _limitMax = Set(value); }
+        /// <summary>Nâng cấp đợt I3: never read from a document, only typed by the user (a recognition threshold, not a size a document gives).</summary>
+        public bool NoDocument { get => _noDocument; set => _noDocument = Set(value); }
+        /// <summary>
+        /// Nâng cấp đợt I3: the tool parameters that set this number in one call ("build_stair:riser"): given, the user's number is
+        /// used; left out, this item's value is (parameter_plan and the "numbers used" of a result tell which). A copy.
+        /// </summary>
+        public string[] Params { get => (string[])_params.Clone(); set => _params = Set(value ?? new string[0]); }
         public bool InRange(double v) => v >= Min - 1e-9 && v <= Max + 1e-9;
         /// <summary>
         /// Test & sửa I1: the plugin's hard limits. A number outside the reasonable range may still be saved when the user ticks it,
         /// but never beyond half the lowest / twice the highest reasonable value (a contour interval of 0.0001 m or "every 0-th
         /// contour" would stall or break the tool). Beyond these the card refuses to save it and the tools keep the default.
         /// </summary>
-        public double HardMin => Min / I1Numbers.HardLimitFactor;
-        public double HardMax => Max * I1Numbers.HardLimitFactor;
+        public double HardMin => double.IsNaN(LimitMin) ? Min / I1Numbers.HardLimitFactor : LimitMin;
+        public double HardMax => double.IsNaN(LimitMax) ? Max * I1Numbers.HardLimitFactor : LimitMax;
         public bool WithinHardLimits(double v)
         {
             if (double.IsNaN(v) || double.IsInfinity(v)) return false;
@@ -110,12 +127,13 @@ namespace ClaudeCAD.Plugin.Core
     /// <summary>Nâng cấp đợt I1: the catalog of numbers a company standard may set. I3 adds the 3D architecture group with <see cref="Register"/>.</summary>
     public static class NumberCatalog
     {
-        public const string Structure = "structure", Mep = "mep", Infra = "infra";
+        public const string Structure = "structure", Mep = "mep", Infra = "infra", Arch = "arch";
         private static readonly List<NumberItem> _items = new List<NumberItem>();
         private static readonly Dictionary<string, NumberItem> _byCode = new Dictionary<string, NumberItem>(StringComparer.Ordinal);
         public static readonly Dictionary<string, (string vi, string en)> GroupNames = new Dictionary<string, (string, string)>(StringComparer.Ordinal)
         {
             [Structure] = ("Kết cấu", "Structure"), [Mep] = ("Ống MEP", "MEP pipes"), [Infra] = ("Hạ tầng", "Infrastructure"),
+            [Arch] = ("Kiến trúc 3D", "3D architecture"), // nâng cấp đợt I3
         };
 
         public static IReadOnlyList<NumberItem> Items => _items.AsReadOnly(); // Test & sửa I1: a cast back to List cannot add or remove
@@ -213,6 +231,8 @@ namespace ClaudeCAD.Plugin.Core
             Add(Infra, "t.contour_2000", "Khoảng cao đều 1:2000", "Contour interval at 1:2000", "m", 1, 0.25, 10, terrain, "khoảng cao đều đường đồng mức cho bình đồ 1:2000", h6);
             Add(Infra, "t.major_every", "Cứ mấy đường đồng mức có một đường cái", "Every n-th contour is a major one", "count", 5, 2, 10, terrain, "đường đồng mức cái (đậm, có ghi số) cứ mấy đường con", h6, true);
             Add(Infra, "t.text_mm", "Cỡ chữ trên giấy (hạ tầng)", "Text height on paper (infrastructure)", "mm", 2.5, 1.5, 7, terrain, "chiều cao chữ ghi chú trên bản vẽ in (mm trên giấy)", h6);
+            // nâng cấp đợt I3: the 3D architecture numbers gathered in đợt I2 (ArchNumbers), same codes arch.*, same defaults
+            foreach (var a in ArchNumbers.Items) Register(a.ToNumberItem());
         }
     }
 
@@ -328,6 +348,7 @@ namespace ClaudeCAD.Plugin.Core
                 case "d": return n + "d";
                 case "x": return n + " ×";
                 case "count": return n;
+                case "deg": return n + "°";
                 default: return n + " " + unit;
             }
         }
@@ -386,7 +407,8 @@ namespace ClaudeCAD.Plugin.Core
                 case "d": case "ø": case "φ": case "phi": case "landuongkinh": case "xd": case "xø": return "d";
                 case "x": case "lan": case "w": case "xw": return "x";
                 case "scale": case "1:": return "scale";
-                case "count": case "duong": return "count";
+                case "count": case "duong": case "bac": case "risers": case "steps": return "count";
+                case "°": case "deg": case "do": case "degree": case "degrees": return "deg"; // nâng cấp đợt I3 (độ dốc mái)
             }
             return u;
         }
@@ -427,6 +449,9 @@ namespace ClaudeCAD.Plugin.Core
                     break;
                 case "count":
                     if (u == "count") return (true, v, null);
+                    break;
+                case "deg":
+                    if (u == "deg") return (true, v, null);
                     break;
             }
             return (false, 0, $"unit '{unit}' cannot be turned into {item.Unit}");
@@ -568,6 +593,8 @@ namespace ClaudeCAD.Plugin.Core
                     if (text == null) { rejected.Add($"{p.Code}: read the document first (company_numbers action read_document with that file), then propose with its exact sentence"); continue; }
                     if (!QuoteKey(text).Contains(QuoteKey(p.Quote))) { rejected.Add($"{p.Code}: the quote \"{Short(p.Quote)}\" is not in the document's text: copy the sentence exactly as read_document gave it"); continue; }
                 }
+                // nâng cấp đợt I3: a recognition threshold is never read from a document (only typed by the user)
+                if (item.NoDocument && !p.FromUser) { rejected.Add($"{p.Code}: this number is set only by the user (typed in the chat), not read from a document"); continue; }
                 if (!QuoteHasNumber(p.Quote, p.Value)) { rejected.Add($"{p.Code}: the number {p.Value.ToString("0.###", CultureInfo.InvariantCulture)} is not in its quote"); continue; }
                 var (ok, value, why) = Convert(item, p.Value, p.Unit);
                 if (!ok) { rejected.Add($"{p.Code}: {why}"); continue; }
