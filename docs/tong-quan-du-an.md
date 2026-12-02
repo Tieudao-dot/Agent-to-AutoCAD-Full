@@ -8,7 +8,22 @@ quy tắc làm việc và danh bạ thread: [`../CLAUDE.md`](../CLAUDE.md).
 
 ## 1. Tình hình
 
-*Cập nhật 26/11/2026 05h40 (giờ VN).*
+*Cập nhật 02/12/2026 16h30 (giờ VN).*
+
+- **Đợt I xong (02/12): bộ chuẩn công ty học số từ tài liệu + kế hoạch thông số có nguồn.**
+  - I1: lệnh `company_numbers`, học số mặc định từ PDF / Word / Excel qua thẻ duyệt (kết cấu, ống, hạ tầng), gộp với chuẩn
+    công ty học từ bản vẽ mẫu (H4). I2: gom 40 số kích thước 3D kiến trúc về `ArchNumbers`. I3: 41 số kiến trúc theo bộ
+    chuẩn; lệnh chỉ đọc `parameter_plan`, bảng "Thông số" trên thẻ kế hoạch (Làm theo kế hoạch / Sửa / Bỏ), ô ⚙ "Luôn hỏi
+    kế hoạch thông số"; chữ nguồn do plugin dựng.
+  - Mỗi phần có thread viết và thread khác rà (17 lỗi sửa); test tổng thể (1 lỗi); kiểm tra độc lập 40 lỗi KTI, 40 sửa
+    đúng qua 2 lượt sửa và 3 lượt soát.
+  - **Nhánh chốt: `full/nang-cap-i-tong-the`, code `cfea555`** (CI 46846218025 xanh: trợ lý 480, lõi 1832; đầu nhánh
+    `2d1a6c3` chỉ thêm tài liệu). Khi chưa chọn bộ chuẩn, mọi lệnh cho kết quả như cuối đợt H.
+  - **Bộ cài thử bản 8** (`full/ban-thu-noi-bo` @ `01aa293`, CI 46848852490 xanh, lõi 1840): **không hết hạn** (chủ dự án
+    chốt 02/12), vẫn bỏ qua kích hoạt.
+  - Báo cáo: [`bao-cao-dot-i-02-12.md`](bao-cao-dot-i-02-12.md). Con số và điểm chờ chốt: `docs/dot-i-cho-duyet.md` trên
+    nhánh tích hợp. Kiểm tra độc lập: [`kiem-tra-doc-lap-dot-i.md`](ban-giao/kiem-tra-doc-lap-dot-i.md).
+  - **Chưa kiểm:** AutoCAD thật, Claude thật (có đưa thẻ kế hoạch đúng luật không), file Word / PDF / Excel thật của khách.
 
 - **Đợt F và đợt G xong (25–26/11):** chủ dự án thử thật bộ cài thử bản 3 chạy ổn, chốt nâng cấp tiếp trước khi phát hành.
   - Đợt F (F1 → F5): UCS + nút chế độ; 2D dùng hằng ngày; 3D đẹp và đúng hơn; mở chat nhanh + xuất Excel; ô nạp gọn,
@@ -76,6 +91,11 @@ quy tắc làm việc và danh bạ thread: [`../CLAUDE.md`](../CLAUDE.md).
 6. **Duyệt con số và quyết định tự chọn của đợt F + G** (chủ dự án chọn 26/11: thử thật rồi duyệt): [`dot-f-cho-duyet.md`](dot-f-cho-duyet.md),
    [`dot-g-cho-duyet.md`](dot-g-cho-duyet.md); 6 quyết định của luồng chính ở mục 6 của
    [`bao-cao-dot-f-g-26-11.md`](bao-cao-dot-f-g-26-11.md).
+
+7. **Đợt I (02/12):** thử **bộ cài thử bản 8** theo mục I-0 của khối "Đợt I" trong checklist tổng (đưa file PDF / Word /
+   Excel thật để học số; xem Claude có đưa thẻ kế hoạch thông số trước khi vẽ); chốt 7 điểm ở mục 4b của
+   [`bao-cao-dot-i-02-12.md`](bao-cao-dot-i-02-12.md); duyệt con số trong `docs/dot-i-cho-duyet.md` (nhánh tích hợp).
+8. Đặt thời gian hiệu lực cho plugin (chủ dự án nói sẽ làm sau; bản 8 đang không hết hạn).
 
 ## 3. Đã chốt
 
@@ -254,3 +274,11 @@ Sau đợt F + G (ước tính, đo ở thread test tổng thể đợt G; đợ
   - 00h08 sửa KTP xong: A (H9, `06c3fb6`), B (H7 / H8, `bca2b36`), C (H6, `0ed7562`, tìm thêm 1 lỗi nặng `Alignment.At`). Gộp `0d5da4c`, CI 45863381169 xanh (lõi 1708, trợ lý 467); commit cuối `5611f3f` (chỉ bàn giao). Thread kiểm tra độc lập phần 2 đang soát lại.
   - 00h20 → 01h25 ba vòng sửa / soát lại KTP (lượt 2 `83508ee`, lượt 3 `f94e2e2`, CI 45873682917 xanh). Chủ dự án chốt thêm: khe thép dầm 25 / 30 mm, thép cột 50 mm (TCVN 5574); lượt soát 3 là lượt cuối. Kết quả: 55 lỗi KTP, 54 sửa đúng, 1 nhẹ để lại (KTP-55).
   - 01h38 bộ cài thử bản 7 xong (`full/ban-thu-noi-bo` @ `24f3b0d`, CI 45876397319 xanh, artifact `ThuNoiBo-nang-cap-7-0.9.4`, 142 MB); link gửi thread Lưu trữ bộ cài. **Đợt H phần 2 xong**, báo cáo [`bao-cao-dot-h-phan-2-26-11.md`](bao-cao-dot-h-phan-2-26-11.md).
+- **02/12/2026:**
+  - Sáng: chủ dự án hỏi về việc lấy số mặc định từ tài liệu; luồng chính viết [`de-xuat-hoc-so-tu-tai-lieu.md`](de-xuat-hoc-so-tu-tai-lieu.md). Chủ dự án chọn "làm cách 2", thêm quy tắc "kế hoạch thông số + nguồn trước khi làm", chốt 7 điểm (hai bước chạy liền; gộp với chuẩn công ty H4; mọi gói; áp cho mọi lệnh có số mặc định, có ngoại lệ, tắt được trong ⚙; duyệt số ở báo cáo cuối; I1 với I2 song song; bộ cài thử từ bản 8 không hết hạn).
+  - 10h35 giao I1 (thread đợt F2) và I2 (thread Test & sửa F1). 11h34 I2 viết xong, 11h41 rà xong (thread đợt F1, 2 lỗi; `9b8a198`). 12h21 I1 viết xong, 12h32 rà xong (thread đợt F1, 8 lỗi, 3 nặng; `ccc0c8f`).
+  - 12h00 → 13h24 I3 (thread Test & sửa F1 viết; gộp I1 + I2, 41 số `arch.*` theo bộ chuẩn, kế hoạch thông số + nguồn; `ad12bcc`); 13h39 rà xong (thread đợt F2, 7 lỗi, 1 nặng; `9776927`).
+  - 13h39 test tổng thể (thread đợt F1; sửa TTI-01: 13 mã skill đã phát hành; `8034bcd`) và mở thread kiểm tra độc lập `session_01D56HmJ9prJxf9oXg6NcyLF`. 13h52 báo cáo: 35 lỗi KTI (7 nặng, 4 trong đó ở bộ đọc tài liệu).
+  - 14h00 → 15h00 hai thread sửa dừng vì hết hạn mức 5 giờ; chủ dự án nhắc, luồng chính cho chạy lại. 15h27 gộp ba phần sửa (`4cf42ee`, CI 46841332695 xanh). 15h34 soát lượt 1: 33 / 35 đúng, 5 lỗi mới. 15h48 lượt sửa 2 (`db5291c`); 15h51 soát lượt 2: 8 / 8 đúng.
+  - 15h52 CI 46844690329 trên `db5291c` đỏ: 1 test đọc file nguồn theo "\n" gặp CRLF trên Windows (lỗi test). Luồng chính đã giao build bộ cài trước khi lượt CI này xong, phải cho dừng. Sửa test + tách `Core/PlanCards.cs` (`cfea555`, đụng code); soát lượt 3: 4 / 4 đúng; CI 46846218025 xanh (trợ lý 480, lõi 1832).
+  - 16h17 bộ cài thử bản 8 xong (`full/ban-thu-noi-bo` @ `01aa293`, CI 46848852490 xanh, lõi 1840, artifact `ThuNoiBo-nang-cap-8-0.9.4`, 141,7 MB, không hết hạn); link gửi thread Lưu trữ bộ cài. **Đợt I xong**, báo cáo [`bao-cao-dot-i-02-12.md`](bao-cao-dot-i-02-12.md). Chi phí các thread khoảng $167 (ước $90–140), thời gian 5 giờ 45 phút.

@@ -1,8 +1,5 @@
 # Báo cáo đợt I: bộ chuẩn công ty học số từ tài liệu + kế hoạch thông số (02/12/2026)
 
-> **BẢN NHÁP, 02/12/2026 16h15.** Bộ cài bản 8 đang build, chưa có link. Ba chỗ còn chờ điền: trạng thái bộ cài (mục 1),
-> link tải (mục 2), thời gian và chi phí (mục 10). Luồng chính bỏ dòng này khi hoàn tất.
-
 *Luồng chính viết. Đợt I làm theo yêu cầu "làm cách 2" và quy tắc cậu thêm ngày 02/12: nhận việc xong phải đưa kế hoạch thông
 số để khách xác nhận rồi mới làm, và nêu rõ số lấy từ tài liệu nào.*
 
@@ -15,7 +12,7 @@ số để khách xác nhận rồi mới làm, và nêu rõ số lấy từ tà
 | I3: 41 số 3D kiến trúc theo bộ chuẩn; kế hoạch thông số + nguồn cho mọi lệnh có số mặc định | Xong, có thread khác rà |
 | Test tổng thể | Xong, sửa 1 lỗi chéo |
 | Kiểm tra độc lập bằng agent mới | 40 lỗi, 40 sửa đúng; soát lại 3 lượt |
-| Bộ cài thử bản 8, không hết hạn | Đang build từ `cfea555` (chưa xong lúc viết bản nháp) |
+| Bộ cài thử bản 8, không hết hạn | Xong, CI xanh |
 
 - Nhánh tích hợp: `full/nang-cap-i-tong-the`, commit nguồn chốt `cfea555`.
 - CI trên `cfea555` (run 46846218025), luồng chính tự đọc log: trợ lý 480 đạt / 0 lỗi; lõi 1832 đạt / 0 lỗi; build đủ ba
@@ -24,8 +21,15 @@ số để khách xác nhận rồi mới làm, và nêu rõ số lấy từ tà
 
 ## 2. Bộ cài thử bản 8
 
-*Chưa có: thread "Bộ cài thử nội bộ" đang gộp `cfea555` vào `full/ban-thu-noi-bo` và chạy CI. Luồng chính điền commit, số
-run CI, tên file và cách tải sau khi tự kiểm CI xanh và file tải được.*
+- File: `AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4` (141,7 MB), GitHub giữ tới 02/03/2027.
+- Tải (cần đăng nhập GitHub): <https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46848852490>, kéo xuống mục
+  **Artifacts**. Thread "Lưu trữ bộ cài" giữ link và hướng dẫn cài.
+- Nhánh `full/ban-thu-noi-bo` @ `01aa293`, gồm đúng commit nguồn chốt `cfea555` và phần bỏ hạn dùng.
+- CI run 46848852490, luồng chính tự đọc log: trợ lý 480 đạt / 0 lỗi; lõi 1840 đạt / 0 lỗi (1832 của nguồn + 8 test của bản
+  thử, trong đó có test "không có hạn").
+- Đã kiểm file: GitHub có file, chưa hết hạn lưu, và cấp được link tải. Tớ không tự tải thử được 141 MB từ máy của tớ vì mạng
+  ở đây chặn máy chủ lưu file của GitHub; cậu tải mà lỗi thì báo tớ.
+- Một lượt CI trước đó của nhánh bộ cài (run 46846263556) đỏ và không dùng: nó build từ commit nguồn cũ `db5291c`, xem mục 9.
 
 **Lưu ý:** từ bản 8 bộ cài thử không hết hạn và vẫn bỏ qua kích hoạt (cậu chốt 02/12). Ai có file là dùng được mãi, nên chỉ
 giữ nội bộ, không gửi ra ngoài.
@@ -144,4 +148,26 @@ mất chữ và dính số; PDF có chữ bị coi là bản scan; PDF scan nhi�
 
 ## 10. Thời gian và chi phí
 
-*Chưa có: luồng chính điền sau khi bản 8 xong, lấy chi phí cộng dồn của từng thread trừ mốc đầu đợt I.*
+**Thời gian:** khoảng 5 giờ 45 phút, từ lúc giao I1 / I2 (khoảng 10h35) tới lúc CI bản 8 xanh (16h17). Trong đó khoảng 1
+giờ hai thread đứng vì hết hạn mức 5 giờ. Ước ban đầu: 4,5–5 giờ. Khâu tốn nhất: kiểm tra độc lập và hai lượt sửa sau đó
+(khoảng 2 giờ 30 phút).
+
+**Chi phí** (chi phí cộng dồn của từng thread trừ mốc đầu đợt I; mốc đầu của ba thread cũ là số tớ ghi được gần nhất nên có
+thể lệch vài đô):
+
+| Thread | Việc trong đợt I | Khoảng |
+| --- | --- | --- |
+| Thread đợt F1 | Rà I1, rà I2, test tổng thể, sửa phần đọc tài liệu, gộp, lượt sửa 2 | $48 |
+| Thread đợt F2 | Viết I1, rà I3, sửa phần lõi bộ chuẩn | $41 |
+| Thread Test & sửa F1 | Viết I2, viết I3, sửa phần kế hoạch thông số | $39 |
+| Kiểm tra độc lập đợt I | 1 lượt kiểm + 3 lượt soát | $31 |
+| Bộ cài thử nội bộ | Bỏ hạn dùng, bản 8 (2 lượt CI, 1 lượt không dùng) | $8 |
+| **Cộng các thread** | | **khoảng $167** |
+| Luồng chính | Đề xuất, kế hoạch, điều phối, báo cáo trong ngày 02/12 | khoảng $34 |
+
+Ước ban đầu cho các thread: $90–140. Vượt khoảng $30–75. Lý do chính: lượt kiểm tra độc lập ra 40 lỗi nên cần hai lượt sửa
+và ba lượt soát (tớ ước một lượt sửa); phần kế hoạch thông số lớn hơn ước (phải dựng nguồn ở phía plugin thay vì để Claude
+ghi).
+
+**Hạn mức tài khoản:** giới hạn dùng 7 ngày đang ở mức cảnh báo; theo số hệ thống trả về thì mở lại lúc 00h00 ngày 03/12
+(giờ Việt Nam). Việc nặng tiếp theo nên để sau mốc đó.
