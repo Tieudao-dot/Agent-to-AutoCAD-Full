@@ -474,6 +474,10 @@ namespace ClaudeCAD.Plugin.Core
                     break;
                 case "deg":
                     if (u == "deg") return (true, v, null);
+                    // nâng cấp đợt I3: a slope written as % / 1:n / a ratio becomes degrees; the card shows both ("35 % → 19,29°")
+                    if (u == "%") return (true, Math.Round(Math.Atan(v / 100) * 180 / Math.PI, 2), null);
+                    if (u == "ratio") return (true, Math.Round(Math.Atan(v) * 180 / Math.PI, 2), null);
+                    if (u == "1/n") return v > 0 ? (true, Math.Round(Math.Atan(1 / v) * 180 / Math.PI, 2), null) : (false, 0, "a slope 1/0");
                     break;
             }
             return (false, 0, $"unit '{unit}' cannot be turned into {item.Unit}");
@@ -540,7 +544,7 @@ namespace ClaudeCAD.Plugin.Core
 
         public static void ForgetUserMessages() { lock (_userMessages) _userMessages.Clear(); }
 
-        private static bool UserTyped(string quote)
+        public static bool UserTyped(string quote)
         {
             var k = QuoteKey(quote);
             if (k.Length == 0) return false;

@@ -3433,7 +3433,8 @@ namespace ClaudeCAD.Plugin.UI
             _openConfirmButtons.Add(drop);
             row.Children.Add(go);
             row.Children.Add(edit);
-            row.Children.Add(drop);
+            if (!numbers) row.Children.Add(drop); // nâng cấp đợt I3: the parameter plan has two buttons (Làm theo kế hoạch / Sửa)
+            else _openConfirmButtons.Remove(drop);
             row.Children.Add(answer);
             stack.Children.Add(row);
             PlaceCard(Card(stack, "plan"));

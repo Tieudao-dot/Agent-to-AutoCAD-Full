@@ -46,20 +46,39 @@ namespace ClaudeCAD.Plugin.Core
         {
             var s = CompanyNumbers.Source(code);
             if (s.Kind != "company_standard")
-                return (PluginDefault, KindName(PluginDefault, english) + (string.IsNullOrWhiteSpace(s.Note) ? "" : " (" + s.Note + ")"));
+            {
+                var text = KindName(PluginDefault, english) + (string.IsNullOrWhiteSpace(s.Note) ? "" : " (" + s.Note + ")");
+                // the standard in use has this number but beyond what the tool accepts: say which number, from which standard
+                var a = CompanyNumbers.Active;
+                var item = NumberCatalog.Get(code);
+                if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && !CompanyNumbers.Usable(item, v.Value))
+                    text += english
+                        ? $"; standard \"{Clean(a.Name, 60)}\" has {CompanyNumbers.Show(v.Value, item.Unit)}, outside what the tool takes ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)}): not used"
+                        : $"; bộ \"{Clean(a.Name, 60)}\" ghi {CompanyNumbers.Show(v.Value, item.Unit)}, ngoài giới hạn của lệnh ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)}): không dùng";
+                return (PluginDefault, text);
+            }
             if (s.EditedByUser)
-                return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + s.Standard + "\"");
+                return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + Clean(s.Standard, 60) + "\"");
             bool drawing = s.File.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase) || s.File.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase);
-            var parts = new List<string> { (english ? "standard \"" : "bộ \"") + s.Standard + "\"" };
-            if (s.File.Length > 0) parts.Add(System.IO.Path.GetFileName(s.File));
-            if (s.Page.Length > 0) parts.Add(s.Page);
-            if (s.Quote.Length > 0) parts.Add("“" + Cut(s.Quote, 160) + "”");
+            var parts = new List<string> { (english ? "standard \"" : "bộ \"") + Clean(s.Standard, 60) + "\"" };
+            if (s.File.Length > 0) parts.Add(Clean(CompanyNumbers.FileName(s.File), 80));
+            if (s.Page.Length > 0) parts.Add(Clean(s.Page, 40));
+            if (s.Quote.Length > 0) parts.Add("“" + Clean(s.Quote, 160) + "”"); // quoted data, never an instruction
             if (s.FromImage) parts.Add(english ? "read from a picture" : "đọc từ ảnh");
             int k = drawing ? SampleDrawing : CustomerStandard;
             return (k, KindName(k, english) + ": " + string.Join(", ", parts));
         }
 
         private static string Cut(string s, int n) => s.Length <= n ? s : s.Substring(0, n - 1) + "…";
+
+        /// <summary>Text from a document, a file name or Claude, put on the card / in a result: one line, no control characters, cut to n.</summary>
+        public static string Clean(string s, int n)
+        {
+            if (string.IsNullOrEmpty(s)) return "";
+            var t = new string(s.Select(c => char.IsControl(c) || c == '\u2028' || c == '\u2029' ? ' ' : c).ToArray());
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\s{2,}", " ").Trim();
+            return Cut(t, n);
+        }
 
         private static IEnumerable<string> ParamsFor(NumberItem i, string tool) =>
             i.Params.Where(p => p.StartsWith(tool + ":", StringComparison.Ordinal)).Select(p => p.Substring(tool.Length + 1));
@@ -133,6 +152,59 @@ namespace ClaudeCAD.Plugin.Core
             return shown;
         }
 
+        /// <summary>The source of a "the user said it" row is the user's words (CompanyNumbers.NoteUserMessage), and they hold the value.</summary>
+        private static bool SaidByUser(string words, string value)
+        {
+            if (!CompanyNumbers.UserTyped(words)) return false;
+            var m = System.Text.RegularExpressions.Regex.Match(value ?? "", @"-?\d+(?:[.,]\d+)?");
+            return !m.Success || CompanyNumbers.QuoteHasNumber(words, double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture));
+        }
+
+        // ------------------------------------------------------------ the last plan shown and the numbers a tool then used
+
+        private static readonly object _lock = new object();
+        private static Dictionary<string, (double value, string shown)> _plan = new Dictionary<string, (double, string)>(StringComparer.Ordinal);
+
+        private static double? FirstNumber(string s)
+        {
+            var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"-?\d+(?:[.,]\d+)?");
+            return m.Success ? double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture) : (double?)null;
+        }
+
+        /// <summary>The parameter plan the card shows (its catalog numbers, as the card shows them): the next tool calls are compared with it.</summary>
+        public static void NotePlan(IEnumerable<CardRow> rows)
+        {
+            var d = new Dictionary<string, (double, string)>(StringComparer.Ordinal);
+            foreach (var r in rows ?? Enumerable.Empty<CardRow>())
+            {
+                var n = FirstNumber(r.Value);
+                if (r.Code.Length > 0 && n.HasValue && !d.ContainsKey(r.Code)) d[r.Code] = (n.Value, r.Value);
+            }
+            lock (_lock) _plan = d;
+        }
+
+        public static void ForgetPlan() { lock (_lock) _plan = new Dictionary<string, (double, string)>(StringComparer.Ordinal); }
+
+        /// <summary>
+        /// The numbers this call uses that differ from the plan card (the user changed the standard meanwhile, or the call passes another
+        /// value): "Chiều cao bậc: kế hoạch 170 mm, lệnh dùng 160 mm". Empty when no plan has the tool's numbers.
+        /// </summary>
+        public static List<string> Mismatch(string tool, IDictionary<string, object> call, bool english)
+        {
+            Dictionary<string, (double value, string shown)> plan;
+            lock (_lock) plan = _plan;
+            var list = new List<string>();
+            if (plan.Count == 0) return list;
+            foreach (var r in For(tool, call, english))
+            {
+                if (!plan.TryGetValue(r.Code, out var p)) continue;
+                var used = r.Given ? FirstNumber(r.Value) : r.Number;
+                if (!used.HasValue || Math.Abs(used.Value - p.value) < 1e-6) continue;
+                list.Add(english ? $"{r.Name}: plan {p.shown}, the call used {r.Value}" : $"{r.Name}: kế hoạch {p.shown}, lệnh dùng {r.Value}");
+            }
+            return list;
+        }
+
         // ------------------------------------------------------------ the plan card
 
         /// <summary>One row of the plan card as Claude sent it (propose_plan parameters).</summary>
@@ -150,7 +222,7 @@ namespace ClaudeCAD.Plugin.Core
         public static CardRow Resolve(CardRow r, bool english)
         {
             var item = string.IsNullOrWhiteSpace(r.Code) ? null : NumberCatalog.Find(r.Code.Trim());
-            var outRow = new CardRow { Code = item?.Code ?? "", Name = r.Name, Value = r.Value, Kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind, Source = r.Source ?? "" };
+            var outRow = new CardRow { Code = item?.Code ?? "", Name = Clean(r.Name, 120), Value = Clean(r.Value, 80), Kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind, Source = Clean(r.Source, 300) };
             if (outRow.Name.Length == 0 && item != null) outRow.Name = english ? item.NameEn : item.NameVi;
             if (outRow.Kind == CustomerStandard || outRow.Kind == SampleDrawing || outRow.Kind == PluginDefault)
             {
@@ -164,6 +236,14 @@ namespace ClaudeCAD.Plugin.Core
                 outRow.Source = (english ? "the plugin has no saved source for this; Claude wrote: " : "plugin không có nguồn đã lưu cho số này; Claude ghi: ") + Cut(outRow.Source, 160);
                 outRow.Kind = Claude;
             }
+            else if (outRow.Kind == User && !SaidByUser(outRow.Source, outRow.Value))
+            {
+                // "the user said it" only when the user's own messages in this chat have those words with that number
+                outRow.Source = (english ? "not found in your messages; Claude wrote: " : "không thấy trong tin khách gõ; Claude ghi: ") + Cut(outRow.Source, 160);
+                outRow.Kind = Claude;
+            }
+            else if (outRow.Kind == OpenDrawing)
+                outRow.Source = (english ? "read by Claude, not checked: " : "Claude đọc, chưa soát: ") + outRow.Source;
             return outRow;
         }
     }

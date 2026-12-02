@@ -35,6 +35,9 @@ namespace ClaudeCAD.Plugin.Drawing
         {
             var tool = p.Str("tool").Trim();
             var plan = ctx.Dispatcher?.Plan ?? PlanLogic.PlanFull;
+            // the tool must exist and be in this machine's plan / work mode: no numbers of a tool the user cannot run
+            if (ctx.Dispatcher != null && !ctx.Dispatcher.TryGet(tool, out _)) throw ToolException.Invalid($"parameter_plan: unknown tool '{ParamPlan.Clean(tool, 60)}'.");
+            if (!PlanLogic.Allowed(plan, tool)) throw new ToolException(ErrorCodes.NotInPlan, $"parameter_plan: {ParamPlan.Clean(tool, 60)} is not in this machine's plan / work mode.");
             var call = p.Has("params") ? p.Obj("params").Raw : new Dictionary<string, object>();
             var rows = ParamPlan.For(tool, call, L.Lang == "en").Where(r => NumberCatalog.Visible(NumberCatalog.Get(r.Code), plan)).ToList();
             var r = new Dictionary<string, object> { ["tool"] = tool };
@@ -65,10 +68,12 @@ namespace ClaudeCAD.Plugin.Drawing
         internal static object WithNumbersUsed(object result, string tool, Params p, bool writes)
         {
             if (!writes || !(result is Dictionary<string, object> d) || d.ContainsKey("numbers_used")) return result;
+            var diff = ParamPlan.Mismatch(tool, p.Raw, false); // also when the call gives every number itself
             var used = ParamPlan.UsedList(tool, p.Raw);
-            if (used == null) return result;
-            d["numbers_used"] = used;
-            if (ParamPlan.LeftOut(tool, p.Raw)) d["defaults_left_out"] = true;
+            if (used != null) d["numbers_used"] = used;
+            if (used != null && ParamPlan.LeftOut(tool, p.Raw)) d["defaults_left_out"] = true;
+            if (diff.Count > 0)
+                d["plan_mismatch"] = "These numbers differ from the parameter plan card: " + string.Join("; ", diff) + ". Tell the user which numbers were used and why (the company standard changed, or another value was passed).";
             return result;
         }
 

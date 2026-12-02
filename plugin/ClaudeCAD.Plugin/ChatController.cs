@@ -665,6 +665,7 @@ namespace ClaudeCAD.Plugin
             _chatGen++;
             _pendingConfirm = null;
             _pendingPlan = null;
+            ParamPlan.ForgetPlan(); // nâng cấp đợt I3: a new chat has no parameter plan
             _transcriptDoc = doc;
             _transcript = _store.Load(KeyFor(doc), SafeDocName(doc));
             _undoAvailable = false;
@@ -1815,7 +1816,10 @@ namespace ClaudeCAD.Plugin
                 int.TryParse(S("source_kind"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int kind);
                 var value = S("value");
                 if (S("unit").Length > 0 && value.Length > 0) value += " " + S("unit");
-                list.Add(ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish));
+                var row = ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish);
+                // a plan of several tools (stair + railing + roof): one row per catalog number
+                if (row.Code.Length > 0 && list.Any(x => x.Code == row.Code)) continue;
+                list.Add(row);
             }
             return list;
         }
@@ -2748,7 +2752,9 @@ namespace ClaudeCAD.Plugin
                         var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
                         lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); }
-                        Ui.AddPlanCard(id, summary, steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
+                        if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
+                        // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its two buttons
+                        Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
                         var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}").ToList();
                         if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));

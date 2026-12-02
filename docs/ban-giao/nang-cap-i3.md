@@ -91,6 +91,28 @@ Thử tay: `docs/checklist-dot-i3.md`.*
   - bảng `Params` hai bên lệch nhau là lỗi im lặng;
   - tốn thêm một lượt hỏi cho việc nhỏ.
 
+### Đối chiếu danh sách chỗ dễ sai của người rà (02/12)
+
+| # | Xử lý |
+| --- | --- |
+| 1 | Mọi `const = ArchNumbers.X` thành thuộc tính `=>`; build 3 target 0 lỗi. Không chỗ nào dùng chúng làm tham số mặc định / `case` |
+| 2 | `LibItem.Width` / `Depth` đọc theo mã lúc gọi. Tên block mang kích thước (`CUA-DI-900`, sâu khác thì `…x200`). Block cùng tên mà khác cỡ (vd đã chèn trước khi đổi bộ, tường khác) được **giữ nguyên, không định nghĩa lại**; block mới tên `…-TV`, kết quả có `kept_block` báo khách (tên cũ, cỡ mới, bộ đang chọn). `block` trả đúng tên thật đã chèn (trước đây trả tên dự định) |
+| 3 | Giới hạn cứng của số `arch.*` = giới hạn của lệnh (`LimitsOf`). Thẻ duyệt tô đỏ số vượt giới hạn; số lưu sẵn mà vượt thì lệnh dùng mặc định, và `parameter_plan` / `numbers_used` ghi "bộ "X" ghi 260 mm, ngoài giới hạn của lệnh (100 – 250 mm): không dùng". Số có mặc định gần mép khoảng: giới hạn cứng (½ min … 2 × max, hoặc giới hạn lệnh) luôn chứa mặc định (test `Every_arch_number…`) |
+| 4 | Lọc gói theo `Tools`: máy 2D thấy số cửa / cửa sổ (`insert_library_block`) và tường vẽ lại từ ảnh; máy 3D thấy số khối (test) |
+| 5 | Một danh mục (`NumberCatalog`, nhóm `arch`); tên Anh lấy qua `L.English`, không thêm khóa LangEn trùng (test H9 xanh) |
+| 6 | `archSource.ts` đổi dòng thuộc tính về số mặc định; tên khớp nguyên từ (`\w+` tham lam + tra bảng đúng tên). Bậc tối đa mỗi vế `Integer = true`. Skill 120 / lệnh 150 giữ nguyên |
+| 7 | Nguồn 2 / 3 / 5 do plugin viết (`Resolve`). Loại 1 chỉ giữ khi tin khách gõ trong chat (`NoteUserMessage`) có câu đó và số đó, không thì thành loại 6 "không thấy trong tin khách gõ". Loại 4 ghi "Claude đọc, chưa soát"; loại 6 tên đã có "cần kiểm" |
+| 8 | Chữ từ tài liệu / tên bộ / file / Claude lên thẻ và kết quả qua `ParamPlan.Clean`: một dòng, bỏ ký tự điều khiển, cắt độ dài; câu gốc trong ngoặc kép |
+| 9 | Duyệt = nút (`plan: 'approved'`) hoặc gõ đồng ý theo `userConfirmed` có sẵn (trạng thái ở trợ lý, đặt lại mỗi tin). Khách gõ số → không phải câu đồng ý → chưa duyệt |
+| 10 | Plugin giữ bảng của thẻ kế hoạch gần nhất (`ParamPlan.NotePlan`, xóa khi Chat mới / có thẻ mới). Lệnh chạy số khác bảng (đổi bộ giữa chừng, hoặc truyền số khác) thì kết quả có `plan_mismatch` kể từng số. Câu nhắc "chưa duyệt" chỉ khi đúng là chưa duyệt |
+| 11 | Hai ô độc lập. Ô mới bật, ô "Kế hoạch trước việc lớn" tắt → thẻ chỉ có bảng + 2 nút. Ô mới tắt → không thẻ, kết quả vẫn có số + nguồn. Thẻ xác nhận xóa / sửa nhiều không đổi (test trợ lý). Bỏ qua xác định trong code: lệnh chỉ đọc (`WritesFor`), lệnh không có số trong danh mục, lần gọi đủ tham số (`LeftOut`) |
+| 12 | `parameter_plan` từ chối lệnh không có hoặc ngoài gói / chế độ (`NOT_IN_PLAN`), và chỉ trả số hiện được với gói |
+| 13 | Đo ở mục 6; `parameter_plan` nạp khi cần |
+| 14 | Tiêu đề bảng, nút, tên loại nguồn qua `Tr` + LangEn (tên loại nguồn đổi theo ngôn ngữ trong Core, không gọi `Tr`); câu gốc giữ nguyên; luật prompt tiếng Anh dùng chung + tên nút Anh |
+| 15 | Nhiều lệnh một kế hoạch: một bảng, một dòng mỗi mã (plugin bỏ dòng trùng mã); luật prompt "không bắt đầu phần nào trước khi duyệt" |
+
+Thêm theo ghi chú I1-test mục 6: dốc mái tài liệu ghi `%`, tỉ lệ hoặc `1:n` được đổi sang độ, thẻ duyệt hiện cả số gốc ("30 %") lẫn số đã đổi (16,7°).
+
 ## 4. Con số chờ chủ dự án duyệt
 
 | Số | Ở đâu | Khách thấy gì | Vì sao đề xuất |
@@ -126,9 +148,9 @@ Thử tay: `docs/checklist-dot-i3.md`.*
 
 ## 7. Đã kiểm
 
-- Lõi **1772 / 1772** (thêm 14 test I3); trợ lý **477 / 477**, `# fail 0` (thêm 5 test `nangcapi3.test.ts`).
+- Lõi **1777 / 1777** (thêm 19 test I3); trợ lý **478 / 478**, `# fail 0` (thêm 6 test `nangcapi3.test.ts`).
 - Build 3 target (`net48`, `net8.0-windows`, `net10.0-windows`): 0 lỗi.
-- CI: gộp **46816138428** xanh; I3 lượt 1 **46821328451** (kết quả ghi khi xong).
+- CI: gộp **46816138428** xanh; I3 lượt 1 **46821328451** (trên `9f08d08`, trước các sửa theo danh sách người rà); lượt 2: xem báo cáo cuối.
 - Test có sẵn ứng với yêu cầu:
   - tắt ô;
   - 3 trường hợp bỏ qua;
