@@ -1158,6 +1158,8 @@ namespace ClaudeCAD.Plugin
             {
                 if (!_busy) return;
                 _busy = false;
+                // KTJ-15: the user typed something else (not a yes) while the plan card had changed numbers: it is still open for its button
+                if (Ui.PlanCardEdited(_planCards.Latest)) Ui.AddNote(Tr("Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa."));
                 turnDb = _turnDb;
                 _turnDb = null;
                 turnStartDoc = _turnStartDoc;
@@ -2889,10 +2891,18 @@ namespace ClaudeCAD.Plugin
                 case "param_plan_approved":
                     // nâng cấp đợt I4: the assistant found the user's typed answer a yes to the parameter plan card (its typed-confirmation rules).
                     // KTJ-06: a card whose boxes the user changed is approved only by its button (a typed yes would run the old numbers)
+                    // KTJ-15: the card's boxes were changed: the typed yes takes the changed numbers, as the button would
                     if (Ui.PlanCardEdited(_planCards.Latest))
                     {
-                        Ui.AddNote(Tr("Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa."));
-                        break;
+                        var typedEdits = Ui.TakeTypedEdits(_planCards.Latest);
+                        if (typedEdits == null)
+                        {
+                            Ui.AddNote(Tr("Có số trên thẻ không dùng được: sửa ô tô đỏ rồi bấm Làm theo kế hoạch."));
+                            break;
+                        }
+                        var changedTyped = ParamPlan.ApplyEdits(typedEdits);
+                        SaveEditsForLater(typedEdits);
+                        if (changedTyped.Count > 0) Ui.AddNote(Tr("Dùng số cậu đã sửa trên thẻ: ") + string.Join("; ", changedTyped.Select(e => e.Name + " = " + e.Text)) + ".");
                     }
                     ParamPlan.ApproveTyped();
                     break;

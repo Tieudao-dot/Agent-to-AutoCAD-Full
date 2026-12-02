@@ -449,8 +449,10 @@ namespace ClaudeCAD.Plugin.Core
                 case "build_stair":
                 {
                     // KTJ-05: the gap between the two flights is only for a U stair (no type = straight, the tool's default)
-                    var type = Str(call, "type") ?? "straight";
-                    if (type != "u") Drop("arch.stair_gap");
+                    // KTJ-14: the tool's own reading of the type ("chữ U", "U shape", "dogleg" are a U stair)
+                    string type;
+                    try { type = StairLogic.NormalizeType(Str(call, "type")); } catch (ToolException) { type = null; } // the tool refuses it anyway
+                    if (type != null && type != "u") Drop("arch.stair_gap");
                     break;
                 }
                 case "insert_library_block":

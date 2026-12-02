@@ -78,6 +78,25 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>
+        /// KTJ-15: the card's values as edits (the button and a typed yes both use this): each row with the text in its box and its "use
+        /// it next time" tick. blocked = a changed value the tools cannot take (not a number of its unit, beyond the limits): not applied.
+        /// </summary>
+        public static (List<CardEdit> edits, bool blocked) EditsFromCard(IEnumerable<(CardRow row, string text, bool save)> boxes, bool english)
+        {
+            var list = new List<CardEdit>();
+            bool blocked = false;
+            foreach (var (row, text, save) in boxes ?? Enumerable.Empty<(CardRow, string, bool)>())
+            {
+                var t = (text ?? "").Trim();
+                bool changed = t != (row.Value ?? "").Trim();
+                var check = changed ? CheckValue(row.Code, t, english) : new Check { Number = row.Number };
+                if (changed && check.Blocks) blocked = true;
+                list.Add(new CardEdit { Code = row.Code, Name = row.Name, Text = t, Number = check.Number ?? row.Number, Changed = changed, SaveForLater = changed && save });
+            }
+            return (list, blocked);
+        }
+
+        /// <summary>
         /// "Làm theo kế hoạch" with the card's values: the plan of this chat takes the user's numbers (changed rows marked as such);
         /// a value that does not pass CheckValue is ignored (the card never lets it through). Returns the changed rows.
         /// </summary>
