@@ -1460,6 +1460,7 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 | I-0-5 | Bộ ABC đang dùng. "Dựng cầu thang chữ L ở đây" | **Trước khi vẽ**, thẻ kế hoạch có bảng **Thông số**; số nào lấy từ bộ ABC ghi đúng tên file + trang + câu gốc; số mặc định ghi "mặc định plugin". Bản vẽ chưa đổi đến khi bấm **Làm theo kế hoạch** |
 | I-0-6 | "Vẽ thép dầm 220×400 nhịp 5 m" khi bộ ABC có lớp bảo vệ dầm 30 mm | Claude kể lớp bảo vệ 30 mm **theo bộ ABC** (không nói 25); kết quả có dòng "theo bộ chuẩn ABC" |
 | I-0-7 | Đang lúc một lệnh dài chạy (vd "soát lỗi cả thư mục"), mở ⚙ đổi bộ chuẩn | Lệnh đang chạy không lỗi; lệnh sau dùng bộ mới |
+| I-0-9 | Gửi **2–3 file PDF thật của công ty** (xuất từ phần mềm khác nhau: Word, AutoCAD, phần mềm dự toán), "học số từ file này" | So **vài con số** trên thẻ với file: số không bị tách ("2 5 mm") hay dính ("1200 mm" từ "1" + "200 mm"); trang có chữ phông Việt kiểu cũ thì Claude nói đọc từ ảnh, không ra ký tự lạ (nghi vấn 6 của kiểm tra độc lập) |
 | I-0-8 | ⚙ ▸ English, làm lại I-0-1 và I-0-5 | Thẻ duyệt, bảng "Parameters", nguồn bằng tiếng Anh; câu gốc giữ tiếng Việt nguyên văn; chữ vẽ vào bản vẽ vẫn tiếng Việt |
 
 ## I-1. Bộ chuẩn công ty học số (I1, ~35 phút; mục của `checklist-dot-i1.md`)
@@ -1474,7 +1475,7 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 | A4 | Trên thẻ, bỏ tích một dòng, sửa số một dòng khác, bấm **Lưu** | Ghi chú "Đã lưu … số vào bộ chuẩn ABC. Các lệnh đang dùng bộ này"; Claude xác nhận. Dòng bỏ tích không được lưu |
 | A5 | Vẽ lại thép dầm như A3 | Lớp bảo vệ **30**; kết quả của Claude có câu "theo bộ chuẩn ABC" |
 | A6 | "Cho tớ xem bộ số ABC" | Danh sách số với nguồn: tên file + trang, hoặc "sửa tay"; số chưa có trong bộ ghi "mặc định plugin" |
-| A7 | Tài liệu có một số rất lạ (vd "lớp bảo vệ dầm 150 mm") | Dòng đó **tô đỏ** "ngoài khoảng hợp lý", **không tự tích** |
+| A7 | Tài liệu có một số lạ nhưng chưa quá giới hạn (vd "lớp bảo vệ dầm 80 mm") | Dòng đó **tô đỏ** "ngoài khoảng hợp lý", **không tự tích** (số quá giới hạn như 150 mm thì báo "Vượt giới hạn plugin nhận…", không lưu được) |
 | A8 | Tài liệu ghi hai số khác nhau cho cùng một mục (vd lớp bảo vệ sàn 15 mm ở tr. 2, 20 mm ở tr. 9) | Dòng có ô chọn hai số, không tự tích; chọn một rồi tích mới lưu |
 | A9 | Tài liệu ghi neo bằng mm ("neo 500 mm") | Claude nói mục neo tính theo d, không đổi được từ mm; không đề xuất số đó |
 | A10 | Bấm **Bỏ** trên một thẻ khác | "Đã bỏ bảng số: không số nào được lưu"; số đang dùng không đổi |
@@ -1497,7 +1498,7 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 | C2 | Gõ "dùng bộ số ABC" | Claude chọn bộ ABC; mở ⚙ thấy ABC đang chọn |
 | C3 | "Quay về mặc định" | Như C1 |
 | C4 | "Đổi lớp bảo vệ cột thành 35 trong bộ ABC" | Thẻ duyệt một dòng, nguồn "Cậu gõ"; Lưu rồi mới dùng |
-| C5 | "Xuất bộ ABC ra file" | File `abc.chuan-cong-ty.json` cạnh bản vẽ; xuất lần nữa cùng tên: hiện thẻ ghi đè |
+| C5 | "Xuất bộ ABC ra file" | File `abc.chuan-cong-ty.json` cạnh bản vẽ (bản vẽ mới chưa lưu: thư mục Documents); xuất lần nữa cùng tên: hiện thẻ ghi đè |
 | C6 | Trên máy khác (hoặc xóa bộ ABC trước): "nhập bộ chuẩn từ file này" | Thẻ duyệt hiện các số kèm nguồn gốc; Lưu rồi mới dùng |
 | C7 | Đóng AutoCAD, mở lại, vẽ thép dầm | Vẫn dùng bộ đang chọn (lớp bảo vệ theo bộ) |
 
@@ -1533,7 +1534,7 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 | # | Làm gì | Thấy gì là đạt |
 | --- | --- | --- |
 | A1 | ⚙ ▸ Bộ chuẩn công ty: **mặc định plugin**. Nhờ "dựng cầu thang 1 vế cao 3,3 m ở đây", bấm **Làm theo kế hoạch** | Bậc cao ~157 mm (21 bậc), rộng bậc 280, vế rộng 1000, bản thang 120: y như trước đợt I3 |
-| A2 | "Học số mặc định từ file Word này, lưu bộ ABC" | Thẻ duyệt có dòng nhóm **Kiến trúc 3D**: chiều cao bậc 170 mm, chiều cao tầng 3,6 m → 3600 mm, độ dốc mái 35°, câu gốc + trang. Bấm **Lưu** |
+| A2 | "Học số mặc định từ file Word này, lưu bộ ABC" | Thẻ duyệt có các dòng số kiến trúc (thuộc nhóm "Kiến trúc 3D" khi xem bằng "cho xem bộ ABC"): chiều cao bậc 170 mm, chiều cao tầng 3,6 m → 3600 mm, độ dốc mái 35°, câu gốc + trang. Bấm **Lưu** |
 | A3 | Dựng lại thang như A1 | Thẻ kế hoạch ghi "Chiều cao bậc 170 mm — tiêu chuẩn của khách: bộ "ABC", tên file, trang, câu gốc"; thang dựng xong có bậc ~165 mm (20 bậc), kết quả ghi "theo bộ chuẩn ABC" |
 | A4 | "Lợp mái 2 dốc cho khối nhà này" | Độ dốc mặc định là **35°** (của bộ ABC) |
 | A5 | Vẽ lại từ ảnh mặt bằng không ghi độ dày tường, bộ ABC có "tường 220" | Claude nói dùng tường 220 (theo bộ ABC); không có bộ thì 200 |

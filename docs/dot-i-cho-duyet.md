@@ -23,9 +23,10 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 5 | **Hai ô ⚙ độc lập:** "Kế hoạch trước việc lớn" và "Luôn hỏi kế hoạch thông số" (mặc định bật) | Tắt ô mới: không có thẻ, Claude vẫn kể số + nguồn; thẻ xác nhận xóa / sửa nhiều không đổi | Hai ô độc lập, ô mới bật | I3 |
 | 6 | **Sàn: skill 120, lệnh 150** khi không chọn bộ | Claude theo skill (120); lệnh để trống thì 150. Chọn bộ có số: cả hai theo bộ | Chốt một số (đề xuất 120 cho nhà ở, như skill) hoặc giữ như cũ | I2-test, I3 |
 | 7 | **Ngưỡng nhận tường: skill 80–400, lệnh 50–600** | Như trên; hai số này chỉ nhận khi khách gõ, không đọc từ tài liệu | Giữ (ngưỡng nhận dạng, không phải kích thước) | I2-test, I3 |
-| 8 | **200 MB** giải nén tối đa mỗi phần tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
+| 8 | **200 MB** giải nén tối đa cho cả tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
 | 9 | **40 dòng** tối đa của bảng Thông số / `numbers_used` | Dài hơn: "… còn N dòng không hiện" | 40 | I3 |
 | 10 | **100–400 mm**: khoảng hợp lý dày tường khi vẽ lại từ ảnh (`arch.trace_wall_thickness`, mặc định 200) | Như mục 1 | 100–400 | I3 |
+| 11 | **`read_document` đọc được mọi file** PDF / Word / Excel / `.txt` / `.csv` tới 30 MB ở bất kỳ thư mục nào trên máy, không hỏi thẻ, cả khi bật "Chỉ xem" (như `trace_image` / `terrain` đã có). Chỉ đọc, không gửi đi đâu ngoài Claude | Khách nhờ "học số từ file X" là đọc được ngay | Giữ như cũ (đọc là việc khách nhờ; không sửa file). Muốn chặt hơn: chỉ đọc file khách đính kèm / thư mục bản vẽ, ~nửa giờ sửa | Kiểm tra độc lập, nghi vấn 7 |
 
 ## 2. Số thường của đợt I (đã soát với code)
 
@@ -34,7 +35,8 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 60 000 ký tự | `I1Numbers.MaxDocumentChars` | Chữ gửi Claude mỗi lần đọc; tài liệu dài hơn đọc tiếp từ trang sau | I1 |
 | 60 trang | `I1Numbers.MaxPages` | Số trang / sheet mỗi lần đọc | I1 |
 | 30 MB | `I1Numbers.MaxDocumentMb` | File lớn hơn: Claude nhờ gửi phần có số | I1 |
-| 200 MB | `I1Numbers.MaxUnpackedMb` | Mục 1 điểm 8 | I1-test |
+| 200 MB | `I1Numbers.MaxUnpackedMb` | Mục 1 điểm 8; tính **tổng cả tài liệu** (sửa KTI-07), ảnh trong PDF không giải nén | I1-test, sửa KTI |
+| 20 giây | `I1Numbers.PdfScanSeconds` | PDF quét quá 20 giây (file lạ): Claude nhờ gửi trang có số / in lại PDF | sửa KTI-34e |
 | 10 ký tự | `I1Numbers.ScanPageChars` | Trang PDF ít chữ hơn là trang scan, đọc từ ảnh | I1 |
 | 5 trang | `I1Numbers.MaxScanPages` | Trang scan gửi Claude dạng ảnh mỗi lần; nhiều hơn Claude hỏi trang nào | I1 |
 | 200 dòng | `I1Numbers.MaxProposals` | Số đề xuất mỗi thẻ duyệt | I1 |

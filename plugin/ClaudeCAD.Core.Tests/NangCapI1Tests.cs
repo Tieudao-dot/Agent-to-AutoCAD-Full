@@ -365,8 +365,8 @@ namespace ClaudeCAD.Core.Tests
                 ("xl/worksheets/sheet2.xml", $"<worksheet {ns}><sheetData><row r=\"5\"><c r=\"A5\" t=\"s\"><v>1</v></c><c r=\"B5\" t=\"inlineStr\"><is><t>1,5%</t></is></c></row></sheetData></worksheet>"));
             var r = DocumentText.Read("so.xlsx", xlsx);
             Assert.Equal(new[] { "sheet Kết cấu", "sheet Ống" }, r.Pages.Select(p => p.Label));
-            Assert.Equal("[3] Lớp bảo vệ dầm (mm) | 30", r.Pages[0].Text);
-            Assert.Equal("[5] Độ dốc ống thoát D110 | 1,5%", r.Pages[1].Text);
+            Assert.Equal("[3] A: Lớp bảo vệ dầm (mm) | B: 30", r.Pages[0].Text); // sửa KTI-21: each cell with its column
+            Assert.Equal("[5] A: Độ dốc ống thoát D110 | B: 1,5%", r.Pages[1].Text);
         }
 
         private static byte[] Pdf(params string[] pageStreams) => PdfWith(pageStreams.Select(s => (Encoding.GetEncoding("iso-8859-1").GetBytes(s), false)).ToArray(), null);
@@ -670,7 +670,7 @@ namespace ClaudeCAD.Core.Tests
             }
             finally { DocumentText.TestUnpackLimit = null; }
             Assert.Equal(200, I1Numbers.MaxUnpackedMb);
-            Assert.Contains("if (o.Length > UnpackLimit) throw TooBig();", Src("plugin", "ClaudeCAD.Plugin", "Core", "DocumentText.cs")); // a PDF stream too
+            Assert.Contains("if (o.Length > UnpackLimit || _unpacked > UnpackLimit) throw TooBig();", Src("plugin", "ClaudeCAD.Plugin", "Core", "DocumentText.cs")); // a PDF stream too
         }
 
         [Fact]

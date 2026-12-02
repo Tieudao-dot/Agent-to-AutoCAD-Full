@@ -22,6 +22,8 @@ namespace ClaudeCAD.Plugin.Core
         public const int MaxDocumentMb = 30;
         /// <summary>Test & sửa I1: the most one part of a document (a Word / Excel part, a PDF stream) may unpack to (MB).</summary>
         public const int MaxUnpackedMb = 200;
+        /// <summary>Sửa KTI-34e: the longest a PDF may take to be scanned for its objects (seconds); longer: refused plainly.</summary>
+        public const int PdfScanSeconds = 20;
         /// <summary>A PDF page with fewer characters of text than this is taken as a scan (read it from its picture).</summary>
         public const int ScanPageChars = 10;
         /// <summary>Most proposals in one review card.</summary>

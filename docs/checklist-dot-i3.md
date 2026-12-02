@@ -10,7 +10,7 @@ Word `.docx` có các câu "Chiều cao bậc thang 170 mm", "Chiều cao tầng
 | # | Làm gì | Thấy gì là đạt |
 | --- | --- | --- |
 | A1 | ⚙ ▸ Bộ chuẩn công ty: **mặc định plugin**. Nhờ "dựng cầu thang 1 vế cao 3,3 m ở đây", bấm **Làm theo kế hoạch** | Bậc cao ~157 mm (21 bậc), rộng bậc 280, vế rộng 1000, bản thang 120: y như trước đợt I3 |
-| A2 | "Học số mặc định từ file Word này, lưu bộ ABC" | Thẻ duyệt có dòng nhóm **Kiến trúc 3D**: chiều cao bậc 170 mm, chiều cao tầng 3,6 m → 3600 mm, độ dốc mái 35°, câu gốc + trang. Bấm **Lưu** |
+| A2 | "Học số mặc định từ file Word này, lưu bộ ABC" | Thẻ duyệt có các dòng số kiến trúc (thuộc nhóm "Kiến trúc 3D" khi xem bằng "cho xem bộ ABC"): chiều cao bậc 170 mm, chiều cao tầng 3,6 m → 3600 mm, độ dốc mái 35°, câu gốc + trang. Bấm **Lưu** |
 | A3 | Dựng lại thang như A1 | Thẻ kế hoạch ghi "Chiều cao bậc 170 mm — tiêu chuẩn của khách: bộ "ABC", tên file, trang, câu gốc"; thang dựng xong có bậc ~165 mm (20 bậc), kết quả ghi "theo bộ chuẩn ABC" |
 | A4 | "Lợp mái 2 dốc cho khối nhà này" | Độ dốc mặc định là **35°** (của bộ ABC) |
 | A5 | Vẽ lại từ ảnh mặt bằng không ghi độ dày tường, bộ ABC có "tường 220" | Claude nói dùng tường 220 (theo bộ ABC); không có bộ thì 200 |

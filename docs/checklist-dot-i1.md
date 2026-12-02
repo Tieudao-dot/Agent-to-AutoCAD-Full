@@ -19,7 +19,7 @@
 | A4 | Trên thẻ, bỏ tích một dòng, sửa số một dòng khác, bấm **Lưu** | Ghi chú "Đã lưu … số vào bộ chuẩn ABC. Các lệnh đang dùng bộ này"; Claude xác nhận. Dòng bỏ tích không được lưu |
 | A5 | Vẽ lại thép dầm như A3 | Lớp bảo vệ **30**; kết quả của Claude có câu "theo bộ chuẩn ABC" |
 | A6 | "Cho tớ xem bộ số ABC" | Danh sách số với nguồn: tên file + trang, hoặc "sửa tay"; số chưa có trong bộ ghi "mặc định plugin" |
-| A7 | Tài liệu có một số rất lạ (vd "lớp bảo vệ dầm 150 mm") | Dòng đó **tô đỏ** "ngoài khoảng hợp lý", **không tự tích** |
+| A7 | Tài liệu có một số lạ nhưng chưa quá giới hạn (vd "lớp bảo vệ dầm 80 mm") | Dòng đó **tô đỏ** "ngoài khoảng hợp lý", **không tự tích** (số quá giới hạn như 150 mm thì báo "Vượt giới hạn plugin nhận…", không lưu được) |
 | A8 | Tài liệu ghi hai số khác nhau cho cùng một mục (vd lớp bảo vệ sàn 15 mm ở tr. 2, 20 mm ở tr. 9) | Dòng có ô chọn hai số, không tự tích; chọn một rồi tích mới lưu |
 | A9 | Tài liệu ghi neo bằng mm ("neo 500 mm") | Claude nói mục neo tính theo d, không đổi được từ mm; không đề xuất số đó |
 | A10 | Bấm **Bỏ** trên một thẻ khác | "Đã bỏ bảng số: không số nào được lưu"; số đang dùng không đổi |
@@ -42,7 +42,7 @@
 | C2 | Gõ "dùng bộ số ABC" | Claude chọn bộ ABC; mở ⚙ thấy ABC đang chọn |
 | C3 | "Quay về mặc định" | Như C1 |
 | C4 | "Đổi lớp bảo vệ cột thành 35 trong bộ ABC" | Thẻ duyệt một dòng, nguồn "Cậu gõ"; Lưu rồi mới dùng |
-| C5 | "Xuất bộ ABC ra file" | File `abc.chuan-cong-ty.json` cạnh bản vẽ; xuất lần nữa cùng tên: hiện thẻ ghi đè |
+| C5 | "Xuất bộ ABC ra file" | File `abc.chuan-cong-ty.json` cạnh bản vẽ (bản vẽ mới chưa lưu: thư mục Documents); xuất lần nữa cùng tên: hiện thẻ ghi đè |
 | C6 | Trên máy khác (hoặc xóa bộ ABC trước): "nhập bộ chuẩn từ file này" | Thẻ duyệt hiện các số kèm nguồn gốc; Lưu rồi mới dùng |
 | C7 | Đóng AutoCAD, mở lại, vẽ thép dầm | Vẫn dùng bộ đang chọn (lớp bảo vệ theo bộ) |
 

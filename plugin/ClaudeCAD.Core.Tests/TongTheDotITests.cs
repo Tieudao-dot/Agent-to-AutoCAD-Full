@@ -38,6 +38,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("| 5 trang | `I1Numbers.MaxScanPages`", doc); Assert.Equal(5, I1Numbers.MaxScanPages);
             Assert.Contains("| 200 dòng | `I1Numbers.MaxProposals`", doc); Assert.Equal(200, I1Numbers.MaxProposals);
             Assert.Contains("| 2 (½ – 2×) | `I1Numbers.HardLimitFactor`", doc); Assert.Equal(2, I1Numbers.HardLimitFactor);
+            Assert.Contains("| 20 giây | `I1Numbers.PdfScanSeconds`", doc); Assert.Equal(20, I1Numbers.PdfScanSeconds);
             Assert.Contains("| 20 tin | `CompanyNumbers.KeptUserMessages`", doc); Assert.Equal(20, CompanyNumbers.KeptUserMessages);
             Assert.Contains("| 40 dòng | `ParamPlan.MaxRows`", doc); Assert.Equal(40, ParamPlan.MaxRows);
             Assert.Contains("| 20 bộ | `H4Numbers.MaxStandards`", doc); Assert.Equal(20, H4Numbers.MaxStandards);
