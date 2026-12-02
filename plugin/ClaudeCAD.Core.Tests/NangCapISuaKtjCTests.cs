@@ -99,14 +99,14 @@ namespace ClaudeCAD.Core.Tests
         [Fact]
         public void KTJ17_a_typed_no_to_the_file_card_refuses_the_file_like_the_button()
         {
-            Assert.True(DocumentAccess.IsTypedRefusal("không"));
-            Assert.True(DocumentAccess.IsTypedRefusal("Không, đừng đọc file đó"));
-            Assert.True(DocumentAccess.IsTypedRefusal("thôi khỏi"));
-            Assert.True(DocumentAccess.IsTypedRefusal("ko"));
-            Assert.True(DocumentAccess.IsTypedRefusal("no, don't read it"));
-            Assert.False(DocumentAccess.IsTypedRefusal("ok"));
-            Assert.False(DocumentAccess.IsTypedRefusal("đợi chút"));
-            Assert.False(DocumentAccess.IsTypedRefusal("file này nằm ở thư mục dự án cũ, cậu tìm giúp tớ bản mới hơn rồi đọc tiếp nhé không cần hỏi lại")); // long: a new request
+            // KTJ-18: plain refusals
+            foreach (var no in new[] { "không", "Không.", "ko đọc", "thôi khỏi", "hủy", "no", "don't read it", "Don’t read it", "Không, đừng đọc file đó", "đừng đọc nhé", "cancel" })
+                Assert.True(DocumentAccess.IsTypedRefusal(no), no);
+            // KTJ-18: yeses and anything unsure are never a refusal
+            foreach (var yes in new[] { "ok đọc đi, t cần số", "đọc đi k sao", "ok dung file do", "thôi được, đọc đi", "không sao, đọc đi",
+                "no problem, read it", "don't worry, go ahead", "đọc file kia không cần hỏi", "ok", "đợi chút", "đọc đi",
+                "không, đọc file khác trong thư mục dự án mới nhé" })
+                Assert.False(DocumentAccess.IsTypedRefusal(yes), yes);
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
             Assert.Contains("if (id == null || !DocumentAccess.IsTypedRefusal(text)) return;", ctl);
             Assert.Contains("RefuseOpenFileCard(m.Text);", ctl);

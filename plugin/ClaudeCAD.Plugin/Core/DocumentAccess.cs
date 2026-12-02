@@ -136,19 +136,27 @@ namespace ClaudeCAD.Plugin.Core
             return shown;
         }
 
-        // Sửa KTJ-17: the refusal words of a typed answer (the assistant's NEGATIONS for typed confirmations, the plain ones)
-        private static readonly HashSet<string> RefusalWords = new HashSet<string>(StringComparer.Ordinal)
-        { "không", "khong", "ko", "k", "đừng", "dung", "dừng", "khỏi", "khoi", "hủy", "huỷ", "huy", "thôi", "thoi", "no", "nope", "not", "don", "dont", "t", "never", "cancel", "stop" };
+        // Sửa KTJ-18: a typed refusal must BE a refusal: it starts with a refusal word and holds nothing but refusal words and the
+        // words of "reading that file". Any other word ("ok", "đi", "được", "sao", "cần", "go", "problem", "worry", "k", "t") = unsure =
+        // no refusal recorded (the card stays the question; Claude still cannot read without Đồng ý)
+        private static readonly HashSet<string> RefusalStart = new HashSet<string>(StringComparer.Ordinal)
+        { "không", "khong", "ko", "thôi", "thoi", "hủy", "huỷ", "huy", "khỏi", "khoi", "đừng", "no", "nope", "dont", "cancel", "stop" };
+        private static readonly HashSet<string> RefusalRest = new HashSet<string>(StringComparer.Ordinal)
+        { "đọc", "file", "tệp", "đó", "đấy", "này", "kia", "nữa", "cái", "nhé", "nhe", "nha", "ạ", "cậu", "tớ", "mình",
+          "read", "it", "that", "this", "the", "please", "thanks" };
 
         /// <summary>
-        /// Sửa KTJ-17: a short typed answer (≤ 12 words) holding a refusal word ("không", "đừng đọc", "thôi", "no"): it refuses the open
-        /// "Cho phép đọc file" card like its Không button. Anything longer or without such a word refuses nothing (the card stays the question).
+        /// Sửa KTJ-17 / 18: the user's typed answer is plainly a refusal of the open "Cho phép đọc file" card: at most 8 words, the first a
+        /// refusal word ("không", "ko", "thôi", "hủy", "khỏi", "đừng", "no", "don't", "cancel"…), every other one a refusal word or a word of
+        /// "reading that file" ("không, đừng đọc file đó", "ko đọc", "thôi khỏi", "don't read it"). Anything else is not a refusal.
         /// </summary>
         public static bool IsTypedRefusal(string text)
         {
-            var t = (text ?? "").ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormC);
+            var t = (text ?? "").ToLowerInvariant().Normalize(System.Text.NormalizationForm.FormC).Replace('\u2019', '\'');
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"\bdon'?t\b|\bdo not\b", "dont");
             var words = System.Text.RegularExpressions.Regex.Split(t, @"[^\p{L}\p{N}]+").Where(w => w.Length > 0).ToList();
-            return words.Count > 0 && words.Count <= 12 && words.Any(RefusalWords.Contains);
+            if (words.Count == 0 || words.Count > 8 || !RefusalStart.Contains(words[0])) return false;
+            return words.All(w => RefusalStart.Contains(w) || RefusalRest.Contains(w));
         }
 
         /// <summary>Sửa KTJ-09: the user refused this file on a card in this chat.</summary>
