@@ -637,6 +637,12 @@ namespace ClaudeCAD.Plugin.Drawing
                 colOutlines.Add((new[] { x.Value.MinPoint.X, x.Value.MinPoint.Y }, new[] { x.Value.MaxPoint.X, x.Value.MaxPoint.Y }));
                 colSizes.Add(((x.Value.MaxPoint.X - x.Value.MinPoint.X) * f, (x.Value.MaxPoint.Y - x.Value.MinPoint.Y) * f));
             }
+            // KTJ-21: the standard's wall height differs from its storey height − slab: the walls follow the storey, and Claude is told
+            if (heights.fromStandard && heights.storey.HasValue)
+            {
+                var wn = FloorPlanLogic.StandardWallNote(heights.storey.Value, heights.standardWall, slabMode == "none" ? 0 : Math.Max(0, slabMm));
+                if (wn != null) report["standard_wall_height_note"] = wn; // vi: for Claude, said to the user
+            }
             report["columns_count"] = input.Columns.Count;
             if (levels.Count > 1)
             {

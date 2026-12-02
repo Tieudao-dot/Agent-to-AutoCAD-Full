@@ -224,21 +224,45 @@ namespace ClaudeCAD.Core.Tests
         }
 
         [Fact]
-        public void KTJ19_both_heights_in_the_standard_are_used_together_and_a_contradiction_is_reported_not_looped()
+        public void KTJ19_KTJ21_both_heights_in_the_standard_the_storey_height_wins_and_a_different_wall_height_is_reported()
         {
             using (CompanyNumbers.Use(Std(("arch.storey_height", 3600), ("arch.wall_height", 3000))))
             {
                 var h = FloorPlanLogic.HeightsFor(null, null);
-                Assert.Equal((3600.0, 3000.0), (h.storey.Value, h.wall.Value));
-                Assert.All(FloorPlanLogic.Storeys(1, h.storey, h.wall, 120, 0, false), l => Assert.Equal(3000, l.WallHeight));
-                Assert.Contains("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", Call()));
+                Assert.Equal((3600.0, (double?)null, true, (double?)3000.0), (h.storey.Value, h.wall, h.fromStandard, h.standardWall));
+                var levels = FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false);
+                Assert.All(levels, l => Assert.Equal(3480, l.WallHeight)); // no 480 mm gap under the slab above
+                Assert.Equal(3600, levels[1].BaseZ - levels[0].BaseZ);
+                Assert.Equal("bộ chuẩn có chiều cao tường 3000 mm khác tầng − sàn = 3480 mm; đã dựng tường 3480 mm (theo chiều cao tầng)", FloorPlanLogic.StandardWallNote(3600, h.standardWall, 120));
+                Assert.DoesNotContain("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", Call())); // the card shows the storey height
             }
             using (CompanyNumbers.Use(Std(("arch.storey_height", 3000), ("arch.wall_height", 3300))))
             {
                 var h = FloorPlanLogic.HeightsFor(null, null);
-                Assert.Throws<ToolException>(() => FloorPlanLogic.Storeys(1, h.storey, h.wall, 120, 0, false));
+                Assert.All(FloorPlanLogic.Storeys(1, h.storey, h.wall, 120, 0, false), l => Assert.Equal(2880, l.WallHeight)); // no overlap
+                Assert.NotNull(FloorPlanLogic.StandardWallNote(3000, h.standardWall, 120));
             }
-            Assert.Contains("The storey / wall heights come from the company standard in use", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs"));
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3420), ("arch.wall_height", 3300))))
+                Assert.Null(FloorPlanLogic.StandardWallNote(3420, FloorPlanLogic.HeightsFor(null, null).standardWall, 120)); // they agree: no note
+            var t = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs");
+            Assert.Contains("report[\"standard_wall_height_note\"] = wn;", t);
+            Assert.Contains("The storey / wall heights come from the company standard in use", t);
+        }
+
+        [Fact]
+        public void KTJ21_a_call_with_the_wall_height_and_no_storey_height_never_takes_the_standards_storey_height()
+        {
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, 3000);
+                Assert.Equal(((double?)null, (double?)3000.0, false), (h.storey, h.wall, h.fromStandard));
+                var levels = FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false);
+                Assert.Equal(3120, levels[1].BaseZ - levels[0].BaseZ); // wall + slab, as before: no gap
+                Assert.All(levels, l => Assert.Equal(3000, l.WallHeight));
+                // the card: the wall height the call uses, not the storey height
+                Assert.Contains("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", Call(("storeys", 2.0), ("wall_height", 3000.0))));
+                Assert.DoesNotContain("arch.storey_height", ParamPlan.UsedCodes("build_3d_from_plan", Call(("storeys", 2.0), ("wall_height", 3000.0))));
+            }
         }
 
         [Fact]

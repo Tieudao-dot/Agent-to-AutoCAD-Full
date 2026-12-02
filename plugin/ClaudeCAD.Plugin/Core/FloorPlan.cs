@@ -334,14 +334,22 @@ namespace ClaudeCAD.Plugin.Core
         /// storey − slab, unless the standard also holds its own wall height (then both, and Storeys refuses numbers that cannot build
         /// together). A plugin default never counts here (walls keep their default, storeys are wall + slab as before).
         /// </summary>
-        public static (double? storey, double? wall, bool fromStandard) HeightsFor(double? callStorey, double? callWall)
+        public static (double? storey, double? wall, bool fromStandard, double? standardWall) HeightsFor(double? callStorey, double? callWall)
         {
             bool Std(string code) => CompanyNumbers.Source(code).Kind == "company_standard";
-            double? storey = callStorey ?? (Std("arch.storey_height") ? CompanyNumbers.Value("arch.storey_height") : (double?)null);
-            bool fromStd = callStorey == null && storey != null;
-            double? wall = callWall ?? (fromStd && Std("arch.wall_height") ? CompanyNumbers.Value("arch.wall_height") : (double?)null);
-            return (storey, wall, fromStd);
+            // KTJ-21 (1): a call that gives the wall height and not the storey: storeys are wall + slab as before (never the standard's
+            // storey, which would leave a gap or an overlap under the slab above)
+            if (callStorey != null || callWall != null) return (callStorey, callWall, false, null);
+            if (!Std("arch.storey_height")) return (null, null, false, null);
+            // KTJ-21 (2): from the standard the storey height wins: walls = storey − slab; its own wall height is only reported when it differs
+            return (CompanyNumbers.Value("arch.storey_height"), null, true, Std("arch.wall_height") ? CompanyNumbers.Value("arch.wall_height") : (double?)null);
         }
+
+        /// <summary>KTJ-21: the note when the standard's wall height is not storey − slab (the walls follow the storey height).</summary>
+        public static string StandardWallNote(double storey, double? standardWall, double slab) =>
+            standardWall.HasValue && Math.Abs(standardWall.Value + slab - storey) > 0.5
+                ? $"bộ chuẩn có chiều cao tường {standardWall.Value:0.#} mm khác tầng − sàn = {storey - slab:0.#} mm; đã dựng tường {storey - slab:0.#} mm (theo chiều cao tầng)"
+                : null;
 
         public static List<Storey> Storeys(int count, double? storeyHeight, double? wallHeight, double slab, double baseZ, bool roof, string tool = "build_3d_from_plan")
         {
