@@ -131,6 +131,13 @@ namespace ClaudeCAD.Plugin.Core
         /// KTJ-12: the numbers of an approved card that cannot build together (wall + slab higher than the storey): the tool's refusal
         /// says so, so Claude shows the card again for the user to fix one (Enforce keeps the card's numbers, so passing others loops).
         /// </summary>
+        /// <summary>KTJ-24: the number of the approved plan card for this code (the user's edit or the card's suggestion), else null.</summary>
+        public static double? ApprovedValue(string code)
+        {
+            var st = ApprovedState();
+            return st != null && st.Rows.TryGetValue(code, out var v) ? v.value : (double?)null;
+        }
+
         public static string ContradictionHint(bool english) => HasApprovedPlan
             ? (english ? " The approved plan card has these numbers: show the card again (propose_plan) so the user changes one of them; other numbers in the call are replaced by the card's."
                        : " The approved plan card has these numbers: show the card again (propose_plan) so the user changes one of them; other numbers in the call are replaced by the card's.")

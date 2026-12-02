@@ -250,6 +250,46 @@ namespace ClaudeCAD.Core.Tests
         }
 
         [Fact]
+        public void KTJ24_the_wall_height_the_user_changed_on_the_card_wins_over_the_standards_storey_height()
+        {
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))
+            {
+                // Claude's propose_plan has the wall height; the user changes it to 3000 and presses "Làm theo kế hoạch"
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(new[] { ParamPlan.Resolve(new ParamPlan.CardRow { Code = "arch.wall_height", Name = "Chiều cao tường", Value = "3300 mm", Kind = ParamPlan.PluginDefault, Source = "x" }, false) });
+                var c = ParamPlan.CheckValue("arch.wall_height", "3000", false);
+                ParamPlan.ApplyEdits(new[] { new ParamPlan.CardEdit { Code = "arch.wall_height", Name = "Chiều cao tường", Text = "3000", Number = c.Number, Changed = true } });
+                ParamPlan.OnUserMessage("A", true);
+                // the call gives neither height: the card's wall height counts as given
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Equal(((double?)null, (double?)3000.0, false, (double?)null), (h.storey, h.wall, h.fromStandard, h.standardWall));
+                var levels = FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false);
+                Assert.All(levels, l => Assert.Equal(3000, l.WallHeight)); // the user's number, not 3600 − 120
+                Assert.Equal(3120, levels[1].BaseZ - levels[0].BaseZ);
+                // no note blaming the standard
+                Assert.False(h.fromStandard);
+            }
+            ParamPlan.ForgetPlan();
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))
+            {
+                // a card with both: both, the tool refuses numbers that cannot build together (the card hint)
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(new[]
+                {
+                    ParamPlan.Resolve(new ParamPlan.CardRow { Code = "arch.wall_height", Name = "Chiều cao tường", Value = "3300 mm", Kind = ParamPlan.PluginDefault, Source = "x" }, false),
+                    ParamPlan.Resolve(new ParamPlan.CardRow { Code = "arch.storey_height", Name = "Chiều cao tầng", Value = "3420 mm", Kind = ParamPlan.PluginDefault, Source = "x" }, false),
+                });
+                ParamPlan.OnUserMessage("A", true);
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.NotNull(h.storey); Assert.NotNull(h.wall); Assert.False(h.fromStandard);
+                // no card: the standard's storey height again
+            }
+            ParamPlan.ForgetPlan();
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))
+                Assert.Equal(3600.0, FloorPlanLogic.HeightsFor(null, null).storey);
+        }
+
+        [Fact]
         public void KTJ21_a_call_with_the_wall_height_and_no_storey_height_never_takes_the_standards_storey_height()
         {
             using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))

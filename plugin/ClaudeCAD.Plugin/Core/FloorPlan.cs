@@ -340,6 +340,10 @@ namespace ClaudeCAD.Plugin.Core
             // KTJ-21 (1): a call that gives the wall height and not the storey: storeys are wall + slab as before (never the standard's
             // storey, which would leave a gap or an overlap under the slab above)
             if (callStorey != null || callWall != null) return (callStorey, callWall, false, null);
+            // KTJ-24: the approved plan card's heights count as the call's (the user may have changed them on the card); a card with the
+            // wall height and no storey height: storeys are wall + slab, never the standard's storey height
+            double? cardStorey = ParamPlan.ApprovedValue("arch.storey_height"), cardWall = ParamPlan.ApprovedValue("arch.wall_height");
+            if (cardStorey != null || cardWall != null) return (cardStorey, cardWall, false, null);
             if (!Std("arch.storey_height")) return (null, null, false, null);
             // KTJ-21 (2): from the standard the storey height wins: walls = storey − slab; its own wall height is only reported when it differs
             return (CompanyNumbers.Value("arch.storey_height"), null, true, Std("arch.wall_height") ? CompanyNumbers.Value("arch.wall_height") : (double?)null);
