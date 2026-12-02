@@ -59,7 +59,13 @@ kiểm tra độc lập: 24/24 lỗi KTJ sửa đúng, "đạt, có thể build"
 Thiết lập bản thử giữ như bản 8: bỏ qua kích hoạt, gói Full, **không hết hạn**, không tự cập nhật, CI không phát hành.
 Tên bản: **"Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 9"**.
 
-**Tải.** Mục "Bản 9 — lượt CI" ngay dưới.
+**Tải (bản 9 — lượt CI).** Lượt **#143**, run `46911488487`, commit `7d04be6` (mã bản 9; commit sau chỉ ghi link này),
+`release: "false"`: **xanh** (~9 phút). Log: trợ lý `# pass 482` / `# fail 0`, lõi `Failed: 0, Passed: 1963`, UI test
+WPF 41 test qua; bước phát hành bỏ qua.
+- Trang run: <https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46911488487>
+- Artifact **`AgentToAutoCADFull-ThuNoiBo-nang-cap-9-0.9.4`** (id `15624465832`, 141 709 570 byte ≈ 142 MB, trong có
+  `AgentToAutoCADFull-ThuNoiBo-Setup.exe`), tải được tới **02/03/2027**. Link tải thẳng (cần đăng nhập GitHub):
+  <https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46911488487/artifacts/15624465832>
 
 ### Bản 9 › Cài và thử gì trước
 
