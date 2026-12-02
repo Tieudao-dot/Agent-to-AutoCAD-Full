@@ -21,7 +21,7 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>Largest document read (MB).</summary>
         public const int MaxDocumentMb = 30;
         /// <summary>A PDF page with fewer characters of text than this is taken as a scan (read it from its picture).</summary>
-        public const int ScanPageChars = 20;
+        public const int ScanPageChars = 10;
         /// <summary>Most proposals in one review card.</summary>
         public const int MaxProposals = 200;
         /// <summary>Most PDF pages made into pictures for Claude in one call (a scan).</summary>
@@ -466,7 +466,7 @@ namespace ClaudeCAD.Plugin.Core
                     if (string.IsNullOrWhiteSpace(p.File)) { rejected.Add($"{p.Code}: give the file the quote is from"); continue; }
                     string text = null;
                     if (documentText != null) documentText.TryGetValue(p.File, out text);
-                    if (text == null && documentText != null) text = documentText.Where(x => string.Equals(Path.GetFileName(x.Key), Path.GetFileName(p.File), StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).FirstOrDefault();
+                    if (text == null && documentText != null) text = documentText.Where(x => string.Equals(FileName(x.Key), FileName(p.File), StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).FirstOrDefault();
                     if (text == null) { rejected.Add($"{p.Code}: read the document first (company_numbers action read_document with that file), then propose with its exact sentence"); continue; }
                     if (!QuoteKey(text).Contains(QuoteKey(p.Quote))) { rejected.Add($"{p.Code}: the quote \"{Short(p.Quote)}\" is not in the document's text: copy the sentence exactly as read_document gave it"); continue; }
                 }
@@ -488,7 +488,7 @@ namespace ClaudeCAD.Plugin.Core
                 if (row.Candidates.Any(c => Math.Abs(c.Value - value) < 1e-9)) continue; // the same number twice: one candidate
                 row.Candidates.Add(new Candidate
                 {
-                    Value = value, Original = orig, Quote = p.Quote.Trim(), Page = p.Page ?? "", File = p.FromUser ? "" : Path.GetFileName(p.File ?? ""),
+                    Value = value, Original = orig, Quote = p.Quote.Trim(), Page = p.Page ?? "", File = p.FromUser ? "" : FileName(p.File),
                     FromImage = p.FromImage, FromUser = p.FromUser, InRange = item.InRange(value),
                 });
             }
@@ -504,6 +504,14 @@ namespace ClaudeCAD.Plugin.Core
             }
             d.Rows = NumberCatalog.Items.Where(i => rows.ContainsKey(i.Code)).Select(i => rows[i.Code]).ToList();
             return d;
+        }
+
+        /// <summary>The file name of a path written with \ or / (a Windows path read anywhere).</summary>
+        public static string FileName(string path)
+        {
+            var t = (path ?? "").Trim();
+            int i = Math.Max(t.LastIndexOf('\\'), t.LastIndexOf('/'));
+            return i >= 0 ? t.Substring(i + 1) : t;
         }
 
         public static string Short(string s) => (s ?? "").Length > 80 ? s.Substring(0, 77) + "…" : s ?? "";

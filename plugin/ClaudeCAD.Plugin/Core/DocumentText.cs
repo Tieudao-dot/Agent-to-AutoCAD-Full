@@ -79,7 +79,7 @@ namespace ClaudeCAD.Plugin.Core
                 var e = zip.GetEntry("word/document.xml") ?? throw ToolException.Invalid($"{CompanyNumbers.Tool}: the Word file has no document part (damaged?).");
                 int page = 1;
                 var sb = new StringBuilder();
-                var cell = new StringBuilder();
+                int inCell = 0;
                 void Flush()
                 {
                     var t = sb.ToString().Trim();
@@ -102,17 +102,19 @@ namespace ClaudeCAD.Plugin.Core
                                     else sb.Append('\n');
                                     break;
                                 case "lastRenderedPageBreak": Flush(); page++; break;
+                                case "tc": if (!x.IsEmptyElement) inCell++; break;
                             }
                         }
                         else if (x.NodeType == XmlNodeType.EndElement)
                         {
-                            if (x.LocalName == "p") sb.Append('\n');
-                            else if (x.LocalName == "tc") sb.Append(" | ");
+                            // a table: the cells of a row on one line, "a | b"
+                            if (x.LocalName == "p") sb.Append(inCell > 0 ? ' ' : '\n');
+                            else if (x.LocalName == "tc") { inCell = Math.Max(0, inCell - 1); while (sb.Length > 0 && sb[sb.Length - 1] == ' ') sb.Length--; sb.Append(" | "); }
+                            else if (x.LocalName == "tr") { if (sb.Length >= 3 && sb.ToString(sb.Length - 3, 3) == " | ") sb.Length -= 3; sb.Append('\n'); }
                         }
                     }
                 }
                 Flush();
-                _ = cell;
             }
             // pages split by Word's breaks can repeat a number when one page has several parts: join them
             r.Pages = r.Pages.GroupBy(p => p.Number).Select(g => new Page { Number = g.Key, Label = $"tr. {g.Key}", Text = string.Join("\n", g.Select(p => p.Text)) }).ToList();
