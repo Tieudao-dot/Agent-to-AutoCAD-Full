@@ -68,5 +68,37 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("p.Has(\"storey_height\") && !p.Has(\"wall_height\") && cardWall == null", t);
             Assert.Contains("report[\"wall_height_from_plan_card\"]", t);
         }
+
+        [Fact]
+        public void KTJ03_the_reported_case_storey_4000_without_wall_height_builds_the_cards_3300_walls()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.OnUserMessage("A", false);
+                // the card the plugin itself shows for a build_3d_from_plan call that gives no number (wall 3300, slab 120…)
+                ParamPlan.NotePlan(ParamPlan.GateRows(new[] { ("build_3d_from_plan", (IDictionary<string, object>)Call()) }, PlanLogic.PlanFull, false));
+                ParamPlan.OnUserMessage("A", true);
+                var call = Call(("storey_height", 4000.0));
+                var wall = ParamPlan.CardWallHeight(call);
+                Assert.Equal(NumberCatalog.Get("arch.wall_height").Default, wall);
+                var levels = FloorPlanLogic.Storeys(1, 4000, wall, 120, 0, false);
+                Assert.Equal(wall.Value, levels[0].WallHeight); // not 4000 − 120 = 3880
+            }
+            // the result tells Claude (plan_numbers_applied), also next to numbers Enforce changed in the same call
+            Assert.Contains("report[\"plan_numbers_applied\"] = new List<string> {", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs"));
+            Assert.Contains("rd.TryGetValue(\"plan_numbers_applied\", out var own) && own is List<string> ol ? ol.Concat(forced).ToList() : forced", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs"));
+        }
+
+        [Fact]
+        public void KTJ03_no_other_catalog_number_is_reached_through_two_parameters_of_one_tool()
+        {
+            foreach (var i in NumberCatalog.Items)
+            {
+                var tools = i.Params.Select(p => p.Split(':')[0]).ToList();
+                var twice = tools.GroupBy(t => t).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+                if (i.Code == "arch.wall_height") Assert.Equal(new[] { "build_3d_from_plan" }, twice); // wall_height + storey_height: handled above
+                else Assert.True(twice.Count == 0, i.Code + " has two parameters in " + string.Join(", ", twice));
+            }
+        }
     }
 }

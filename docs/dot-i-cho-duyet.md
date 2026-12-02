@@ -26,7 +26,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 8 | **200 MB** giải nén tối đa cho cả tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
 | 9 | **40 dòng** tối đa của bảng Thông số / `numbers_used` | Dài hơn: "… còn N dòng không hiện" | 40 | I3 |
 | 10 | **100–400 mm**: khoảng hợp lý dày tường khi vẽ lại từ ảnh (`arch.trace_wall_thickness`, mặc định 200) | Như mục 1 | 100–400 | I3 |
-| 11 | **Đọc tài liệu ở đâu** *(chủ dự án chốt 02/12 ~17h20: "file đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi", điểm 3 của báo cáo)*. Đã làm ở **I5**: file kéo vào chat hoặc cùng thư mục bản vẽ đã lưu (không tính thư mục con) đọc ngay; chỗ khác thẻ "Cho phép đọc file …?" có dòng "Đọc file: <đường dẫn>" do plugin viết; Đồng ý cho đúng file đó tới hết đoạn chat (file đổi thì hỏi lại); cả khi bật "Chỉ xem"; `read_document`, `import`, `propose` cùng luật | Khách kéo file vào chat là đọc ngay; file khác hỏi một lần | Đã chốt | Kiểm tra độc lập nghi vấn 7, I5 |
+| 11 | **Đọc tài liệu ở đâu** *(chủ dự án chốt 02/12 ~17h20: "file đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi", điểm 3 của báo cáo)*. Đã làm ở **I5**: file kéo vào chat hoặc cùng thư mục bản vẽ đã lưu (không tính thư mục con) đọc ngay; chỗ khác thẻ "Cho phép đọc file …?" có dòng "Đọc file: <đường dẫn>" do plugin viết; Đồng ý cho đúng file đó tới hết đoạn chat (file đổi thì hỏi lại); cả khi bật "Chỉ xem"; `read_document`, `import`, `propose` cùng luật. Khách bấm **Không** thì plugin nhớ file đó trong đoạn chat và các lệnh đọc file khác (`trace_image`, `terrain`, `compare_drawings`…) cũng từ chối đúng file đó (sửa KTJ-09); các lệnh đó vẫn chưa có thẻ hỏi riêng (`docs/ban-giao/nang-cap-i5.md` mục 3) | Khách kéo file vào chat là đọc ngay; file khác hỏi một lần | Đã chốt | Kiểm tra độc lập nghi vấn 7, I5 |
 
 ## 2. Số thường của đợt I (đã soát với code)
 
@@ -201,7 +201,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 - Nguồn do plugin dựng từ dữ liệu cho **mọi** loại *(đổi ở sửa KTI-03)*: 2 / 3 / 5 theo mã; 1 chỉ khi câu có trong tin khách; 4 mẫu cố định + tên đối tượng / layer; 6 nhãn cố định. Chữ Claude viết thành "ghi chú của Claude".
 - Trường `source` đổi tên thành `source_note`.
 - `parameter_plan` nạp khi cần.
-- Không chặn cứng (mục 1 điểm 3).
+- Không chặn cứng *(đã thay ở I4 theo chốt 02/12 ~17h20, mục 1 điểm 3)*: Claude quên kế hoạch thì plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ; sau khi duyệt, lệnh chạy đúng số trên thẻ (kể cả `storey_height` không kèm `wall_height`: tường theo thẻ, KTJ-03).
 
 **Test & sửa I3:**
 

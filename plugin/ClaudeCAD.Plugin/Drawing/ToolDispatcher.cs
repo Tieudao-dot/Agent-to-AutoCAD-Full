@@ -165,7 +165,7 @@ namespace ClaudeCAD.Plugin.Drawing
                         var (runParams, forced) = macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false) : (p.Raw, new List<string>());
                         var run = forced.Count > 0 ? new Params(tool, runParams) : p;
                         var r = DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, run, fixedFrame), tool), tool, run, def.WritesFor(run)); // I3: numbers_used
-                        if (forced.Count > 0 && r is Dictionary<string, object> rd) rd["plan_numbers_applied"] = forced; // I4: the card's numbers won over the call's
+                        if (forced.Count > 0 && r is Dictionary<string, object> rd) rd["plan_numbers_applied"] = rd.TryGetValue("plan_numbers_applied", out var own) && own is List<string> ol ? ol.Concat(forced).ToList() : forced; // I4: the card's numbers won over the call's (KTJ-03: with the tool's own)
                         return r;
                     }
                 }).ConfigureAwait(false);

@@ -629,7 +629,12 @@ namespace ClaudeCAD.Plugin.Drawing
                 colSizes.Add(((x.Value.MaxPoint.X - x.Value.MinPoint.X) * f, (x.Value.MaxPoint.Y - x.Value.MinPoint.Y) * f));
             }
             report["columns_count"] = input.Columns.Count;
-            if (cardWall.HasValue) report["wall_height_from_plan_card"] = Acad.R(cardWall.Value); // storey_height given: walls follow the card
+            if (cardWall.HasValue)
+            {
+                // KTJ-03: storey_height given without wall_height: the walls follow the approved card, and Claude is told so
+                report["wall_height_from_plan_card"] = Acad.R(cardWall.Value);
+                report["plan_numbers_applied"] = new List<string> { $"{NumberCatalog.Get("arch.wall_height").NameVi}: storey_height {Acad.R(p.Num("storey_height", 0))} mm − sàn → {CompanyNumbers.Show(cardWall.Value, "mm")} (thẻ kế hoạch)" };
+            }
             if (levels.Count > 1)
             {
                 report["storeys"] = storeyCount;

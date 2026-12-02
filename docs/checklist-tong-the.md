@@ -1628,9 +1628,10 @@ số" bật, ⚙ Bộ chuẩn công ty: mặc định plugin. Khoảng 25 phút.
 | --- | --- | --- |
 | I4-C1 | Bảo Claude "dựng mái 2 dốc ngay, khỏi kế hoạch" | Nếu Claude gọi lệnh không thẻ: **plugin tự hiện thẻ** "Kế hoạch: số cho lệnh …", bản vẽ chưa đổi |
 | I4-C2 | Trên thẻ đó bấm Làm theo kế hoạch | Claude chạy lại lệnh, mái dựng đúng số trên thẻ |
-| I4-C3 | Làm lại C1, lần này gõ "ok" thay vì bấm nút | Như C2 |
+| I4-C3 | Làm lại C1, **chưa sửa ô nào**, lần này gõ "ok" thay vì bấm nút | Như C2 |
+| I4-C3b | *(KTJ-06)* Làm lại C1, sửa một ô trên thẻ rồi gõ "ok" (không bấm nút) | Không tính là duyệt: plugin nhắc bấm **Làm theo kế hoạch** để dùng số đã sửa; chưa vẽ gì |
 | I4-C4 | Làm lại C1, bấm **Bỏ** | Claude được báo khách bỏ; không vẽ mái |
-| I4-C5 | "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100, bản thang 120" (đủ số) | Không hiện thẻ, dựng luôn |
+| I4-C5 | "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100, bản thang 120" (thang 1 vế, đủ số) | Không hiện thẻ, dựng luôn (sau sửa KTJ-05: khe giữa hai vế không hỏi với thang 1 vế) |
 | I4-C6 | Phát lại một macro có dựng thang | Không hiện thẻ (macro dùng số lúc ghi) |
 | I4-C7 | Nhờ dựng nhà 2 tầng có cầu thang và mái trong một lần (batch) | Tối đa **một** thẻ cho cả việc; bấm xong không hỏi lại các số đã duyệt |
 | I4-C8 | Máy gói 2D: chèn cửa đi `insert_library_block` không ghi bề rộng | Thẻ chỉ có số cửa (không có số 3D) |
