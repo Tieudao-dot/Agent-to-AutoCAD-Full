@@ -341,5 +341,56 @@ namespace ClaudeCAD.Core.Tests
             Assert.Equal(0, Src("plugin", "ClaudeCAD.Plugin", "Core", "ParamPlanI4.cs").Split('\n').Count(l => l.Contains("item.Hint") && !l.TrimStart().StartsWith("//")));
             ParamPlan.ForgetTexts();
         }
+
+        // ------------------------------------------------------------ Sửa KTJ-22 (soát lại lượt 3): thép / ống / hạ tầng
+
+        [Theory]
+        [InlineData("lớp bảo vệ dầm 25", "s.cover_beam", 25, "s.cover_column s.cover_slab arch.beam_width")]
+        [InlineData("lớp bảo vệ cột 30", "s.cover_column", 30, "s.cover_beam")]
+        [InlineData("lớp bảo vệ sàn 15", "s.cover_slab", 15, "arch.slab_thickness s.slab_bar_spacing")]
+        [InlineData("bảo vệ dầm 25", "s.cover_beam", 25, "s.cover_slab")]
+        [InlineData("neo 40d", "s.anchor", 40, "s.lap_column s.lap_beam_slab")]
+        [InlineData("đai đầu dầm a100", "s.stirrup_end_spacing", 100, "s.stirrup_mid_spacing s.tie_spacing s.first_stirrup")]
+        [InlineData("đai đầu dầm Ø6a100", "s.stirrup_end_spacing", 100, "s.stirrup_mid_spacing")]
+        [InlineData("đai giữa nhịp 200", "s.stirrup_mid_spacing", 200, "s.stirrup_end_spacing s.tie_spacing")]
+        [InlineData("thép sàn a150", "s.slab_bar_spacing", 150, "arch.slab_thickness s.cover_slab")]
+        [InlineData("móng 1500x1500", "s.pad_size", 1500, "s.pad_height s.strip_width")]
+        [InlineData("móng cao 500", "s.pad_height", 500, "s.pad_size")]
+        [InlineData("ống cấp nhánh D25", "m.size_supply_branch", 25, "m.size_supply_main")]
+        [InlineData("ống thoát sàn D90", "m.size_drain_floor", 90, "arch.slab_thickness m.size_drain_wc")]
+        [InlineData("độ dốc thoát 2%", "m.drain_slope", 2, "arch.roof_slope")]
+        [InlineData("bán kính co 1.5D", "m.pipe_bend", 1.5, "m.size_supply_branch")]
+        [InlineData("đồng mức 0,5 m", "t.contour_500", 0.5, "t.major_every t.plan_scale")]
+        [InlineData("tỉ lệ 1/500", "t.plan_scale", 500, "t.cross_scale t.profile_scale_h t.profile_scale_v")]
+        [InlineData("tỉ lệ 1:500", "t.plan_scale", 500, "t.cross_scale")]
+        [InlineData("cọc chi tiết 20 m", "t.stake_detail", 20, "t.cross_half_width t.plan_tick")]
+        [InlineData("trắc ngang rộng 15 m", "t.cross_half_width", 15, "t.cross_scale t.stake_detail")]
+        [InlineData("tỉ lệ trắc ngang 1:200", "t.cross_scale", 200, "t.plan_scale")]
+        // English
+        [InlineData("beam cover 25", "s.cover_beam", 25, "s.cover_slab")]
+        [InlineData("anchorage 40d", "s.anchor", 40, "s.lap_column")]
+        [InlineData("drain slope 2%", "m.drain_slope", 2, "arch.roof_slope")]
+        [InlineData("contour interval 0.5 m", "t.contour_500", 0.5, "t.plan_scale")]
+        [InlineData("scale 1:500", "t.plan_scale", 500, "t.cross_scale")]
+        public void KTJ22_structure_mep_and_infrastructure_sentences_give_their_own_item(string said, string code, double v, string notCodes)
+        {
+            Assert.True(Gave(said, code, v), said + " → " + code);
+            foreach (var other in notCodes.Split(' '))
+                Assert.False(Gave(said, other, v), said + " must not give " + other);
+            ParamPlan.ForgetTexts();
+        }
+
+        [Fact]
+        public void KTJ22_the_stuck_letter_forms_read_as_sizes()
+        {
+            Assert.Contains("100 mm", ParamPlan.SizeForms("đai Ø6a100"));
+            Assert.DoesNotContain("6", ParamPlan.SizeForms("đai Ø6a100"));
+            Assert.Contains("25 mm", ParamPlan.SizeForms("ống D25"));
+            Assert.Contains("1500 x 1500", ParamPlan.SizeForms("móng 1500x1500"));
+            Assert.Equal("bán kính co 1.5D", ParamPlan.SizeForms("bán kính co 1.5D")); // × the pipe size stays as written
+            Assert.True(ParamPlan.WrittenWith("d", "x", 1.5, true));
+            Assert.False(Gave("ống cấp nhánh D25", "m.size_supply_branch", 250));
+            ParamPlan.ForgetTexts();
+        }
     }
 }

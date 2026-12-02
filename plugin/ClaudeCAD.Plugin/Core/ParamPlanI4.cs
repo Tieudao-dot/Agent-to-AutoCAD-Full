@@ -325,13 +325,14 @@ namespace ClaudeCAD.Plugin.Core
                         // KTJ-20: a number belongs to the words since the previous size in the clause ("cửa sổ rộng 1200 cao 1500": 1500
                         // is "cao" of the same "cửa sổ", not "rộng"); a bare small count ("tầng 1 cao 3600") does not cut the words
                         var cut = 0;
-                        foreach (System.Text.RegularExpressions.Match m in NumberInText.Matches(clause))
+                        var said = SizeForms(clause);
+                        foreach (System.Text.RegularExpressions.Match m in NumberInText.Matches(said))
                         {
                             if (!double.TryParse(m.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
-                            var after = System.Text.RegularExpressions.Regex.Match(clause.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
+                            var after = System.Text.RegularExpressions.Regex.Match(said.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
                             var unit = after.Success ? after.Groups[1].Value.ToLowerInvariant() : "";
                             if (forms.Any(f => Math.Abs(f.v - n) < 1e-9 && WrittenWith(unit, f.unit, f.v, f.unit == item.Unit))
-                                && NamedBefore(item, Subject(clause.Substring(0, cut)) + " " + clause.Substring(cut, m.Index - cut))) return true;
+                                && NamedBefore(item, Subject(said.Substring(0, cut)) + " " + said.Substring(cut, m.Index - cut))) return true;
                             var isUnit = Units.Contains(unit);
                             if (isUnit || Math.Abs(n) >= 10) cut = m.Index + m.Length + (isUnit ? after.Length : 0);
                         }
@@ -340,6 +341,21 @@ namespace ClaudeCAD.Plugin.Core
             }
             var s = System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
             return s.Trim().Length >= 4 && CompanyNumbers.UserTyped(s);
+        }
+
+        /// <summary>
+        /// KTJ-22: the size forms people write with a letter stuck to the number, as plain sizes: a spacing "a150" / "@150" (the bar "Ø6"
+        /// before it left out) and a pipe "D25" / "DN25" as "150 mm" / "25 mm"; "1500x1500" as two numbers. "40d", "1.5D", "1:500", "2%"
+        /// already read as a number and its unit.
+        /// </summary>
+        public static string SizeForms(string clause)
+        {
+            var t = clause ?? "";
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"[ØøφΦ]\s?\d+(?:[.,]\d+)?\s?(?=[a@]\s?\d)", " ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}])[a@]\s?(\d+)(?![\d.,])", " $1 mm");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?<![\p{L}\d.,])(?:DN|D)\s?(\d+)(?![\d.,])", " $1 mm", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(\d)\s*[x×*]\s*(?=\d)", "$1 x ");
+            return t;
         }
 
         /// <summary>KTJ-20: the words of a clause before the previous size, without the measure words ("cửa sổ rộng" → "cửa sổ"): the thing the next size is of.</summary>
@@ -423,7 +439,7 @@ namespace ClaudeCAD.Plugin.Core
             ["arch.stair_width"] = new[] { ("vế", "bản khe giữa hở giếng số"), ("rộng thang", "bậc"), ("stair width", ""), ("flight width", ""), ("stair wide", "") },
             ["arch.stair_waist"] = new[] { ("bản thang", ""), ("chiếu nghỉ dày", ""), ("dày chiếu nghỉ", ""), ("waist", ""), ("landing thickness", "") },
             ["arch.stair_gap"] = new[] { ("khe", "dưới chân lan can"), ("giếng thang", ""), ("khoảng hở", "lan can"), ("stair gap", ""), ("flight gap", ""), ("stairwell", "") },
-            ["arch.slab_thickness"] = new[] { ("sàn", "mái tới cách bậu bệ cửa cao"), ("slab", "roof sill"), ("floor thickness", "") },
+            ["arch.slab_thickness"] = new[] { ("sàn", "mái tới cách bậu bệ cửa cao lớp bảo vệ thép ống thoát cấp đai"), ("slab", "roof sill"), ("floor thickness", "") },
             ["arch.wall_height"] = new[] { ("tường cao", "dày"), ("cao tường", "dày"), ("wall height", "thick thickness"), ("walls high", ""), ("wall high", "") },
             ["arch.storey_height"] = new[] { ("tầng cao", "tường"), ("cao tầng", "tường"), ("tầng", "tường sàn bậc cửa mái dầm lan"), ("sàn tới sàn", ""),
                 ("storey height", ""), ("story height", ""), ("floor height", ""), ("floor to floor", ""), ("storey", "wall slab"), ("story", "wall slab") },
@@ -441,6 +457,45 @@ namespace ClaudeCAD.Plugin.Core
             ["arch.roof_sloped_thickness"] = new[] { ("mái dốc dày", ""), ("bản mái", ""), ("mái dày", "bằng"), ("roof thickness", ""), ("roof slab", "") },
             ["arch.roof_slope"] = new[] { ("dốc mái", "dày"), ("mái dốc", "dày bản"), ("pitch", ""), ("roof slope", "thick thickness") },
             ["arch.roof_overhang"] = new[] { ("mái chìa", ""), ("mái đua", ""), ("chìa", ""), ("overhang", ""), ("eaves", "") },
+
+            // KTJ-22: structure, MEP, infrastructure (Vietnamese + English)
+            ["s.cover_slab"] = new[] { ("bảo vệ sàn", ""), ("slab cover", "") },
+            ["s.cover_beam"] = new[] { ("bảo vệ dầm", ""), ("beam cover", "") },
+            ["s.cover_column"] = new[] { ("bảo vệ cột", ""), ("column cover", "") },
+            ["s.cover_footing_lean"] = new[] { ("bảo vệ móng lót", "không"), ("footing cover lean", "without") },
+            ["s.cover_footing_nolean"] = new[] { ("bảo vệ móng không lót", ""), ("footing cover without lean", "") },
+            ["s.anchor"] = new[] { ("neo", ""), ("anchor", ""), ("anchorage", "") },
+            ["s.lap_beam_slab"] = new[] { ("nối dầm", "cột"), ("nối sàn", "cột"), ("lap beam", "column"), ("lap slab", "column") },
+            ["s.lap_column"] = new[] { ("nối cột", ""), ("nối chồng cột", ""), ("lap column", "") },
+            ["s.stirrup_end_spacing"] = new[] { ("đai đầu dầm", ""), ("đai gối", ""), ("đai đoạn đầu", ""), ("đai đầu", "tiên cột giữa"), ("stirrup end", ""), ("stirrup support", ""), ("stirrups near supports", "") },
+            ["s.stirrup_mid_spacing"] = new[] { ("đai giữa nhịp", ""), ("đai giữa dầm", ""), ("đai đoạn giữa", ""), ("đai giữa", "cột"), ("stirrup mid", ""), ("stirrup middle", "") },
+            ["s.tie_spacing"] = new[] { ("đai cột", ""), ("column tie", ""), ("column stirrup", "") },
+            ["s.slab_bar_spacing"] = new[] { ("thép sàn", "bảo vệ nối"), ("slab bar", "cover lap"), ("slab bars", "cover lap") },
+            ["s.pad_size"] = new[] { ("móng đơn", "cao dày lót bảo vệ"), ("móng", "cao dày băng lót bảo vệ neo"), ("pad footing", "height thick"), ("footing size", "") },
+            ["s.pad_height"] = new[] { ("móng đơn cao", ""), ("móng cao", "băng"), ("cao móng", "băng"), ("pad height", ""), ("footing height", "strip") },
+            ["s.strip_width"] = new[] { ("móng băng rộng", ""), ("móng băng", "cao dày lót bảo vệ"), ("strip footing width", ""), ("strip width", "") },
+            ["s.strip_height"] = new[] { ("móng băng cao", ""), ("cao móng băng", ""), ("strip height", ""), ("strip footing height", "") },
+            ["m.drain_slope"] = new[] { ("dốc thoát", "nhỏ"), ("độ dốc ống", "nhỏ"), ("dốc ống thoát", "nhỏ"), ("drain slope", "least"), ("pipe slope", "least") },
+            ["m.size_supply_branch"] = new[] { ("ống cấp nhánh", ""), ("ống nhánh", "thoát"), ("supply branch", ""), ("branch pipe", "drain") },
+            ["m.size_supply_main"] = new[] { ("ống cấp chính", ""), ("ống chính", "thoát"), ("supply main", ""), ("main pipe", "drain") },
+            ["m.size_drain_floor"] = new[] { ("ống thoát sàn", ""), ("thoát sàn", ""), ("floor drain", ""), ("thoát lavabo", "") },
+            ["m.size_drain_wc"] = new[] { ("ống thoát xí", ""), ("thoát xí", ""), ("ống đứng", ""), ("wc drain", ""), ("stack", "") },
+            ["m.size_vent"] = new[] { ("thông hơi", ""), ("vent", "") },
+            ["m.pipe_bend"] = new[] { ("bán kính co", "gió"), ("co ống", "gió"), ("bend radius", "duct"), ("pipe bend", "") },
+            ["m.duct_bend"] = new[] { ("co ống gió", ""), ("co gió", ""), ("duct bend", "") },
+            ["m.top_below_beam"] = new[] { ("cách đáy dầm", ""), ("below beam", "") },
+            ["m.top_below_slab"] = new[] { ("cách đáy sàn", ""), ("below slab", "") },
+            ["m.clearance"] = new[] { ("khoảng hở", "thép dầm cột"), ("va chạm", ""), ("clearance", "") },
+            ["t.plan_scale"] = new[] { ("tỉ lệ", "ngang đứng trắc dọc"), ("tỷ lệ", "ngang đứng trắc dọc"), ("bình đồ", "đồng mức"), ("plan scale", ""), ("scale", "section profile horizontal vertical") },
+            ["t.profile_scale_h"] = new[] { ("tỉ lệ ngang trắc dọc", ""), ("tỷ lệ ngang trắc dọc", ""), ("profile horizontal scale", "") },
+            ["t.profile_scale_v"] = new[] { ("tỉ lệ đứng", ""), ("tỷ lệ đứng", ""), ("profile vertical scale", ""), ("vertical scale", "") },
+            ["t.cross_scale"] = new[] { ("tỉ lệ trắc ngang", ""), ("tỷ lệ trắc ngang", ""), ("cross section scale", ""), ("cross scale", "") },
+            ["t.stake_detail"] = new[] { ("cọc chi tiết", ""), ("khoảng cọc", ""), ("stake spacing", ""), ("stakes every", "") },
+            ["t.cross_half_width"] = new[] { ("trắc ngang rộng", "tỉ tỷ"), ("rộng trắc ngang", "tỉ tỷ"), ("cross section width", ""), ("cross width", "") },
+            ["t.contour_500"] = new[] { ("đồng mức", "cái đậm cứ mấy"), ("cao đều", ""), ("contour interval", ""), ("contours every", ""), ("contour", "major every") },
+            ["t.contour_1000"] = new[] { ("đồng mức", "cái đậm cứ mấy"), ("cao đều", ""), ("contour interval", ""), ("contours every", ""), ("contour", "major every") },
+            ["t.contour_2000"] = new[] { ("đồng mức", "cái đậm cứ mấy"), ("cao đều", ""), ("contour interval", ""), ("contours every", ""), ("contour", "major every") },
+            ["t.datum_margin"] = new[] { ("mức so sánh", ""), ("mss", ""), ("datum", "") },
         };
 
         /// <summary>KTJ-20: words that rule out every name of the item (its catalog names included): they name a neighbour.</summary>
@@ -473,6 +528,8 @@ namespace ClaudeCAD.Plugin.Core
         public static bool WrittenWith(string unitAfter, string unit, double v, bool itemUnit)
         {
             var u = (unitAfter ?? "").Trim().ToLowerInvariant();
+            // KTJ-22: × the pipe size, written "1.5D" / "1,0W" / "1.5x"
+            if ((unit ?? "").Trim().ToLowerInvariant() == "x" && (u == "d" || u == "w" || u == "x")) return true;
             if (!Units.Contains(u)) u = ""; // a word after the number ("170 nhé", "3 tầng") is not a unit
             if (u.Length == 0) return itemUnit && Math.Abs(v) >= 10;
             var want = (unit ?? "").Trim().ToLowerInvariant();
