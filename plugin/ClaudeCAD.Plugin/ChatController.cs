@@ -666,6 +666,7 @@ namespace ClaudeCAD.Plugin
             _pendingConfirm = null;
             _pendingPlan = null;
             ParamPlan.ForgetPlan(); // nâng cấp đợt I3: a new chat has no parameter plan
+            CompanyNumbers.ForgetUserMessages(); // Test & sửa I3: "the user said it" only from this chat's messages
             _transcriptDoc = doc;
             _transcript = _store.Load(KeyFor(doc), SafeDocName(doc));
             _undoAvailable = false;
@@ -1806,7 +1807,7 @@ namespace ClaudeCAD.Plugin
         private readonly HashSet<string> _paramPlans = new HashSet<string>(StringComparer.Ordinal);
 
         /// <summary>Nâng cấp đợt I3: the rows of a plan card's parameter table, each source checked by the plugin.</summary>
-        internal static List<ParamPlan.CardRow> PlanRows(Dictionary<string, object> msg)
+        internal static List<ParamPlan.CardRow> PlanRows(Dictionary<string, object> msg, string plan = null)
         {
             var list = new List<ParamPlan.CardRow>();
             if (!(msg.TryGetValue("parameters", out var pv) && pv is List<object> items)) return list;
@@ -1816,7 +1817,7 @@ namespace ClaudeCAD.Plugin
                 int.TryParse(S("source_kind"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int kind);
                 var value = S("value");
                 if (S("unit").Length > 0 && value.Length > 0) value += " " + S("unit");
-                var row = ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish);
+                var row = ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish, plan);
                 // a plan of several tools (stair + railing + roof): one row per catalog number
                 if (row.Code.Length > 0 && list.Any(x => x.Code == row.Code)) continue;
                 list.Add(row);
@@ -1846,6 +1847,7 @@ namespace ClaudeCAD.Plugin
                     Ui.SetToolStatus(Tr("Gõ điều cần đổi trong kế hoạch rồi gửi — Claude lập lại kế hoạch."));
                     break;
                 default:
+                    ParamPlan.ForgetPlan(); // Test & sửa I3: a skipped plan is not compared with later calls
                     Ui.AddNote(Tr("Đã bỏ kế hoạch — Claude không làm gì thêm."));
                     _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Người dùng bỏ kế hoạch.") });
                     SaveTranscript();
@@ -2748,7 +2750,7 @@ namespace ClaudeCAD.Plugin
                         string summary = msg.TryGetValue("summary", out var sv) ? sv as string : "";
                         var steps = msg.TryGetValue("steps", out var stv) && stv is List<object> sl ? sl.OfType<string>().ToList() : new List<string>();
                         // nâng cấp đợt I3: the parameter table; the plugin fills the source of each catalog number (ParamPlan.Resolve)
-                        var rows = PlanRows(msg);
+                        var rows = PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode)); // Test & sửa I3: only this plan's numbers
                         var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
                         lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); }

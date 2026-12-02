@@ -100,6 +100,26 @@ describe('I3: the parameter plan', () => {
     assert.equal(r4.result.parameter_plan_reminder, undefined);
   });
 
+  it('Test & sửa I3: a plan comparison is kept only in a turn that approved the plan (an older card would mislead)', async () => {
+    const s = session();
+    s.sendMessage({ type: 'user_message', text: 'dựng thêm một cầu thang khác' } as never);
+    await new Promise((r) => setTimeout(r, 10));
+    const stale = { ok: true, result: { handles: ['1C'], plan_mismatch: 'These numbers differ…' } as Record<string, unknown> };
+    s.noteResult('build_stair', { riser: 170 }, stale);
+    assert.equal(stale.result.plan_mismatch, undefined, 'no approval in this turn: dropped');
+    s.sendMessage({ type: 'user_message', text: 'Làm theo kế hoạch.', plan: 'approved' } as never);
+    await new Promise((r) => setTimeout(r, 10));
+    const live = { ok: true, result: { handles: ['1D'], plan_mismatch: 'These numbers differ…' } as Record<string, unknown> };
+    s.noteResult('build_stair', { riser: 170 }, live);
+    assert.equal(live.result.plan_mismatch, 'These numbers differ…');
+    // the box off: the comparison is still dropped without an approval
+    s.sendMessage({ type: 'user_message', text: 'vẽ tiếp', context: { param_plan: false } } as never);
+    await new Promise((r) => setTimeout(r, 10));
+    const off = { ok: true, result: { handles: ['1E'], plan_mismatch: 'x' } as Record<string, unknown> };
+    s.noteResult('build_stair', {}, off);
+    assert.equal(off.result.plan_mismatch, undefined);
+  });
+
   it('the box off never turns off the confirmation of deleting / changing many objects', async () => {
     const s = session();
     s.sendMessage({ type: 'user_message', text: 'xóa mấy cái này', context: { param_plan: false } } as never);

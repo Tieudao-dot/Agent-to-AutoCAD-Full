@@ -684,7 +684,7 @@ namespace ClaudeCAD.Plugin.Drawing
             // nâng cấp đợt I3: a block of this name at another size (e.g. drawn before the company standard changed the wall) is kept as it is
             if (usedName != LibraryBlocks.BlockName(it, w, d))
                 r["kept_block"] = $"The drawing already has block {LibraryBlocks.BlockName(it, w, d)} at another size: it is kept as it is (not redefined). " +
-                    $"This one ({w:0} × {d:0} mm{(CompanyNumbers.Active != null ? ", company standard \"" + CompanyNumbers.Active.Name + "\"" : "")}) is {usedName}: tell the user.";
+                    $"This one ({w:0} × {d:0} mm{(CompanyNumbers.Active != null ? ", company standard \"" + ParamPlan.Clean(CompanyNumbers.Active.Name, 60) + "\"" : "")}) is {usedName}: tell the user.";
             r["label"] = it.Name;
             r[it.WidthMeaning.Replace(' ', '_') + "_mm"] = w;
             if (it.HasDepth) r[it.DepthMeaning.Replace(' ', '_') + "_mm"] = d;

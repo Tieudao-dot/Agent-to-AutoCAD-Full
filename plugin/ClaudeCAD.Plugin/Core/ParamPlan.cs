@@ -219,9 +219,11 @@ namespace ClaudeCAD.Plugin.Core
         /// the plugin, whatever Claude wrote. A kind 2 / 3 / 5 without a catalog code becomes
         /// kind 6 ("Claude chọn / suy ra") with Claude's words kept as a note: the card never shows a file or a page the plugin did not save.
         /// </summary>
-        public static CardRow Resolve(CardRow r, bool english)
+        public static CardRow Resolve(CardRow r, bool english, string plan = null)
         {
             var item = string.IsNullOrWhiteSpace(r.Code) ? null : NumberCatalog.Find(r.Code.Trim());
+            // Test & sửa I3: a number of a tool outside this machine's plan / work mode is not looked up (no value, no source of it)
+            if (item != null && plan != null && !NumberCatalog.Visible(item, plan)) item = null;
             var outRow = new CardRow { Code = item?.Code ?? "", Name = Clean(r.Name, 120), Value = Clean(r.Value, 80), Kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind, Source = Clean(r.Source, 300) };
             if (outRow.Name.Length == 0 && item != null) outRow.Name = english ? item.NameEn : item.NameVi;
             if (outRow.Kind == CustomerStandard || outRow.Kind == SampleDrawing || outRow.Kind == PluginDefault)

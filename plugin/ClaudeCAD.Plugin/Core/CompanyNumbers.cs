@@ -547,8 +547,9 @@ namespace ClaudeCAD.Plugin.Core
         public static bool UserTyped(string quote)
         {
             var k = QuoteKey(quote);
-            if (k.Length == 0) return false;
-            lock (_userMessages) return _userMessages.Any(m => QuoteKey(m).Contains(k));
+            // Test & sửa I3: whole words, and more than a bare number ("3" is in almost any message): at least a word with the number
+            if (k.Length < 4 || !k.Any(char.IsLetter)) return false;
+            lock (_userMessages) return _userMessages.Any(m => (" " + QuoteKey(m) + " ").Contains(" " + k + " "));
         }
 
         private static readonly Dictionary<string, Draft> _drafts = new Dictionary<string, Draft>(StringComparer.Ordinal);

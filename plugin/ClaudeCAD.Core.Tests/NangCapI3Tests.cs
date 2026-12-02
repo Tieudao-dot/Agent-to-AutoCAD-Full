@@ -408,5 +408,52 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("r[\"block\"] = usedName;", lib);
             Assert.Contains("if (!numbers) row.Children.Add(drop);", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs"));
         }
+
+        // ------------------------------------------------------------ Test & sửa I3
+
+        [Fact]
+        public void A_bare_number_or_a_piece_of_a_word_is_not_the_users_words()
+        {
+            CompanyNumbers.ForgetUserMessages();
+            CompanyNumbers.NoteUserMessage("dựng thang 3 vế, bậc cao 165 nhé");
+            try
+            {
+                // "3" / "165" are in the message but say nothing: Claude cannot call its own number the user's with them
+                foreach (var q in new[] { "3", "165", "ao 165", "c cao 1" })
+                    Assert.Equal(ParamPlan.Claude, ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Bậc", Value = "165", Kind = ParamPlan.User, Source = q }, false).Kind);
+                Assert.Equal(ParamPlan.User, ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Bậc", Value = "165", Kind = ParamPlan.User, Source = "cao 165" }, false).Kind);
+                Assert.False(CompanyNumbers.UserTyped("3"));
+                Assert.True(CompanyNumbers.UserTyped("3 vế"));
+            }
+            finally { CompanyNumbers.ForgetUserMessages(); }
+        }
+
+        [Fact]
+        public void A_plan_card_on_a_2d_machine_does_not_look_up_a_3d_number()
+        {
+            using (CompanyNumbers.Use(With(("arch.stair_riser", 170))))
+            {
+                var card = new ParamPlan.CardRow { Code = "arch.stair_riser", Name = "Bậc", Value = "150", Kind = ParamPlan.CustomerStandard, Source = "QuyDinh.pdf trang 3" };
+                var r2 = ParamPlan.Resolve(card, false, PlanLogic.Plan2D);
+                Assert.Equal(ParamPlan.Claude, r2.Kind);
+                Assert.Equal("", r2.Code);
+                Assert.DoesNotContain("170", r2.Value);
+                var r3 = ParamPlan.Resolve(card, false, PlanLogic.Plan3D);
+                Assert.Equal(ParamPlan.CustomerStandard, r3.Kind);
+                Assert.StartsWith("170", r3.Value);
+                // a door width (insert_library_block, 2D) is looked up on a 2D machine
+                Assert.Equal("arch.door_width", ParamPlan.Resolve(new ParamPlan.CardRow { Code = "arch.door_width", Name = "Cửa", Value = "900", Kind = ParamPlan.PluginDefault, Source = "x" }, false, PlanLogic.Plan2D).Code);
+            }
+        }
+
+        [Fact]
+        public void A_skipped_plan_and_a_new_chat_forget_the_plan_and_the_users_words()
+        {
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("ParamPlan.ForgetPlan(); // Test & sửa I3: a skipped plan", ctl);
+            Assert.Contains("CompanyNumbers.ForgetUserMessages(); // Test & sửa I3", ctl);
+            Assert.Contains("PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode))", ctl);
+            Assert.Contains("ParamPlan.Clean(CompanyNumbers.Active.Name, 60)", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "Standards2DTools.cs"));
+        }
     }
 }

@@ -283,10 +283,14 @@ export class AgentSession {
    */
   private remindParameterPlan(resp: { result?: unknown }): void {
     const r = resp.result;
-    if (!this.paramPlanOn || typeof r !== 'object' || r === null) return;
+    if (typeof r !== 'object' || r === null) return;
     const d = r as Record<string, unknown>;
-    if (d.defaults_left_out !== true || 'parameter_plan_reminder' in d) return;
-    if (this.lastPlan === 'approved' || userConfirmed(this.gateState())) return;
+    const approved = this.lastPlan === 'approved' || userConfirmed(this.gateState());
+    // Test & sửa I3: plan_mismatch compares with the last plan card; without an approval in this turn that card is an older,
+    // unapproved or finished plan (a later request): the comparison would only mislead Claude
+    if (!approved && 'plan_mismatch' in d) delete d.plan_mismatch;
+    if (!this.paramPlanOn || d.defaults_left_out !== true || 'parameter_plan_reminder' in d) return;
+    if (approved) return;
     d.parameter_plan_reminder = PARAMETER_PLAN_REMINDER;
   }
 
