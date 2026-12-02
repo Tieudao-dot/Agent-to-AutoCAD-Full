@@ -116,7 +116,7 @@ namespace ClaudeCAD.Plugin.Drawing
                     return new Dictionary<string, object>
                     {
                         ["in_use"] = s.Name, ["numbers"] = s.Numbers.Count,
-                        ["note"] = s.Numbers.Count == 0 ? "This standard has no numbers from documents yet: the tools keep the plugin's defaults." : "The structure / MEP / infrastructure tools now use its numbers; the others keep the defaults.",
+                        ["note"] = s.Numbers.Count == 0 ? "This standard has no numbers from documents yet: the tools keep the plugin's defaults." : "The structure / MEP / infrastructure / 3D architecture tools now use its numbers; the others keep the defaults.",
                     };
                 }
                 case "show":

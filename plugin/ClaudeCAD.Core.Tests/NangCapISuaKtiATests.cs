@@ -190,5 +190,41 @@ namespace ClaudeCAD.Core.Tests
             Assert.Equal(new[] { 1 }, r.ScanPages);
             Assert.Contains(r.Notes, n => n.Contains("old Vietnamese font"));
         }
+
+        private static string Src(params string[] parts) =>
+            File.ReadAllText(Path.GetFullPath(Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", ".." }.Concat(parts).ToArray())));
+
+        [Fact]
+        public void KTI17_every_vietnamese_text_of_company_numbers_has_its_english_or_is_marked_as_data_for_claude()
+        {
+            var vi = new System.Text.RegularExpressions.Regex("[àáảãạăằắẳẵặâầấẩẫậđèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵ]", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            var pair = new System.Text.RegularExpressions.Regex("\\(\"[^\"]*\", \"[^\"]*\"\\)");
+            var lines = Src("plugin", "ClaudeCAD.Plugin", "Core", "CompanyNumbers.cs").Split('\n');
+            for (int k = 0; k < lines.Length; k++)
+            {
+                var t = lines[k].Trim();
+                if (t.StartsWith("//") || !t.Contains("\"") || !vi.IsMatch(t)) continue;
+                // the catalog (Vietnamese + English name), a pair, or text for Claude / parsing marked "vi-data"
+                Assert.True(t.StartsWith("Add(") || pair.IsMatch(t) || t.Contains("vi-data"), "CompanyNumbers.cs line " + (k + 1) + ": " + t);
+            }
+            // the one stored text the card shows goes through Tr
+            var card = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.Numbers.cs");
+            Assert.Contains("c.File == CompanyNumbers.ChatPicture ? Tr(\"ảnh gửi trong chat\")", card);
+            Assert.Equal("ảnh gửi trong chat", CompanyNumbers.ChatPicture);
+        }
+
+        [Fact]
+        public void KTI33_the_card_shows_units_and_decimals_as_the_customer_reads_them()
+        {
+            var card = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.Numbers.cs");
+            Assert.Contains("line.Children.Add(MutedText(UnitLabel(r.Item.Unit)));", card);
+            foreach (var u in new[] { "case \"deg\": return \"°\";", "case \"count\": return \"\";", "case \"d\": return Tr(", "case \"x\": return Tr(" }) Assert.Contains(u, card);
+            // the box shows the same decimal point as the shown numbers ("2.5 mm"); "2,5" is still read
+            Assert.Contains("v.ToString(\"0.###\", CultureInfo.InvariantCulture)", card);
+            Assert.Contains("Replace(',', '.')", card);
+            Assert.Contains("lệnh kết cấu / ống / hạ tầng / kiến trúc 3D", card);
+            Assert.Contains("3D architecture (storey", Src("agent", "src", "tools", "companyNumbers.ts"));
+            Assert.Contains("infrastructure / 3D architecture tools now use", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "CompanyNumbersTools.cs"));
+        }
     }
 }

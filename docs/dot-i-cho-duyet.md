@@ -44,7 +44,10 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 20 tin | `CompanyNumbers.KeptUserMessages` | Số tin khách gửi gần nhất dùng để kiểm "khách gõ / khách nói" (xóa khi chat mới) | I1-test, I3-test |
 | 40 dòng | `ParamPlan.MaxRows` | Mục 1 điểm 9 | I3 |
 | 160 / 80 / 60 ký tự | `ParamPlan.Describe` (`Clean`) | Trên thẻ / kết quả lệnh: câu gốc tài liệu cắt 160 ký tự, tên file 80, tên bộ 60, có "…" | I3, sửa KTI-32 |
-| 4 ký tự | `CompanyNumbers.UserTyped` | Câu trích "khách nói" phải dài ít nhất 4 ký tự và có chữ (không chỉ một con số), mới được ghi là khách nói | I3-test, sửa KTI-32 |
+| 4 ký tự | `I1Numbers.MinQuoteChars` | Câu gốc tài liệu, câu "khách gõ" và nguồn "khách nói" phải dài ít nhất 4 ký tự và có chữ (không chỉ một con số), khớp trọn từ | I3-test, sửa KTI-12, 32 |
+| 30 000 ký tự | `I1Numbers.PagePartChars` | Trang quá dài đọc thành nhiều phần, nhãn "tr. 1 (phần 2/3)" | sửa KTI-04 |
+| 8 tài liệu | `I1Numbers.KeptDocuments` | Bộ nhớ chữ tài liệu để soát câu gốc; đọc tài liệu thứ 9 thì tài liệu cũ nhất phải đọc lại | sửa KTI |
+| 2 048 KB | `I1Numbers.MaxImportKb` | File bộ chuẩn nhập (`company_numbers import`) lớn hơn bị từ chối | sửa KTI-34h |
 | 120 ký tự | `ParamPlan.Resolve` (`CardRow.Note`) | Ghi chú của Claude trên bảng Thông số, dài hơn bị cắt "…" | sửa KTI-03 |
 | 60 ký tự | `ParamPlan.Resolve` (loại 4) | Tên đối tượng / layer của nguồn "đọc từ bản vẽ", dài hơn bị cắt "…" | sửa KTI-03 |
 | 40 ký tự mỗi bên | `ParamPlan.AroundUserWords` | Nguồn "khách nói" hiện cả cụm chữ quanh câu trích | sửa KTI-28 |
@@ -209,3 +212,16 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 
 - Mã của mọi skill đang có thêm vào danh sách skill đã phát hành (`SkillSync.KnownShipped`) ngay, kèm test, không đợi lúc phát
   hành. Thêm 13 mã: các skill H6 / H7 / H8 và bản I3 sửa.
+
+**Sửa sau kiểm tra độc lập (KTI, bàn giao `docs/ban-giao/nang-cap-i-sua-kti-{a,b,c}.md`):**
+
+- Phần A (đọc tài liệu): file hỏng / có mật khẩu / có DTD báo lỗi cho khách ngay trong `DocumentText`, không sửa phân loại lỗi
+  chung. Excel: phần trăm "2%", ngày dd/MM/yyyy. Trang chữ rác (font cũ) coi là trang scan, không thử giải mã font.
+- Phần A: giới hạn cứng của số đếm làm tròn thành số nguyên (số bậc 8 – 40). Thẻ duyệt: đơn vị dễ đọc (°, × đường kính thép
+  (d), × đường kính ống), ô số dùng dấu chấm như số trên thẻ, vẫn nhận "2,5". Chữ tiếng Việt của `CompanyNumbers.cs` gửi Claude
+  được đánh dấu `vi-data` và có test quét; "ảnh gửi trong chat" trên thẻ đi qua bản dịch.
+- Phần B (bảng Thông số): danh sách chữ "giống nguồn tài liệu" cố ý rộng (mất ghi chú vô hại hơn để lọt nguồn giả). Ô ⚙ tắt
+  mà Claude vẫn gửi bảng thì thẻ vẫn hiện. Loại 1 không đối chiếu được thì bỏ hẳn chữ Claude viết.
+- Phần C (bộ chuẩn): số ngoài gói khi nhập **giữ ở trạng thái chờ**, chỉ dùng sau khi khách duyệt bằng `review_pending` (không
+  tự hiện thẻ khi đổi chế độ). Lệch đơn vị / mâu thuẫn giữa các số: bỏ tích + báo, không chặn. Số "đọc từ ảnh" không có file là
+  "ảnh gửi trong chat". Thêm `delete` cho `company_numbers` (mọi gói, thẻ xác nhận). Nhập đè giữ phần bản vẽ khi file chỉ có số.

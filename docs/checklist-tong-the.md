@@ -1522,10 +1522,23 @@ chuẩn, kế hoạch thông số + nguồn). Chi tiết: `checklist-dot-i1.md`,
 
 | # | Làm gì | Thấy gì là đạt |
 | --- | --- | --- |
-| F1 | Trên thẻ duyệt, gõ "0,01" vào ô số của "Khoảng cao đều 1:500", tích, bấm **Lưu** | Dòng đó báo đỏ "Vượt giới hạn plugin nhận 0,05 – 10 m"; bấm Lưu thì thẻ nhắc sửa số hoặc bỏ tích, không lưu |
+| F1 | Trên thẻ duyệt, gõ "0,01" vào ô số của "Khoảng cao đều 1:500", tích, bấm **Lưu** | Dòng đó báo đỏ "Vượt giới hạn plugin nhận 0.05 m – 10 m" (số trên thẻ dùng dấu chấm thập phân; ô nhập nhận cả "0,05"); bấm Lưu thì thẻ nhắc sửa số hoặc bỏ tích, không lưu |
 | F2 | Gửi tin "lớp bảo vệ cột lấy 35 mm" | Thẻ một dòng, nguồn "Cậu gõ: …" đúng câu cậu vừa gõ |
 | F3 | Có bộ đang dùng, hỏi "lớp bảo vệ dầm đang là bao nhiêu?" | Claude trả lời số của bộ đang dùng và nêu tên bộ (không nói số mặc định 25 mm nếu bộ đặt số khác) |
 | F4 | Giao diện English, mở lại một thẻ duyệt | Dòng "Đang dùng" ghi "plugin default" / "company standard "…"", không còn chữ tiếng Việt |
+
+**Sau sửa kiểm tra độc lập (KTI)**
+
+| # | Làm gì | Thấy gì là đạt |
+| --- | --- | --- |
+| I1-G1 | *(KTI-01)* Bộ ABC học từ bản vẽ mẫu (có layer). Nhập một file bộ chuẩn chỉ có số, đặt tên ABC | Thẻ ghi "File chỉ có số: layer / kiểu chữ / khung tên của bộ "ABC" giữ nguyên"; Lưu xong, áp chuẩn ABC vẫn đổi layer như trước |
+| I1-G2 | *(KTI-02)* Máy Full ở chế độ **2D**, nhập file có cả số thang / móng | Thẻ chỉ hiện số của lệnh 2D, có dòng "Còn N số của lệnh ngoài gói / chế độ đang dùng: giữ lại nhưng chưa áp"; đổi sang **Cả hai**, nhờ "duyệt các số còn chờ" thì thẻ hiện các số đó |
+| I1-G3 | *(KTI-18, 30)* Máy gói 3D, nhờ "xóa bộ ABC" | Thẻ xác nhận ghi "và N số đã lưu"; bấm Đồng ý thì bộ mất khỏi ⚙ |
+| I1-G4 | *(KTI-04)* Đọc một file Word / `.csv` rất dài (một trang trên 60 000 ký tự) | Claude đọc được, nguồn ghi "tr. 1 (phần 2/3)" |
+| I1-G5 | *(KTI-05, 21)* File Word có "Lớp bảo vệ dầm 25" rồi xuống dòng "30d là chiều dài neo"; file Excel có cột Sàn / Dầm / Cột và ô 2 % | Thẻ đề xuất 25 mm (không dính "2530"); số Excel gán đúng cột; ô phần trăm hiện "2%" |
+| I1-G6 | *(KTI-23)* Đọc file Word có mật khẩu | Claude báo file có mật khẩu (hoặc là .doc cũ đổi đuôi), nhờ lưu bản không mật khẩu; không có "lỗi nội bộ plugin" |
+| I1-G7 | *(KTI-27)* Nhờ "dùng bộ ABC" | Khung chat có dòng "Claude đã chuyển sang bộ chuẩn …"; ⚙ đổi theo |
+| I1-G8 | *(KTI-33)* Thẻ duyệt có dòng chiều dài neo (30d) và độ dốc mái | Cạnh ô số ghi "× đường kính thép (d)", "°"; không còn chữ `deg` / `count` / `x` |
 
 ## I-3. Số kiến trúc theo bộ chuẩn + kế hoạch thông số (I3, ~30 phút; mục của `checklist-dot-i3.md`)
 

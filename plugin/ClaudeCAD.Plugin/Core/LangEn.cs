@@ -433,7 +433,10 @@ namespace ClaudeCAD.Plugin.Core
             ["Các lệnh dùng số của bộ chuẩn \"{0}\"."] = "The tools use the numbers of the company standard \"{0}\".",
             ["Mặc định plugin"] = "Plugin defaults",
             ["Bộ chuẩn công ty"] = "Company standard set",
-            ["Số mặc định của lệnh kết cấu / ống / hạ tầng lấy từ bộ chuẩn này (học từ tài liệu công ty, đã bấm Lưu). \"Mặc định plugin\": số có sẵn."] = "The default numbers of the structure / pipe / infrastructure tools come from this standard (learnt from company documents and saved). \"Plugin defaults\": the built-in numbers.",
+            ["Số mặc định của lệnh kết cấu / ống / hạ tầng / kiến trúc 3D lấy từ bộ chuẩn này (học từ tài liệu công ty, đã bấm Lưu). \"Mặc định plugin\": số có sẵn."] = "The default numbers of the structure / pipe / infrastructure / 3D architecture tools come from this standard (learnt from company documents and saved). \"Plugin defaults\": the built-in numbers.",
+            ["× đường kính thép (d)"] = "× bar diameter (d)",
+            ["× đường kính ống"] = "× pipe diameter",
+            ["ảnh gửi trong chat"] = "picture sent in the chat",
             ["Bảng duyệt số cho bộ chuẩn \"{0}\""] = "Number review for the company standard \"{0}\"",
             // Sửa KTI phần I1
             ["Đơn vị trong câu gốc khác đề xuất hoặc không ghi: kiểm lại số."] = "The unit in the quote differs from the proposal, or is not written: check the number.",

@@ -344,7 +344,9 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>The key of a recorded macro call that keeps the numbers the call used (code → value).</summary>
         public const string MacroKey = "_numbers";
         /// <summary>The name a replayed call's numbers go under ("theo bộ chuẩn …" of its result).</summary>
-        public const string MacroStandardName = "số lúc ghi macro";
+        public const string MacroStandardName = "số lúc ghi macro"; // vi-data: a stored name, said to Claude; the card shows its own label (ParamPlan kind 7)
+        /// <summary>KTI-17: the "file" of a number read from a picture in the chat; the card translates it.</summary>
+        public const string ChatPicture = "ảnh gửi trong chat"; // vi-data: stored; the card translates it
 
         /// <summary>
         /// The params a macro records for a call of a tool with catalog numbers: a copy with every number of the tool as the call used
@@ -434,8 +436,8 @@ namespace ClaudeCAD.Plugin.Core
             if (a == null) return null;
             var used = NumberCatalog.Items.Where(i => which(i) && a.Numbers.ContainsKey(i.Code) && InUse(i, a.Numbers[i.Code])).ToList();
             if (used.Count == 0) return null;
-            return $"Numbers from the company standard \"{a.Name}\" (bộ chuẩn công ty): " + string.Join("; ", used.Select(i => $"{i.NameVi} {Show(Value(i.Code), i.Unit)}")) +
-                ". Say so to the user (theo bộ chuẩn \"" + a.Name + "\").";
+            return $"Numbers from the company standard \"{a.Name}\" (bộ chuẩn công ty): " + string.Join("; ", used.Select(i => $"{i.NameVi} {Show(Value(i.Code), i.Unit)}")) + // vi-data: for Claude / parsing, not shown by the palette
+                ". Say so to the user (theo bộ chuẩn \"" + a.Name + "\")."; // vi-data: for Claude / parsing, not shown by the palette
         }
 
         /// <summary>Uses a standard's numbers (null: the plugin's defaults) until disposed (tests, and one call with another standard).</summary>
@@ -461,7 +463,7 @@ namespace ClaudeCAD.Plugin.Core
 
         /// <summary>Test & sửa I1: the words of a number beyond the hard limits (card, refusal).</summary>
         public static string HardLimitText(NumberItem i) =>
-            $"ngoài giới hạn plugin nhận {Show(i.HardMin, i.Unit)} – {Show(i.HardMax, i.Unit)}: không lưu, lệnh giữ số mặc định";
+            $"ngoài giới hạn plugin nhận {Show(i.HardMin, i.Unit)} – {Show(i.HardMax, i.Unit)}: không lưu, lệnh giữ số mặc định"; // vi-data: for Claude / parsing, not shown by the palette
 
         public static string Show(double v, string unit)
         {
@@ -533,7 +535,7 @@ namespace ClaudeCAD.Plugin.Core
                 case "x": case "lan": case "w": case "xw": return "x";
                 case "scale": case "1:": return "scale";
                 case "count": case "duong": case "bac": case "risers": case "steps": return "count";
-                case "°": case "deg": case "do": case "degree": case "degrees": return "deg"; // nâng cấp đợt I3 (độ dốc mái)
+                case "°": case "deg": case "do": case "degree": case "degrees": return "deg"; // nâng cấp đợt I3 (độ dốc mái) (vi-data: for Claude / parsing, not shown by the palette)
             }
             return u;
         }
@@ -547,7 +549,7 @@ namespace ClaudeCAD.Plugin.Core
             {
                 case "mm":
                     if (u == "mm") return (true, v, null);
-                    if ((u == "d" || u == "dn") && IsPipeSize(item)) return (true, v, null); // Sửa KTI phần I1 (KTI-34f): D110, Ø110, DN110
+                    if ((u == "d" || u == "dn") && IsPipeSize(item)) return (true, v, null); // Sửa KTI phần I1 (KTI-34f): D110, Ø110, DN110 (vi-data: for Claude / parsing, not shown by the palette)
                     if (u == "cm") return (true, v * 10, null);
                     if (u == "m") return (true, v * 1000, null);
                     break;
@@ -690,7 +692,7 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>Lower case, no marks, no punctuation, one space: for finding a quote in a document's text.</summary>
         public static string QuoteKey(string s)
         {
-            var d = (s ?? "").Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD);
+            var d = (s ?? "").Replace('đ', 'd').Replace('Đ', 'D').Normalize(NormalizationForm.FormD); // vi-data: for Claude / parsing, not shown by the palette
             var sb = new StringBuilder(d.Length);
             foreach (var ch in d)
                 if (CharUnicodeInfo.GetUnicodeCategory(ch) != UnicodeCategory.NonSpacingMark) sb.Append(char.ToLowerInvariant(ch));
@@ -771,9 +773,9 @@ namespace ClaudeCAD.Plugin.Core
             if (IsPipeSize(item) && (dia || q == "d" || q == "dn") && (given == "" || given == "mm" || given == "d" || given == "dn")) return "";
             var expect = given.Length > 0 ? given : UnitKey(item.Unit);
             if (ComparableUnits.Contains(q) && ComparableUnits.Contains(expect) && q != expect)
-                return $"câu gốc ghi đơn vị \"{after}\", đề xuất tính theo {(given.Length > 0 ? proposedUnit.Trim() : item.Unit)}: kiểm lại";
+                return $"câu gốc ghi đơn vị \"{after}\", đề xuất tính theo {(given.Length > 0 ? proposedUnit.Trim() : item.Unit)}: kiểm lại"; // vi-data: for Claude / parsing, not shown by the palette
             if (given.Length == 0 && !ComparableUnits.Contains(q) && ComparableUnits.Contains(expect))
-                return $"câu gốc không ghi đơn vị, đề xuất không nêu: tính theo {item.Unit}, kiểm lại";
+                return $"câu gốc không ghi đơn vị, đề xuất không nêu: tính theo {item.Unit}, kiểm lại"; // vi-data: for Claude / parsing, not shown by the palette
             return "";
         }
 
@@ -895,7 +897,7 @@ namespace ClaudeCAD.Plugin.Core
                     row = new ReviewRow
                     {
                         Item = item, Current = src.Value,
-                        CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin",
+                        CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin", // vi-data: for Claude / parsing, not shown by the palette
                         CurrentStandard = src.Kind == "company_standard" ? src.Standard : "",
                     };
                     rows[item.Code] = row;
@@ -905,7 +907,7 @@ namespace ClaudeCAD.Plugin.Core
                 row.Candidates.Add(new Candidate
                 {
                     Value = value, Original = orig, Quote = p.Quote.Trim(), Page = page,
-                    File = p.FromUser ? "" : p.FromImage && string.IsNullOrWhiteSpace(p.File) ? "ảnh gửi trong chat" : FileName(p.File),
+                    File = p.FromUser ? "" : p.FromImage && string.IsNullOrWhiteSpace(p.File) ? ChatPicture : FileName(p.File),
                     FromImage = p.FromImage, FromUser = p.FromUser, InRange = item.InRange(value),
                     UnitWarning = UnitCheck(item, p.Unit, p.Quote, p.Value), // Sửa KTI phần I1 (KTI-13)
                 });
@@ -915,10 +917,10 @@ namespace ClaudeCAD.Plugin.Core
                 var c = r.Candidates[0];
                 r.Ticked = r.Candidates.Count == 1 && c.InRange && !c.FromImage && c.UnitWarning.Length == 0;
                 var w = new List<string>();
-                if (r.Candidates.Count > 1) w.Add("tài liệu có " + r.Candidates.Count + " số khác nhau: chọn một");
-                if (r.Candidates.Any(x => !x.InRange)) w.Add($"ngoài khoảng hợp lý {Show(r.Item.Min, r.Item.Unit)} – {Show(r.Item.Max, r.Item.Unit)}");
+                if (r.Candidates.Count > 1) w.Add("tài liệu có " + r.Candidates.Count + " số khác nhau: chọn một"); // vi-data: for Claude / parsing, not shown by the palette
+                if (r.Candidates.Any(x => !x.InRange)) w.Add($"ngoài khoảng hợp lý {Show(r.Item.Min, r.Item.Unit)} – {Show(r.Item.Max, r.Item.Unit)}"); // vi-data: for Claude / parsing, not shown by the palette
                 if (r.Candidates.Any(x => !r.Item.WithinHardLimits(x.Value))) w.Add(HardLimitText(r.Item));
-                if (r.Candidates.Any(x => x.FromImage)) w.Add("đọc từ ảnh, kiểm kỹ");
+                if (r.Candidates.Any(x => x.FromImage)) w.Add("đọc từ ảnh, kiểm kỹ"); // vi-data: for Claude / parsing, not shown by the palette
                 foreach (var u in r.Candidates.Select(x => x.UnitWarning).Where(x => x.Length > 0).Distinct()) w.Add(u);
                 r.Warning = string.Join("; ", w);
             }
@@ -950,15 +952,15 @@ namespace ClaudeCAD.Plugin.Core
             if (!rows.Any(r => r.Item.Group == NumberCatalog.Arch)) return;
             double wall = V("arch.wall_height");
             if (V("arch.window_sill") + V("arch.window_height") > wall)
-                Flag($"bậu {Show(V("arch.window_sill"), "mm")} + cửa sổ {Show(V("arch.window_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.window_sill", "arch.window_height", "arch.wall_height");
+                Flag($"bậu {Show(V("arch.window_sill"), "mm")} + cửa sổ {Show(V("arch.window_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.window_sill", "arch.window_height", "arch.wall_height"); // vi-data: for Claude / parsing, not shown by the palette
             if (V("arch.door_height") > wall)
-                Flag($"cửa đi {Show(V("arch.door_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.door_height", "arch.wall_height");
+                Flag($"cửa đi {Show(V("arch.door_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.door_height", "arch.wall_height"); // vi-data: for Claude / parsing, not shown by the palette
             if (V("arch.wall_min_thickness") >= V("arch.wall_max_thickness"))
-                Flag("tường mỏng nhất phải nhỏ hơn tường dày nhất", "arch.wall_min_thickness", "arch.wall_max_thickness");
+                Flag("tường mỏng nhất phải nhỏ hơn tường dày nhất", "arch.wall_min_thickness", "arch.wall_max_thickness"); // vi-data: for Claude / parsing, not shown by the palette
             if (V("arch.stair_step_rule_warn_min") >= V("arch.stair_step_rule_warn_max"))
-                Flag("cận dưới / cận trên cảnh báo bước chân đảo nhau", "arch.stair_step_rule_warn_min", "arch.stair_step_rule_warn_max");
+                Flag("cận dưới / cận trên cảnh báo bước chân đảo nhau", "arch.stair_step_rule_warn_min", "arch.stair_step_rule_warn_max"); // vi-data: for Claude / parsing, not shown by the palette
             if (V("arch.stair_step_rule_comfort_min") >= V("arch.stair_step_rule_comfort_max"))
-                Flag("cận dưới / cận trên bước chân thoải mái đảo nhau", "arch.stair_step_rule_comfort_min", "arch.stair_step_rule_comfort_max");
+                Flag("cận dưới / cận trên bước chân thoải mái đảo nhau", "arch.stair_step_rule_comfort_min", "arch.stair_step_rule_comfort_max"); // vi-data: for Claude / parsing, not shown by the palette
         }
 
         /// <summary>The file name of a path written with \ or / (a Windows path read anywhere).</summary>
@@ -1025,7 +1027,7 @@ namespace ClaudeCAD.Plugin.Core
             // Sửa KTI phần I1 (KTI-25): no row ticked: a new standard is not made (nothing in it), an existing one is left as it is
             bool anyTicked = (decisions ?? Enumerable.Empty<Decision>()).Any(x => x.Accept && d.Rows.Any(r => r.Item.Code == x.Code));
             if (!anyTicked && CompanyStandardLogic.Load(root, name, Tool) == null && !(d.Imported != null && (d.Imported.HasDrawingPart || d.Imported.Numbers.Count > 0)))
-                throw ToolException.Invalid("chưa tích dòng nào: bộ mới chưa được tạo");
+                throw ToolException.Invalid("chưa tích dòng nào: bộ mới chưa được tạo"); // vi-data: for Claude / parsing, not shown by the palette
             int saved = 0;
             foreach (var dec in decisions ?? Enumerable.Empty<Decision>())
             {
@@ -1059,8 +1061,8 @@ namespace ClaudeCAD.Plugin.Core
         public static List<object> RowsForClaude(Draft d) => d.Rows.Select(r => (object)new Dictionary<string, object>
         {
             ["code"] = r.Item.Code, ["name"] = r.Item.NameVi, ["current"] = Show(r.Current, r.Item.Unit) + " (" + r.CurrentSource + ")",
-            ["proposed"] = r.Candidates.Select(c => (object)(Show(c.Value, r.Item.Unit) + (c.Original.Length > 0 && !SameText(c.Original, Show(c.Value, r.Item.Unit)) ? $" (tài liệu: {c.Original})" : "") +
-                (c.FromUser ? " — khách gõ" : $" — {c.File}{(c.Page.Length > 0 ? ", " + c.Page : "")}"))).ToList(),
+            ["proposed"] = r.Candidates.Select(c => (object)(Show(c.Value, r.Item.Unit) + (c.Original.Length > 0 && !SameText(c.Original, Show(c.Value, r.Item.Unit)) ? $" (tài liệu: {c.Original})" : "") + // vi-data: for Claude / parsing, not shown by the palette
+                (c.FromUser ? " — khách gõ" : $" — {c.File}{(c.Page.Length > 0 ? ", " + c.Page : "")}"))).ToList(), // vi-data: for Claude / parsing, not shown by the palette
             ["ticked"] = r.Ticked, ["warning"] = r.Warning,
         }).ToList();
 
@@ -1078,12 +1080,12 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     ["code"] = i.Code, ["group"] = english ? NumberCatalog.GroupNames[i.Group].en : NumberCatalog.GroupNames[i.Group].vi,
                     ["name"] = english ? i.NameEn : i.NameVi, ["value"] = Show(has ? v.Value : i.Default, i.Unit),
-                    ["source"] = has ? $"{s.Name}: {(v.EditedByUser ? "sửa tay" : v.File + (v.Page.Length > 0 ? ", " + v.Page : ""))}" : "mặc định plugin" + (i.Standard.Length > 0 ? " (" + i.Standard + ")" : ""),
+                    ["source"] = has ? $"{s.Name}: {(v.EditedByUser ? "sửa tay" : v.File + (v.Page.Length > 0 ? ", " + v.Page : ""))}" : "mặc định plugin" + (i.Standard.Length > 0 ? " (" + i.Standard + ")" : ""), // vi-data: for Claude / parsing, not shown by the palette
                     ["range"] = $"{Show(i.Min, i.Unit)} – {Show(i.Max, i.Unit)}",
                 };
                 if (has && v.Quote.Length > 0) d["quote"] = Short(v.Quote);
                 if (has && v.FromImage) d["from_image"] = true;
-                if (!has && v != null && v.Pending) d["pending"] = $"{Show(v.Value, i.Unit)} chưa duyệt (nhập khi máy chưa có lệnh này): chưa dùng"; // Sửa KTI phần I1
+                if (!has && v != null && v.Pending) d["pending"] = $"{Show(v.Value, i.Unit)} chưa duyệt (nhập khi máy chưa có lệnh này): chưa dùng"; // Sửa KTI phần I1 (vi-data: for Claude / parsing, not shown by the palette)
                 list.Add(d);
             }
             return list;
@@ -1154,7 +1156,7 @@ namespace ClaudeCAD.Plugin.Core
                 var v = kv.Value;
                 d.Rows.Add(new ReviewRow
                 {
-                    Item = item, Current = src.Value, CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin",
+                    Item = item, Current = src.Value, CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin", // vi-data: for Claude / parsing, not shown by the palette
                     CurrentStandard = src.Kind == "company_standard" ? src.Standard : "",
                     // Sửa KTI phần I1 (KTI-29): the file's source, cleaned and cut, marked "imported from"; "typed by the user" on another computer
                     // is not this user's typing
@@ -1165,7 +1167,7 @@ namespace ClaudeCAD.Plugin.Core
                         ImportedFrom = string.IsNullOrEmpty(file) ? ParamPlan.Clean(v.ImportedFrom, 120) : $"{FileName(file)}, {DateTime.Now:yyyy-MM-dd}",
                     } },
                     Ticked = item.InRange(v.Value),
-                    Warning = item.InRange(v.Value) ? (v.FromImage ? "đọc từ ảnh, kiểm kỹ" : "") : $"ngoài khoảng hợp lý {Show(item.Min, item.Unit)} – {Show(item.Max, item.Unit)}" +
+                    Warning = item.InRange(v.Value) ? (v.FromImage ? "đọc từ ảnh, kiểm kỹ" : "") : $"ngoài khoảng hợp lý {Show(item.Min, item.Unit)} – {Show(item.Max, item.Unit)}" + // vi-data: for Claude / parsing, not shown by the palette
                         (item.WithinHardLimits(v.Value) ? "" : "; " + HardLimitText(item)),
                 });
             }

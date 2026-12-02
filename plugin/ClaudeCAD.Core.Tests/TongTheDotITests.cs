@@ -46,8 +46,10 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("| 160 / 80 / 60 ký tự | `ParamPlan.Describe`", doc);
             var plan = Src("plugin", "ClaudeCAD.Plugin", "Core", "ParamPlan.cs");
             Assert.Contains("Clean(s.Quote, 160)", plan); Assert.Contains("FileName(s.File), 80)", plan); Assert.Contains("Clean(s.Standard, 60)", plan);
-            Assert.Contains("| 4 ký tự | `CompanyNumbers.UserTyped`", doc);
-            Assert.Contains("k.Length < 4", Src("plugin", "ClaudeCAD.Plugin", "Core", "CompanyNumbers.cs"));
+            Assert.Contains("| 4 ký tự | `I1Numbers.MinQuoteChars`", doc); Assert.Equal(4, I1Numbers.MinQuoteChars);
+            Assert.Contains("| 30 000 ký tự | `I1Numbers.PagePartChars`", doc); Assert.Equal(30000, I1Numbers.PagePartChars);
+            Assert.Contains("| 8 tài liệu | `I1Numbers.KeptDocuments`", doc); Assert.Equal(8, I1Numbers.KeptDocuments);
+            Assert.Contains("| 2 048 KB | `I1Numbers.MaxImportKb`", doc); Assert.Equal(2048, I1Numbers.MaxImportKb);
             foreach (var i in NumberCatalog.Items.Where(i => i.Unit == "count"))
                 Assert.True(i.HardMin == Math.Floor(i.HardMin) && i.HardMax == Math.Floor(i.HardMax), i.Code + " limits are whole numbers");
             var risers = NumberCatalog.Get("arch.stair_max_risers");

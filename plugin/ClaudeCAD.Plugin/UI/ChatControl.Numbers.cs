@@ -26,7 +26,22 @@ namespace ClaudeCAD.Plugin.UI
         private ComboBox _company;
         private List<string> _companyNames = new List<string>();
 
-        private static string Num(double v) => v.ToString("0.###", CultureInfo.CurrentCulture);
+        // KTI-33: the same decimal point as the numbers shown on the card ("2.5 mm"); TryNum takes "2,5" too
+        private static string Num(double v) => v.ToString("0.###", CultureInfo.InvariantCulture);
+
+        /// <summary>KTI-33: the unit next to the number box as the customer reads it, not the catalog's code (deg / count / d / x).</summary>
+        internal static string UnitLabel(string unit)
+        {
+            switch (unit)
+            {
+                case "scale": return "(1:n)";
+                case "deg": return "°";
+                case "count": return "";
+                case "d": return Tr("× đường kính thép (d)");
+                case "x": return Tr("× đường kính ống");
+                default: return unit;
+            }
+        }
 
         private static bool TryNum(string s, out double v) =>
             double.TryParse((s ?? "").Trim().Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out v) && !double.IsNaN(v) && !double.IsInfinity(v) && v >= 0;
@@ -35,7 +50,7 @@ namespace ClaudeCAD.Plugin.UI
         private void AddCompanyRow(Grid work, Action<Grid, string, FrameworkElement, string> row)
         {
             _company = MakeCombo(new[] { Tr("Mặc định plugin") }, double.NaN);
-            row(work, Tr("Bộ chuẩn công ty"), _company, Tr("Số mặc định của lệnh kết cấu / ống / hạ tầng lấy từ bộ chuẩn này (học từ tài liệu công ty, đã bấm Lưu). \"Mặc định plugin\": số có sẵn."));
+            row(work, Tr("Bộ chuẩn công ty"), _company, Tr("Số mặc định của lệnh kết cấu / ống / hạ tầng / kiến trúc 3D lấy từ bộ chuẩn này (học từ tài liệu công ty, đã bấm Lưu). \"Mặc định plugin\": số có sẵn."));
             _company.SelectionChanged += (s, e) =>
             {
                 if (_suppressSettingsEvents || _company.SelectedIndex < 0) return;
@@ -125,7 +140,7 @@ namespace ClaudeCAD.Plugin.UI
                 Theme.Ref(value, TextBox.ForegroundProperty, Theme.Fg);
                 Theme.Ref(value, TextBox.BackgroundProperty, Theme.InputBg);
                 line.Children.Add(value);
-                line.Children.Add(MutedText(r.Item.Unit == "scale" ? "(1:n)" : r.Item.Unit));
+                line.Children.Add(MutedText(UnitLabel(r.Item.Unit)));
                 box.Children.Add(line);
 
                 var warn = new TextBlock { TextWrapping = TextWrapping.Wrap, Margin = new Thickness(20, 1, 0, 0) };
@@ -153,7 +168,7 @@ namespace ClaudeCAD.Plugin.UI
                     var shown = CompanyNumbers.Show(c.Value, r.Item.Unit);
                     var conv = c.Original.Length > 0 && CompanyNumbers.QuoteKey(c.Original) != CompanyNumbers.QuoteKey(shown) ? Tr("Tài liệu ghi {0} → {1}. ", c.Original, shown) : "";
                     src.Text = conv + (c.FromUser ? Tr("Cậu gõ: “{0}”", c.Quote)
-                        : Tr("“{0}” — {1}{2}", c.Quote, c.File, c.Page.Length > 0 ? ", " + c.Page : ""))
+                        : Tr("“{0}” — {1}{2}", c.Quote, c.File == CompanyNumbers.ChatPicture ? Tr("ảnh gửi trong chat") : c.File, c.Page.Length > 0 ? ", " + c.Page : ""))
                         + (c.ImportedFrom.Length > 0 ? " " + Tr("(nhập từ {0})", c.ImportedFrom) : ""); // Sửa KTI phần I1 (KTI-29)
                 }
                 if (pick != null)

@@ -45,7 +45,7 @@ export function companyNumbersTools(b: ToolBridge): AnyTool[] {
     tool(
       'company_numbers',
       'Company standard numbers ("bộ chuẩn công ty: số mặc định học từ tài liệu"): the default numbers of the structure (rebar covers, anchorage, laps, hooks, gaps, ' +
-        'sample footings), MEP (drain slopes, default pipe sizes, bend radii, clearance) and infrastructure (section scales, stakes, contour intervals) tools, read from the ' +
+        'sample footings), MEP (drain slopes, default pipe sizes, bend radii, clearance) infrastructure (section scales, stakes, contour intervals) and 3D architecture (storey, walls, doors / windows, stairs, railings, roofs, beams) tools, read from the ' +
         "company's PDF / Word / Excel / picture. Kept with the company standards of company_standard (one standard = layers / styles + numbers). " +
         'Steps: catalog (the items this machine has, what to look for) → read_document {file} (text by page; a scanned PDF page comes as a picture) → ' +
         'propose {name, numbers:[{code, value, unit, quote, page, file}]}: the plugin checks each quote is really in the document, converts units, marks numbers outside the usual range, ' +
@@ -54,7 +54,7 @@ export function companyNumbersTools(b: ToolBridge): AnyTool[] {
         'show {name?} (default: the one in use) lists the numbers with their source; use {name} chooses the standard the tools use, use {default: true} = "quay về mặc định"; ' +
         'export {name, output?} writes a file for a colleague (an existing file: card); import {file, as_name?} shows the file\'s numbers on the review card (numbers of tools outside this plan / work mode are kept unreviewed, never used); ' +
         'review_pending {name?} shows those on a card once the machine / work mode has their tools. delete {name} deletes a standard (a card; every plan). ' +
-        'The drawing is never changed. Results of the structure / MEP / infrastructure tools say "company_numbers" when a number came from the standard: tell the user.',
+        'The drawing is never changed. Results of the structure / MEP / infrastructure / 3D architecture tools say "company_numbers" when a number came from the standard: tell the user.',
       {
         action: z.enum(NUMBERS_ACTIONS),
         file: z.string().min(1).max(260).optional().describe('read_document / import: full path of the file the user attached or typed.'),
