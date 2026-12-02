@@ -158,7 +158,8 @@ bộ chuẩn nên thống nhất một nguồn.
 
 - Sau lần sửa cuối: lõi **1728 / 1728**, trợ lý **467 / 467** (`# fail 0`, như trước I2), build `net48` / `net8.0-windows` /
   `net10.0-windows` 0 lỗi.
-- CI: ghi ở dưới.
+- CI lượt 1: run **46809235307** trên `6b49622` (code I2): xanh, trợ lý `# pass 467 / # fail 0`, lõi `Failed: 0, Passed: 1728`,
+  UI test WPF 41 / 41. Dùng 1 / 2 lượt. Commit sau đó chỉ thêm tài liệu.
 
 ## 8. Chưa kiểm được
 
