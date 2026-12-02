@@ -5,9 +5,10 @@
 
 ## Đang dở (cập nhật mỗi lần push)
 
-- A–E và 11 điểm người rà đã viết; test tại máy xanh (lõi 1844, trợ lý 479, 3 target 0 lỗi).
-- CI lượt 1 run 46862767933 trên 1976cea (chưa có 11 điểm); lượt 2 chạy trên commit cuối.
-- Bước kế: chờ CI lượt 2, ghi kết quả, báo cáo.
+- A–E và 11 điểm người rà đã viết, commit c13c88f. Đối chiếu từng điểm: bảng "Đối chiếu 11 điểm". Test trợ lý đổi: bảng "Test trợ lý đổi".
+- Test tại máy xanh: lõi 1844, trợ lý 479, 3 target 0 lỗi.
+- CI lượt 1 run 46862767933 trên 1976cea đang chạy; lượt 2 sẽ chạy trên commit cuối.
+- Bước kế: chờ CI lượt 1, chạy lượt 2, ghi kết quả, báo cáo.
 
 **Lời chủ dự án (02/12):** "Hiển thị con số đề xuất, khách có thể sửa lại và update. Mọi thông số mà Claude suggest cho khách hàng đều
 phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
@@ -102,6 +103,36 @@ phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
 | 9 | Nhãn "số đề xuất…", ô tích, chú thích có bản Anh (`LangEn` / `english`). Tô nổi theo loại nguồn (`Suggested(kind)`), không theo chữ | `A_…` |
 | 10 | Sàn 120: danh mục (`ArchNumbers`), bảng trợ lý (`plan3d.ts`, mô tả lệnh đọc từ đó), test trước = sau, `dot-i-cho-duyet.md`. Skill mẫu vốn ghi 120 nên không sửa skill, không đụng skill khách đã sửa (H1) | `E_…`, I2 |
 | 11 | Token: mục 4 | — |
+
+### Test trợ lý đổi theo hành vi mới (480 → 479)
+
+`agent/test/nangcapi3.test.ts`: 3 test cũ thay bằng 2 test mới; không bỏ hành vi nào mà không có test phủ.
+
+| Test cũ (I3 / KTI) | Vì sao đổi | Test mới phủ hành vi thay thế |
+| --- | --- | --- |
+| "a result with defaults left out gets the reminder…" | Câu nhắc bỏ (giao việc D: "dọn lại câu nhắc"). Ô bật thì plugin dừng lệnh; ô tắt thì không nhắc | Trợ lý: "I4: no reminder in the results any more…". Lõi: `D_a_call_with_unapproved_default_numbers_is_stopped…` (cổng) |
+| "Test & sửa I3: a plan comparison is kept only in a turn that approved the plan" | Việc lọc `plan_mismatch` chuyển từ trợ lý sang plugin: plugin chỉ so khi kế hoạch đã duyệt | Trợ lý: test trên (trợ lý chuyển nguyên `plan_mismatch`). Lõi: `A_plan_card_belongs_to_its_chat…` (thêm bước chưa duyệt → không so), `B_a_typed_yes_approves_only_through_the_assistant…` |
+| "KTI-19: only the parameter plan approves the numbers…" (đo qua câu nhắc) | Câu nhắc không còn; giờ đo qua tin `param_plan_approved` gửi plugin | "KTI-19 / I4: a typed yes answering a parameter plan card…". Cùng các trường hợp: nút "Làm" thẻ chỉ có bước, nút Đồng ý thẻ xác nhận, gõ ok cho câu hỏi khác, gõ sửa số; thêm thẻ của plugin |
+
+### Cách "tạm dừng" ở D và 5 trường hợp bỏ qua
+
+- **Cơ chế.** `ToolDispatcher.GateParamPlan` chạy trước `ExecuteOnMain`, nên chưa mở transaction và chưa vẽ gì. Lệnh cần thẻ thì:
+  - plugin gọi `ITurnHost.ShowParamPlan` để hiện thẻ;
+  - lệnh ném lỗi `INVALID_PARAMS` "Confirmation required (parameter plan): …";
+  - Claude kết thúc lượt; khách duyệt (nút, hoặc gõ đồng ý → `param_plan_approved`), rồi Claude chạy lại lệnh và plugin áp số của thẻ.
+
+  Không giữ lệnh chờ trong pipe (xem Quyết định tự chọn 1).
+- **5 trường hợp bỏ qua:**
+
+  | Trường hợp | Kiểm bằng |
+  | --- | --- |
+  | Khách đã đưa đủ số | Test hành vi `D_a_call…`, `Reviewer_4_…` |
+  | Lệnh không có số trong danh mục | Test hành vi `D_a_call…` (`draw_line`) |
+  | Ô ⚙ tắt | Kiểm dòng code trong `GateParamPlan` (`D_a_call…`); dispatcher cần AutoCAD nên chưa chạy thật |
+  | Phát lại macro | Như trên |
+  | Lệnh chỉ đọc (cả lệnh con chỉ đọc của batch) | Như trên |
+
+  Thêm: số đã duyệt trong lượt thì không hỏi lại (`D_a_call…`).
 
 ## 2. Con số chờ chủ dự án duyệt
 
