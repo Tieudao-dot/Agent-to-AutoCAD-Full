@@ -76,6 +76,25 @@ namespace ClaudeCAD.Plugin.UI
             var hint = MutedText(Tr("Tích dòng muốn nhận, sửa số nếu cần, rồi bấm Lưu. Chưa bấm Lưu thì chưa số nào được dùng."));
             hint.TextWrapping = TextWrapping.Wrap;
             stack.Children.Add(hint);
+            // Sửa KTI phần I1: what an import does to the standard's own layers / styles / title blocks, and the numbers left unreviewed
+            if (d.ReplacesDrawingPart)
+            {
+                var rep = new TextBlock { Text = Tr("Lưu sẽ thay layer / kiểu chữ / khung tên của bộ \"{0}\" bằng phần trong file.", d.Standard), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+                Theme.Ref(rep, TextBlock.ForegroundProperty, Theme.ErrorFg);
+                stack.Children.Add(rep);
+            }
+            if (d.KeepsDrawingPart)
+            {
+                var keep = MutedText(Tr("File chỉ có số: layer / kiểu chữ / khung tên của bộ \"{0}\" giữ nguyên.", d.Standard));
+                keep.TextWrapping = TextWrapping.Wrap;
+                stack.Children.Add(keep);
+            }
+            if (d.PendingCount > 0)
+            {
+                var pend = MutedText(Tr("Còn {0} số của lệnh ngoài gói / chế độ đang dùng: giữ lại nhưng chưa áp, tới khi cậu duyệt ở chế độ có lệnh đó.", d.PendingCount));
+                pend.TextWrapping = TextWrapping.Wrap;
+                stack.Children.Add(pend);
+            }
 
             var controls = new List<(CompanyNumbers.ReviewRow row, CheckBox tick, ComboBox pick, TextBox value)>();
             foreach (var r in d.Rows)
@@ -126,12 +145,16 @@ namespace ClaudeCAD.Plugin.UI
                     else if (!r.Item.InRange(v)) w.Add(Tr("Ngoài khoảng hợp lý {0} – {1}: kiểm kỹ trước khi nhận.", CompanyNumbers.Show(r.Item.Min, r.Item.Unit), CompanyNumbers.Show(r.Item.Max, r.Item.Unit)));
                     if (r.Candidates.Count > 1) w.Add(Tr("Tài liệu có {0} số khác nhau cho mục này: chọn một.", r.Candidates.Count));
                     if (c.FromImage) w.Add(Tr("Đọc từ ảnh, kiểm kỹ."));
+                    // Sửa KTI phần I1: the unit of the quote (KTI-13), numbers that do not fit together (KTI-26)
+                    if (c.UnitWarning.Length > 0) w.Add(Tr("Đơn vị trong câu gốc khác đề xuất hoặc không ghi: kiểm lại số."));
+                    if (r.CrossWarning) w.Add(Tr("Số này không khớp với số khác (vd bậu + cửa sổ cao hơn tường): lệnh sẽ báo lỗi, kiểm lại."));
                     warn.Text = string.Join(" ", w);
                     warn.Visibility = w.Count == 0 ? Visibility.Collapsed : Visibility.Visible;
                     var shown = CompanyNumbers.Show(c.Value, r.Item.Unit);
                     var conv = c.Original.Length > 0 && CompanyNumbers.QuoteKey(c.Original) != CompanyNumbers.QuoteKey(shown) ? Tr("Tài liệu ghi {0} → {1}. ", c.Original, shown) : "";
                     src.Text = conv + (c.FromUser ? Tr("Cậu gõ: “{0}”", c.Quote)
-                        : Tr("“{0}” — {1}{2}", c.Quote, c.File, c.Page.Length > 0 ? ", " + c.Page : ""));
+                        : Tr("“{0}” — {1}{2}", c.Quote, c.File, c.Page.Length > 0 ? ", " + c.Page : ""))
+                        + (c.ImportedFrom.Length > 0 ? " " + Tr("(nhập từ {0})", c.ImportedFrom) : ""); // Sửa KTI phần I1 (KTI-29)
                 }
                 if (pick != null)
                     pick.SelectionChanged += (s, e) => { if (pick.SelectedIndex >= 0) value.Text = Num(r.Candidates[pick.SelectedIndex].Value); Refresh(); };
@@ -168,7 +191,11 @@ namespace ClaudeCAD.Plugin.UI
                     if (c.tick.IsChecked == true && !ok) { answer.Text = "  " + Tr("Dòng \"{0}\" có số không đọc được: sửa hoặc bỏ tích.", rowName); return; }
                     // Test & sửa I1: a number beyond the plugin's hard limits is not saved (the plugin refuses it again on saving)
                     if (c.tick.IsChecked == true && !c.row.Item.WithinHardLimits(v)) { answer.Text = "  " + Tr("Dòng \"{0}\" vượt giới hạn plugin nhận: sửa số hoặc bỏ tích.", rowName); return; }
-                    list.Add(new CompanyNumbers.Decision { Code = c.row.Item.Code, Accept = c.tick.IsChecked == true, Candidate = c.pick?.SelectedIndex ?? 0, Value = ok ? v : (double?)null });
+                    // Sửa KTI phần I1 (KTI-15): the number as shown (rounded to 3 decimals) is the document's own, not one the user typed
+                    int ci = c.pick?.SelectedIndex ?? 0;
+                    var cand = c.row.Candidates[Math.Max(0, Math.Min(c.row.Candidates.Count - 1, ci))];
+                    bool same = c.value.Text.Trim() == Num(cand.Value);
+                    list.Add(new CompanyNumbers.Decision { Code = c.row.Item.Code, Accept = c.tick.IsChecked == true, Candidate = ci, Value = ok && !same ? v : (double?)null });
                 }
                 Done(list, Tr("đã lưu {0} số", list.Count(x => x.Accept)));
             };

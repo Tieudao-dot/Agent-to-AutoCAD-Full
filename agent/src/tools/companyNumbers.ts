@@ -9,7 +9,7 @@ import { cadTool, clean, confirmDesc, handles, toCallToolResult, type AnyTool, t
  * of its own tools); deferred: loaded when needed. The numbers are saved only by the user's "Lưu" on the review card the
  * plugin shows: this tool never saves a number by itself.
  */
-export const NUMBERS_ACTIONS = ['catalog', 'read_document', 'propose', 'show', 'use', 'export', 'import'] as const;
+export const NUMBERS_ACTIONS = ['catalog', 'read_document', 'propose', 'show', 'use', 'export', 'import', 'review_pending', 'delete'] as const;
 
 const proposal = z.object({
   code: z.string().min(1).max(60).describe('Item code from action catalog, e.g. "s.cover_beam".'),
@@ -52,12 +52,14 @@ export function companyNumbersTools(b: ToolBridge): AnyTool[] {
         'and shows the user a REVIEW CARD; NOTHING is used before the user presses Lưu on it: then end your turn. Never propose a number without its quote. ' +
         'A number the user types ("đổi lớp bảo vệ cột thành 35"): propose with from_user: true and their words as quote (the card again). ' +
         'show {name?} (default: the one in use) lists the numbers with their source; use {name} chooses the standard the tools use, use {default: true} = "quay về mặc định"; ' +
-        'export {name, output?} writes a file for a colleague (an existing file: card); import {file, as_name?} shows the file\'s numbers on the review card. ' +
+        'export {name, output?} writes a file for a colleague (an existing file: card); import {file, as_name?} shows the file\'s numbers on the review card (numbers of tools outside this plan / work mode are kept unreviewed, never used); ' +
+        'review_pending {name?} shows those on a card once the machine / work mode has their tools. delete {name} deletes a standard (a card; every plan). ' +
         'The drawing is never changed. Results of the structure / MEP / infrastructure tools say "company_numbers" when a number came from the standard: tell the user.',
       {
         action: z.enum(NUMBERS_ACTIONS),
         file: z.string().min(1).max(260).optional().describe('read_document / import: full path of the file the user attached or typed.'),
         from_page: z.number().int().min(1).max(10000).optional().describe('read_document: continue a long document from this page.'),
+        from_part: z.number().int().min(1).max(1000).optional().describe('read_document: with from_page, the part of a very long page to continue from (as "more" says).'),
         name: z.string().min(1).max(60).optional().describe('The company standard (e.g. the company name); a new name makes a new one when the user saves.'),
         numbers: z.array(proposal).min(1).max(200).optional().describe('propose: the numbers found.'),
         default: z.boolean().optional().describe('use: back to the plugin\'s default numbers.'),

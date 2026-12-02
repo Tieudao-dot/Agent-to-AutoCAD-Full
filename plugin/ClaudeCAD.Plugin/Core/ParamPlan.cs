@@ -69,7 +69,7 @@ namespace ClaudeCAD.Plugin.Core
                 // the standard in use has this number but beyond what the tool accepts: say which number, from which standard
                 var a = CompanyNumbers.Active;
                 var item = NumberCatalog.Get(code);
-                if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && !CompanyNumbers.Usable(item, v.Value))
+                if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && !v.Pending && !CompanyNumbers.Usable(item, v.Value))
                     text += english
                         ? $"; standard \"{Clean(a.Name, 60)}\" has {CompanyNumbers.Show(v.Value, item.Unit)}, outside what the tool takes ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)}): not used"
                         : $"; bộ \"{Clean(a.Name, 60)}\" ghi {CompanyNumbers.Show(v.Value, item.Unit)}, ngoài giới hạn của lệnh ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)}): không dùng";

@@ -37,6 +37,14 @@ namespace ClaudeCAD.Plugin.Core
         public const double HardLimitFactor = 2;
         /// <summary>Internal: a review card not saved within this many hours is forgotten.</summary>
         public const int DraftKeepHours = 24;
+        /// <summary>Sửa KTI phần I1 (KTI-12): a quote has at least this many characters (letters and the number), as a typed one (I3T-01).</summary>
+        public const int MinQuoteChars = 4;
+        /// <summary>Sửa KTI phần I1 (KTI-04): a page longer than one read is sent in parts of this many characters ("tr. 1 (phần 2)").</summary>
+        public const int PagePartChars = 30000;
+        /// <summary>Sửa KTI phần I1 (KTI-34g): documents whose text is kept to check quotes (the oldest goes first).</summary>
+        public const int KeptDocuments = 8;
+        /// <summary>Sửa KTI phần I1 (KTI-34h): the largest company standard file import reads (KB).</summary>
+        public const int MaxImportKb = 2048;
     }
 
     /// <summary>Nâng cấp đợt I1: one number a company may set (its code, names, unit, reasonable range, the plugin's default).</summary>
@@ -112,6 +120,13 @@ namespace ClaudeCAD.Plugin.Core
         public string File = "", Page = "", Quote = "";
         public bool FromImage, EditedByUser;
         public string SavedAt = "";
+        /// <summary>
+        /// Sửa KTI phần I1: imported for tools this machine / work mode did not have, so the user never saw it on a card: kept, never used,
+        /// until a review card shows it where the tool exists and the user presses Lưu (company_numbers review_pending).
+        /// </summary>
+        public bool Pending;
+        /// <summary>Sửa KTI phần I1 (KTI-29): the file it was imported from and when ("abc.json, 2026-12-02"); empty when read here.</summary>
+        public string ImportedFrom = "";
     }
 
     /// <summary>Nâng cấp đợt I1 (for I3: "kế hoạch thông số + nguồn"): a number and where it comes from.</summary>
@@ -271,7 +286,32 @@ namespace ClaudeCAD.Plugin.Core
     {
         public const string Tool = "company_numbers";
         public const string ActiveFile = "active.json";
-        public static readonly string[] Actions = { "catalog", "read_document", "propose", "show", "use", "export", "import" };
+        public static readonly string[] Actions = { "catalog", "read_document", "propose", "show", "use", "export", "import", "review_pending", "delete" };
+
+        /// <summary>
+        /// Sửa KTI phần I1 (KTI-27): the standard in use was changed through the chat (company_numbers use): the palette adds a line to the chat
+        /// and its history (null: back to the plugin's defaults).
+        /// </summary>
+        public static event Action<string> ChosenByChat;
+        public static void RaiseChosenByChat(string name) { try { ChosenByChat?.Invoke(name); } catch (Exception) { } }
+
+        /// <summary>Sửa KTI phần I1 (KTI-04): a page's text in parts of at most n characters, cut at a line break or a space when there is one.</summary>
+        public static List<string> SplitPage(string text, int n)
+        {
+            var parts = new List<string>();
+            var t = text ?? "";
+            int i = 0;
+            while (t.Length - i > n)
+            {
+                int cut = t.LastIndexOf('\n', i + n - 1, n / 2);
+                if (cut < 0) cut = t.LastIndexOf(' ', i + n - 1, n / 2);
+                if (cut <= i) cut = i + n - 1;
+                parts.Add(t.Substring(i, cut - i + 1));
+                i = cut + 1;
+            }
+            parts.Add(t.Substring(i));
+            return parts;
+        }
 
         private static CompanyStandard _active;
 
@@ -355,7 +395,7 @@ namespace ClaudeCAD.Plugin.Core
         {
             var item = NumberCatalog.Get(code);
             var a = Current;
-            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value)) return item.Integer ? Math.Round(v.Value) : v.Value;
+            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && InUse(item, v)) return item.Integer ? Math.Round(v.Value) : v.Value;
             return item.Default;
         }
 
@@ -365,12 +405,15 @@ namespace ClaudeCAD.Plugin.Core
         /// </summary>
         public static bool Usable(NumberItem item, double v) => item.WithinHardLimits(v);
 
+        /// <summary>Sửa KTI phần I1: a saved number the tools use: reviewed (not pending) and within the hard limits.</summary>
+        public static bool InUse(NumberItem item, NumberValue v) => v != null && !v.Pending && Usable(item, v.Value);
+
         /// <summary>For I3 ("kế hoạch thông số + nguồn"): the value and where it comes from.</summary>
         public static NumberSource Source(string code)
         {
             var item = NumberCatalog.Get(code);
             var a = Current;
-            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value))
+            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && InUse(item, v))
                 return new NumberSource
                 {
                     Code = item.Code, Unit = item.Unit, Value = item.Integer ? Math.Round(v.Value) : v.Value, Kind = "company_standard", Standard = a.Name,
@@ -380,11 +423,16 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>The note a result carries when the chosen standard sets numbers of these groups ("theo bộ chuẩn ABC: …"), else null.</summary>
-        public static string UsedNote(params string[] groups)
+        public static string UsedNote(params string[] groups) => UsedNote(i => groups.Contains(i.Group));
+
+        /// <summary>Sửa KTI phần I1 (KTI-16): the note of one tool: only the numbers that tool reads (so only numbers of the plan it runs in).</summary>
+        public static string UsedNoteFor(string tool) => UsedNote(i => i.Tools.Contains(tool));
+
+        private static string UsedNote(Func<NumberItem, bool> which)
         {
             var a = Current;
             if (a == null) return null;
-            var used = NumberCatalog.Items.Where(i => groups.Contains(i.Group) && a.Numbers.ContainsKey(i.Code) && Usable(i, a.Numbers[i.Code].Value)).ToList();
+            var used = NumberCatalog.Items.Where(i => which(i) && a.Numbers.ContainsKey(i.Code) && InUse(i, a.Numbers[i.Code])).ToList();
             if (used.Count == 0) return null;
             return $"Numbers from the company standard \"{a.Name}\" (bộ chuẩn công ty): " + string.Join("; ", used.Select(i => $"{i.NameVi} {Show(Value(i.Code), i.Unit)}")) +
                 ". Say so to the user (theo bộ chuẩn \"" + a.Name + "\").";
@@ -481,6 +529,7 @@ namespace ClaudeCAD.Plugin.Core
                 case "ratio": case "tile": return "ratio";
                 case "1/n": case "1:n": return "1/n";
                 case "d": case "ø": case "φ": case "phi": case "landuongkinh": case "xd": case "xø": return "d";
+                case "dn": return "dn";
                 case "x": case "lan": case "w": case "xw": return "x";
                 case "scale": case "1:": return "scale";
                 case "count": case "duong": case "bac": case "risers": case "steps": return "count";
@@ -498,6 +547,7 @@ namespace ClaudeCAD.Plugin.Core
             {
                 case "mm":
                     if (u == "mm") return (true, v, null);
+                    if ((u == "d" || u == "dn") && IsPipeSize(item)) return (true, v, null); // Sửa KTI phần I1 (KTI-34f): D110, Ø110, DN110
                     if (u == "cm") return (true, v * 10, null);
                     if (u == "m") return (true, v * 1000, null);
                     break;
@@ -554,6 +604,10 @@ namespace ClaudeCAD.Plugin.Core
             public double Value;
             public string Original = "", Quote = "", Page = "", File = "";
             public bool FromImage, FromUser, InRange = true;
+            /// <summary>Sửa KTI phần I1 (KTI-13): the unit of the quote differs from the proposal's, or is unknown: not ticked, said on the card.</summary>
+            public string UnitWarning = "";
+            /// <summary>Sửa KTI phần I1 (KTI-29): imported from a file ("nhập từ abc.json, 2026-12-02").</summary>
+            public string ImportedFrom = "";
         }
 
         public sealed class ReviewRow
@@ -567,6 +621,8 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Ticked by default: one number, in range, not read from a picture.</summary>
             public bool Ticked;
             public string Warning = "";
+            /// <summary>Sửa KTI phần I1 (KTI-26): this number does not fit with another (window over the wall…): not ticked, the card says so.</summary>
+            public bool CrossWarning;
         }
 
         public sealed class Draft
@@ -577,6 +633,12 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Import: the drawing part of the imported standard (layers, styles…), saved with the numbers.</summary>
             public CompanyStandard Imported;
             public DateTime CreatedUtc = DateTime.UtcNow;
+            /// <summary>Sửa KTI phần I1 (import): numbers of tools outside the plan / work mode, kept unreviewed (pending), never used yet.</summary>
+            public int PendingCount;
+            /// <summary>Sửa KTI phần I1 (import over an existing standard): the file's layers / styles / title blocks will replace the standard's own.</summary>
+            public bool ReplacesDrawingPart;
+            /// <summary>Sửa KTI phần I1 (import over an existing standard): the file has no drawing part: the standard's own is kept.</summary>
+            public bool KeepsDrawingPart;
         }
 
         // ------------------------------------------------------------ Test & sửa I1: what the user typed in the chat
@@ -602,7 +664,7 @@ namespace ClaudeCAD.Plugin.Core
         {
             var k = QuoteKey(quote);
             // Test & sửa I3: whole words, and more than a bare number ("3" is in almost any message): at least a word with the number
-            if (k.Length < 4 || !k.Any(char.IsLetter)) return false;
+            if (!QuoteLongEnough(k)) return false;
             lock (_userMessages) return _userMessages.Any(m => (" " + QuoteKey(m) + " ").Contains(" " + k + " "));
         }
 
@@ -638,19 +700,144 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>The number appears in the quote ("1,5" or "1.5"; "30" not in "300").</summary>
-        public static bool QuoteHasNumber(string quote, double v)
+        public static bool QuoteHasNumber(string quote, double v) => NumberInQuote(quote, v, out _, out _);
+
+        /// <summary>Sửa KTI phần I1 (KTI-12): a quote key (QuoteKey) long enough and with a word, not a bare number.</summary>
+        public static bool QuoteLongEnough(string key) => key != null && key.Length >= I1Numbers.MinQuoteChars && key.Any(char.IsLetter);
+
+        // a number as documents write it: 1.200 / 11.700 / 1 200 (thousands), 1,5 / 2,0 / 1.5 (decimals)
+        private static readonly Regex NumberToken = new Regex(@"(?<![\d.,])(\d{1,3}(?:[.  ]\d{3})+(?:,\d+)?|\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:[.,]\d+)?)(?![\d])");
+
+        /// <summary>The values a number written in a document may mean ("1.200": 1200 or 1.2; "2,0": 2).</summary>
+        public static List<double> ReadingsOf(string token)
         {
-            var key = QuoteKey(quote);
-            var n = v.ToString("0.###", CultureInfo.InvariantCulture).Replace('.', '#');
-            return Regex.IsMatch(key, @"(^|[^\d#])" + Regex.Escape(n) + @"($|[^\d#])")
-                || (n.Contains("#") && Regex.IsMatch(key, @"(^|[^\d#])" + Regex.Escape(n.TrimEnd('0')) + @"($|[^\d#])"));
+            var t = token.Replace(" ", "").Replace(" ", "");
+            var list = new List<double>();
+            void Add(string s) { if (double.TryParse(s, NumberStyles.Float, CultureInfo.InvariantCulture, out var x)) list.Add(x); }
+            bool dot = t.Contains('.'), comma = t.Contains(',');
+            if (dot && comma)
+            {
+                if (t.LastIndexOf(',') > t.LastIndexOf('.')) Add(t.Replace(".", "").Replace(',', '.')); // 1.200,5
+                else Add(t.Replace(",", ""));                                                        // 1,200.5
+            }
+            else if (dot || comma)
+            {
+                char c = dot ? '.' : ',';
+                if (t.Count(x => x == c) == 1) Add(t.Replace(c, '.'));                                   // 1,5 / 1.5
+                if (Regex.IsMatch(t, @"^\d{1,3}(?:[.,]\d{3})+$")) Add(t.Replace(c.ToString(), ""));       // 1.200 / 11.700
+            }
+            else Add(t);
+            return list;
+        }
+
+        private static bool Near(double x, double v) => Math.Abs(x - v) <= 1e-9 * Math.Max(1, Math.Abs(v));
+
+        /// <summary>
+        /// Sửa KTI phần I1 (KTI-14 / 13): the quote has the number by value (thousands separators, trailing zeros), with the unit written
+        /// right after it ("mm", "%", "‰", "d"…; "" when none) and a diameter mark right before it ("Ø16", "D110", "DN110").
+        /// </summary>
+        public static bool NumberInQuote(string quote, double v, out string unitAfter, out bool diameterBefore)
+        {
+            unitAfter = ""; diameterBefore = false;
+            var q = quote ?? "";
+            foreach (Match m in NumberToken.Matches(q))
+            {
+                bool hit = ReadingsOf(m.Value).Any(x => Near(x, v));
+                // "1 200 mm" read as one number; its parts are numbers too ("2 300" may be two)
+                if (!hit && m.Value.IndexOfAny(new[] { ' ', ' ' }) >= 0) hit = m.Value.Split(' ', ' ').Any(part => ReadingsOf(part).Any(x => Near(x, v)));
+                if (!hit) continue;
+                var after = Regex.Match(q.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
+                unitAfter = after.Success ? after.Groups[1].Value : "";
+                diameterBefore = Regex.IsMatch(q.Substring(0, m.Index), @"(?:[ØøΦφ]|\b[Dd][Nn]?)\s*$");
+                return true;
+            }
+            return false;
+        }
+
+        private static readonly HashSet<string> ComparableUnits = new HashSet<string>(StringComparer.Ordinal) { "mm", "cm", "m", "km", "%", "‰", "deg", "d" };
+
+        /// <summary>Sửa KTI phần I1 (KTI-34f): a pipe size item ("uPVC D110", "Ø110", "DN110": the size in mm).</summary>
+        private static bool IsPipeSize(NumberItem item) => item.Unit == "mm" && item.Code.StartsWith("m.size_", StringComparison.Ordinal);
+
+        /// <summary>
+        /// Sửa KTI phần I1 (KTI-13): the unit the quote writes against the one proposed (or the item's when none was given). "" when they agree
+        /// or the quote writes none it can be compared with; else the words for the card (the row is then not ticked).
+        /// </summary>
+        public static string UnitCheck(NumberItem item, string proposedUnit, string quote, double v)
+        {
+            if (!NumberInQuote(quote, v, out var after, out var dia)) return "";
+            var q = UnitKey(after);
+            var given = UnitKey(proposedUnit);
+            if (IsPipeSize(item) && (dia || q == "d" || q == "dn") && (given == "" || given == "mm" || given == "d" || given == "dn")) return "";
+            var expect = given.Length > 0 ? given : UnitKey(item.Unit);
+            if (ComparableUnits.Contains(q) && ComparableUnits.Contains(expect) && q != expect)
+                return $"câu gốc ghi đơn vị \"{after}\", đề xuất tính theo {(given.Length > 0 ? proposedUnit.Trim() : item.Unit)}: kiểm lại";
+            if (given.Length == 0 && !ComparableUnits.Contains(q) && ComparableUnits.Contains(expect))
+                return $"câu gốc không ghi đơn vị, đề xuất không nêu: tính theo {item.Unit}, kiểm lại";
+            return "";
         }
 
         /// <summary>
         /// The review rows of proposals (rejected ones go to <paramref name="rejected"/> with the reason, for Claude). A quote must be
         /// given; for a document with text it must be found in that text (<paramref name="documentText"/>: file → its text).
         /// </summary>
-        public static Draft BuildReview(string standard, bool newStandard, string plan, IEnumerable<Proposal> proposals, IDictionary<string, string> documentText, List<string> rejected)
+        public static Draft BuildReview(string standard, bool newStandard, string plan, IEnumerable<Proposal> proposals, IDictionary<string, string> documentText, List<string> rejected) =>
+            BuildReviewOf(standard, newStandard, plan, proposals,
+                documentText?.ToDictionary(kv => kv.Key, kv => DocText.Of(kv.Key, new[] { ("", kv.Value) }, null), StringComparer.OrdinalIgnoreCase), rejected);
+
+        /// <summary>
+        /// Sửa KTI phần I1: a document's text as the quotes are checked against it: the key of each page (QuoteKey, made once, KTI-24), the
+        /// pages that are scans (a number read from their picture, KTI-11), and when the file was read (KTI-34g).
+        /// </summary>
+        public sealed class DocText
+        {
+            public string File = "";
+            public DateTime Stamp;
+            public long Size;
+            public List<(string label, string key)> Pages = new List<(string, string)>();
+            public HashSet<int> ScanPages = new HashSet<int>();
+
+            public static DocText Of(string file, IEnumerable<(string label, string text)> pages, IEnumerable<int> scanPages, DateTime stamp = default, long size = 0)
+            {
+                var d = new DocText { File = file ?? "", Stamp = stamp, Size = size };
+                foreach (var (label, text) in pages) d.Pages.Add((label ?? "", " " + QuoteKey(text) + " "));
+                if (scanPages != null) foreach (var n in scanPages) d.ScanPages.Add(n);
+                return d;
+            }
+
+            /// <summary>The labels of the pages the quote (its key) is on, whole words.</summary>
+            public List<string> PagesWith(string key) => Pages.Where(p => p.key.Contains(" " + key + " ")).Select(p => p.label).ToList();
+        }
+
+        private static readonly List<DocText> _documents = new List<DocText>();
+
+        /// <summary>Keeps a document read by read_document (the newest last; at most I1Numbers.KeptDocuments).</summary>
+        public static void RememberDocument(DocText d)
+        {
+            lock (_documents)
+            {
+                _documents.RemoveAll(x => string.Equals(x.File, d.File, StringComparison.OrdinalIgnoreCase));
+                _documents.Add(d);
+                while (_documents.Count > I1Numbers.KeptDocuments) _documents.RemoveAt(0);
+            }
+        }
+
+        /// <summary>The document kept for this file, when the file has not changed since (same time and size); else null.</summary>
+        public static DocText FindDocument(string file, DateTime stamp, long size)
+        {
+            lock (_documents)
+                return _documents.LastOrDefault(x => string.Equals(x.File, file, StringComparison.OrdinalIgnoreCase) && x.Stamp == stamp && x.Size == size);
+        }
+
+        public static void ForgetDocuments() { lock (_documents) _documents.Clear(); }
+
+        private static int? PageNumber(string page)
+        {
+            var m = Regex.Match(page ?? "", @"\d+");
+            return m.Success && int.TryParse(m.Value, out var n) ? n : (int?)null;
+        }
+
+        public static Draft BuildReviewOf(string standard, bool newStandard, string plan, IEnumerable<Proposal> proposals, IDictionary<string, DocText> documents, List<string> rejected)
         {
             var d = new Draft { Standard = standard, NewStandard = newStandard };
             var rows = new Dictionary<string, ReviewRow>(StringComparer.Ordinal);
@@ -665,14 +852,36 @@ namespace ClaudeCAD.Plugin.Core
                 if (double.IsNaN(p.Value) || double.IsInfinity(p.Value) || p.Value < 0) { rejected.Add($"{p.Code}: the value is not a number ≥ 0"); continue; }
                 // Test & sửa I1: "the user typed it" only when the quote is the user's own words in this chat (a document cannot claim it)
                 if (p.FromUser && !UserTyped(p.Quote)) { rejected.Add($"{p.Code}: from_user needs the quote to be the user's own words in this chat, copied exactly; a number from a document needs its file and sentence"); continue; }
-                if (!p.FromUser && !p.FromImage)
+                var page = (p.Page ?? "").Trim();
+                if (!p.FromUser)
                 {
-                    if (string.IsNullOrWhiteSpace(p.File)) { rejected.Add($"{p.Code}: give the file the quote is from"); continue; }
-                    string text = null;
-                    if (documentText != null) documentText.TryGetValue(p.File, out text);
-                    if (text == null && documentText != null) text = documentText.Where(x => string.Equals(FileName(x.Key), FileName(p.File), StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).FirstOrDefault();
-                    if (text == null) { rejected.Add($"{p.Code}: read the document first (company_numbers action read_document with that file), then propose with its exact sentence"); continue; }
-                    if (!QuoteKey(text).Contains(QuoteKey(p.Quote))) { rejected.Add($"{p.Code}: the quote \"{Short(p.Quote)}\" is not in the document's text: copy the sentence exactly as read_document gave it"); continue; }
+                    // Sửa KTI phần I1 (KTI-12): a quote is a phrase with words, matched whole words / whole numbers (not "15 mm" in "115 mm")
+                    var k = QuoteKey(p.Quote);
+                    if (!QuoteLongEnough(k)) { rejected.Add($"{p.Code}: the quote \"{Short(p.Quote)}\" is too short: copy the whole phrase with its words, not only the number"); continue; }
+                    DocText doc = null;
+                    if (!string.IsNullOrWhiteSpace(p.File) && documents != null)
+                    {
+                        documents.TryGetValue(p.File, out doc);
+                        if (doc == null) doc = documents.Where(x => string.Equals(FileName(x.Key), FileName(p.File), StringComparison.OrdinalIgnoreCase)).Select(x => x.Value).FirstOrDefault();
+                    }
+                    if (!p.FromImage)
+                    {
+                        if (string.IsNullOrWhiteSpace(p.File)) { rejected.Add($"{p.Code}: give the file the quote is from"); continue; }
+                        if (doc == null) { rejected.Add($"{p.Code}: read the document first (company_numbers action read_document with that file), then propose with its exact sentence"); continue; }
+                        var on = doc.PagesWith(k);
+                        if (on.Count == 0) { rejected.Add($"{p.Code}: the quote \"{Short(p.Quote)}\" is not in the document's text: copy the sentence exactly as read_document gave it"); continue; }
+                        // Sửa KTI phần I1 (KTI-11): the page is the plugin's: where the quote is (Claude's page kept when the quote is on it)
+                        var labelled = on.Where(x => x.Length > 0).ToList();
+                        if (labelled.Count > 0 && !labelled.Any(x => SameText(x, page))) page = labelled[0];
+                    }
+                    else if (!string.IsNullOrWhiteSpace(p.File))
+                    {
+                        // Sửa KTI phần I1 (KTI-11): "read from a picture" of a file: a scanned page of a document read_document gave as a picture
+                        var pageNo = PageNumber(page);
+                        if (doc == null) { rejected.Add($"{p.Code}: from_image with a file needs that file read first (read_document), and the page one of its scanned pages"); continue; }
+                        if (pageNo == null || !doc.ScanPages.Contains(pageNo.Value)) { rejected.Add($"{p.Code}: page \"{Short(page)}\" of {FileName(p.File)} is not one of its scanned pages ({string.Join(", ", doc.ScanPages.OrderBy(x => x).Take(10))}): a number on a page with text is quoted from its text"); continue; }
+                        page = $"tr. {pageNo.Value}";
+                    }
                 }
                 // nâng cấp đợt I3: a recognition threshold is never read from a document (only typed by the user)
                 if (item.NoDocument && !p.FromUser) { rejected.Add($"{p.Code}: this number is set only by the user (typed in the chat), not read from a document"); continue; }
@@ -695,23 +904,61 @@ namespace ClaudeCAD.Plugin.Core
                 if (row.Candidates.Any(c => Math.Abs(c.Value - value) < 1e-9)) continue; // the same number twice: one candidate
                 row.Candidates.Add(new Candidate
                 {
-                    Value = value, Original = orig, Quote = p.Quote.Trim(), Page = p.Page ?? "", File = p.FromUser ? "" : FileName(p.File),
+                    Value = value, Original = orig, Quote = p.Quote.Trim(), Page = page,
+                    File = p.FromUser ? "" : p.FromImage && string.IsNullOrWhiteSpace(p.File) ? "ảnh gửi trong chat" : FileName(p.File),
                     FromImage = p.FromImage, FromUser = p.FromUser, InRange = item.InRange(value),
+                    UnitWarning = UnitCheck(item, p.Unit, p.Quote, p.Value), // Sửa KTI phần I1 (KTI-13)
                 });
             }
             foreach (var r in rows.Values)
             {
                 var c = r.Candidates[0];
-                r.Ticked = r.Candidates.Count == 1 && c.InRange && !c.FromImage;
+                r.Ticked = r.Candidates.Count == 1 && c.InRange && !c.FromImage && c.UnitWarning.Length == 0;
                 var w = new List<string>();
                 if (r.Candidates.Count > 1) w.Add("tài liệu có " + r.Candidates.Count + " số khác nhau: chọn một");
                 if (r.Candidates.Any(x => !x.InRange)) w.Add($"ngoài khoảng hợp lý {Show(r.Item.Min, r.Item.Unit)} – {Show(r.Item.Max, r.Item.Unit)}");
                 if (r.Candidates.Any(x => !r.Item.WithinHardLimits(x.Value))) w.Add(HardLimitText(r.Item));
                 if (r.Candidates.Any(x => x.FromImage)) w.Add("đọc từ ảnh, kiểm kỹ");
+                foreach (var u in r.Candidates.Select(x => x.UnitWarning).Where(x => x.Length > 0).Distinct()) w.Add(u);
                 r.Warning = string.Join("; ", w);
             }
             d.Rows = NumberCatalog.Items.Where(i => rows.ContainsKey(i.Code)).Select(i => rows[i.Code]).ToList();
+            CrossCheck(d.Rows);
             return d;
+        }
+
+        /// <summary>
+        /// Sửa KTI phần I1 (KTI-26): numbers that must fit together (each in its range, together not): sill + window ≤ wall, door ≤ wall,
+        /// thinnest wall &lt; thickest, the step-rule bounds in order. A row of the card in such a pair is not ticked and says why.
+        /// </summary>
+        public static void CrossCheck(List<ReviewRow> rows)
+        {
+            double V(string code)
+            {
+                var r = rows.FirstOrDefault(x => x.Item.Code == code);
+                return r != null && r.Candidates.Count > 0 ? r.Candidates[0].Value : Value(code);
+            }
+            void Flag(string why, params string[] codes)
+            {
+                foreach (var r in rows.Where(x => codes.Contains(x.Item.Code)))
+                {
+                    r.Ticked = false;
+                    r.CrossWarning = true;
+                    r.Warning = (r.Warning.Length > 0 ? r.Warning + "; " : "") + why;
+                }
+            }
+            if (!rows.Any(r => r.Item.Group == NumberCatalog.Arch)) return;
+            double wall = V("arch.wall_height");
+            if (V("arch.window_sill") + V("arch.window_height") > wall)
+                Flag($"bậu {Show(V("arch.window_sill"), "mm")} + cửa sổ {Show(V("arch.window_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.window_sill", "arch.window_height", "arch.wall_height");
+            if (V("arch.door_height") > wall)
+                Flag($"cửa đi {Show(V("arch.door_height"), "mm")} cao hơn tường {Show(wall, "mm")}: lệnh dựng 3D sẽ báo lỗi", "arch.door_height", "arch.wall_height");
+            if (V("arch.wall_min_thickness") >= V("arch.wall_max_thickness"))
+                Flag("tường mỏng nhất phải nhỏ hơn tường dày nhất", "arch.wall_min_thickness", "arch.wall_max_thickness");
+            if (V("arch.stair_step_rule_warn_min") >= V("arch.stair_step_rule_warn_max"))
+                Flag("cận dưới / cận trên cảnh báo bước chân đảo nhau", "arch.stair_step_rule_warn_min", "arch.stair_step_rule_warn_max");
+            if (V("arch.stair_step_rule_comfort_min") >= V("arch.stair_step_rule_comfort_max"))
+                Flag("cận dưới / cận trên bước chân thoải mái đảo nhau", "arch.stair_step_rule_comfort_min", "arch.stair_step_rule_comfort_max");
         }
 
         /// <summary>The file name of a path written with \ or / (a Windows path read anywhere).</summary>
@@ -761,15 +1008,24 @@ namespace ClaudeCAD.Plugin.Core
             }
             else if (d.Imported != null)
             {
-                // import over a standard of the same name: its drawing part comes from the file too
                 var keep = s.Numbers;
                 // Test & sửa I1: the file's numbers of tools outside this machine's plan (kept in d.Imported.Numbers, not shown) are
-                // kept as well, where the standard has none of its own (before, they were lost when the name existed)
-                foreach (var kv in d.Imported.Numbers) if (!keep.ContainsKey(kv.Key)) keep[kv.Key] = kv.Value;
-                s = d.Imported;
-                s.Name = name;
+                // kept as well, where the standard has none of its own (before, they were lost when the name existed); Sửa KTI phần I1:
+                // they stay pending (never used) until a card shows them
+                foreach (var kv in d.Imported.Numbers) if (!keep.TryGetValue(kv.Key, out var old) || old.Pending) keep[kv.Key] = kv.Value;
+                // Sửa KTI phần I1: the drawing part (layers, styles, title blocks…) comes from the file only when the file has one (the card
+                // said so); a file of numbers only keeps the standard's own layers / styles / title blocks
+                if (d.Imported.HasDrawingPart)
+                {
+                    s = d.Imported;
+                    s.Name = name;
+                }
                 s.Numbers = keep;
             }
+            // Sửa KTI phần I1 (KTI-25): no row ticked: a new standard is not made (nothing in it), an existing one is left as it is
+            bool anyTicked = (decisions ?? Enumerable.Empty<Decision>()).Any(x => x.Accept && d.Rows.Any(r => r.Item.Code == x.Code));
+            if (!anyTicked && CompanyStandardLogic.Load(root, name, Tool) == null && !(d.Imported != null && (d.Imported.HasDrawingPart || d.Imported.Numbers.Count > 0)))
+                throw ToolException.Invalid("chưa tích dòng nào: bộ mới chưa được tạo");
             int saved = 0;
             foreach (var dec in decisions ?? Enumerable.Empty<Decision>())
             {
@@ -785,7 +1041,9 @@ namespace ClaudeCAD.Plugin.Core
                 s.Numbers[row.Item.Code] = new NumberValue
                 {
                     Value = v, Original = c.Original, File = c.File, Page = c.Page, Quote = c.Quote, FromImage = c.FromImage,
-                    EditedByUser = c.FromUser || (dec.Value.HasValue && Math.Abs(dec.Value.Value - c.Value) > 1e-9),
+                    // Sửa KTI phần I1 (KTI-15): the card shows 3 decimals; a number sent back as shown is not "typed by the user"
+                    EditedByUser = c.FromUser || (dec.Value.HasValue && Show(dec.Value.Value, row.Item.Unit) != Show(c.Value, row.Item.Unit)),
+                    ImportedFrom = c.ImportedFrom,
                     SavedAt = now.ToString("yyyy-MM-dd HH:mm", CultureInfo.InvariantCulture),
                 };
                 saved++;
@@ -815,7 +1073,7 @@ namespace ClaudeCAD.Plugin.Core
             foreach (var i in NumberCatalog.ForPlan(plan))
             {
                 NumberValue v = null;
-                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v) && Usable(i, v.Value); // Test & sửa I1: a number beyond the hard limits is not used
+                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v) && InUse(i, v); // Test & sửa I1: a number beyond the hard limits is not used; KTI: nor a pending one
                 var d = new Dictionary<string, object>
                 {
                     ["code"] = i.Code, ["group"] = english ? NumberCatalog.GroupNames[i.Group].en : NumberCatalog.GroupNames[i.Group].vi,
@@ -825,6 +1083,7 @@ namespace ClaudeCAD.Plugin.Core
                 };
                 if (has && v.Quote.Length > 0) d["quote"] = Short(v.Quote);
                 if (has && v.FromImage) d["from_image"] = true;
+                if (!has && v != null && v.Pending) d["pending"] = $"{Show(v.Value, i.Unit)} chưa duyệt (nhập khi máy chưa có lệnh này): chưa dùng"; // Sửa KTI phần I1
                 list.Add(d);
             }
             return list;
@@ -858,6 +1117,31 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>An import as a review card: the imported numbers (known items, visible to the plan) ticked as read from the file.</summary>
+        /// <summary>
+        /// Sửa KTI phần I1: the review card of a standard's pending numbers (imported where their tools were not on the machine / in the work
+        /// mode): the ones this plan has come as rows; Lưu makes the ticked ones used. The standard's layers / styles are kept.
+        /// </summary>
+        public static Draft PendingReview(CompanyStandard s, string plan, List<string> rejected)
+        {
+            var pending = new CompanyStandard { Name = s.Name };
+            foreach (var kv in s.Numbers.Where(kv => kv.Value.Pending))
+                pending.Numbers[kv.Key] = new NumberValue
+                {
+                    Value = kv.Value.Value, Original = kv.Value.Original, File = kv.Value.File, Page = kv.Value.Page, Quote = kv.Value.Quote,
+                    FromImage = kv.Value.FromImage, EditedByUser = kv.Value.EditedByUser, SavedAt = kv.Value.SavedAt, ImportedFrom = kv.Value.ImportedFrom,
+                };
+            var d = ImportReview(pending, "", plan, s.Name, rejected);
+            d.NewStandard = false;
+            return d;
+        }
+
+        /// <summary>Sửa KTI phần I1: what an import does to an existing standard's own drawing part, for the card.</summary>
+        public static void MarkImport(Draft d, CompanyStandard existing, CompanyStandard imported)
+        {
+            d.ReplacesDrawingPart = existing != null && existing.HasDrawingPart && imported.HasDrawingPart;
+            d.KeepsDrawingPart = existing != null && existing.HasDrawingPart && !imported.HasDrawingPart;
+        }
+
         public static Draft ImportReview(CompanyStandard imported, string file, string plan, string asName, List<string> rejected)
         {
             var d = new Draft { Standard = string.IsNullOrWhiteSpace(asName) ? imported.Name : asName, Imported = imported };
@@ -872,7 +1156,14 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     Item = item, Current = src.Value, CurrentSource = src.Kind == "company_standard" ? $"bộ chuẩn \"{src.Standard}\"" : "mặc định plugin",
                     CurrentStandard = src.Kind == "company_standard" ? src.Standard : "",
-                    Candidates = { new Candidate { Value = v.Value, Original = v.Original, Quote = v.Quote, Page = v.Page, File = v.File, FromImage = v.FromImage, FromUser = v.EditedByUser, InRange = item.InRange(v.Value) } },
+                    // Sửa KTI phần I1 (KTI-29): the file's source, cleaned and cut, marked "imported from"; "typed by the user" on another computer
+                    // is not this user's typing
+                    Candidates = { new Candidate
+                    {
+                        Value = v.Value, Original = ParamPlan.Clean(v.Original, 40), Quote = ParamPlan.Clean(v.Quote, 500), Page = ParamPlan.Clean(v.Page, 40),
+                        File = ParamPlan.Clean(v.File, 120), FromImage = v.FromImage, FromUser = false, InRange = item.InRange(v.Value),
+                        ImportedFrom = string.IsNullOrEmpty(file) ? ParamPlan.Clean(v.ImportedFrom, 120) : $"{FileName(file)}, {DateTime.Now:yyyy-MM-dd}",
+                    } },
                     Ticked = item.InRange(v.Value),
                     Warning = item.InRange(v.Value) ? (v.FromImage ? "đọc từ ảnh, kiểm kỹ" : "") : $"ngoài khoảng hợp lý {Show(item.Min, item.Unit)} – {Show(item.Max, item.Unit)}" +
                         (item.WithinHardLimits(v.Value) ? "" : "; " + HardLimitText(item)),
@@ -880,9 +1171,16 @@ namespace ClaudeCAD.Plugin.Core
             }
             // numbers of tools outside the plan stay in the standard (another machine of the company may use them)
             d.Rows = NumberCatalog.Items.Select(i => d.Rows.FirstOrDefault(r => r.Item.Code == i.Code)).Where(r => r != null).ToList();
+            // Sửa KTI phần I1: not shown = not reviewed: kept as pending, never used until a card shows them where the tool exists
             imported.Numbers = imported.Numbers.Where(kv => NumberCatalog.Find(kv.Key) != null && !NumberCatalog.Visible(NumberCatalog.Find(kv.Key), plan))
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
-            _ = file;
+                .ToDictionary(kv => kv.Key, kv => new NumberValue
+                {
+                    Value = kv.Value.Value, Original = kv.Value.Original, File = kv.Value.File, Page = kv.Value.Page, Quote = kv.Value.Quote,
+                    FromImage = kv.Value.FromImage, EditedByUser = false, SavedAt = kv.Value.SavedAt, Pending = true,
+                    ImportedFrom = string.IsNullOrEmpty(file) ? kv.Value.ImportedFrom : $"{FileName(file)}, {DateTime.Now:yyyy-MM-dd}",
+                }, StringComparer.Ordinal);
+            d.PendingCount = imported.Numbers.Count;
+            CrossCheck(d.Rows);
             return d;
         }
     }

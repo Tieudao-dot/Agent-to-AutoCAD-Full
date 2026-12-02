@@ -185,6 +185,8 @@ namespace ClaudeCAD.Plugin
             ui.CompanyStandardChosen += n => Guard("company standard", () => MainThread.Post(() => ChooseCompanyStandard(n)));
             CompanyNumbers.ReviewRequested -= ShowNumberReview;
             CompanyNumbers.ReviewRequested += ShowNumberReview;
+            CompanyNumbers.ChosenByChat -= NoteChosenByChat; // Sửa KTI phần I1 (KTI-27)
+            CompanyNumbers.ChosenByChat += NoteChosenByChat;
             ui.MentionSource = () => Interaction.DrawingNames(AcApp.DocumentManager.MdiActiveDocument);
             ui.LayerSource = () => Interaction.LayerRows(AcApp.DocumentManager.MdiActiveDocument);
             ui.VersionOpenRequested += id => Guard("open version", () => MainThread.Post(() => OpenVersion(id)));
@@ -1926,6 +1928,17 @@ namespace ClaudeCAD.Plugin
             SaveTranscript();
             if (_busy) { _pendingReviewText = text; return; } // told to Claude when the turn ends
             Send(new ComposedMessage { Text = text }, false);
+        }
+
+        /// <summary>Sửa KTI phần I1 (KTI-27): Claude changed the standard in use: a line the user sees in the chat and its history.</summary>
+        private void NoteChosenByChat(string name)
+        {
+            var text = name == null ? Tr("Claude đã quay về số mặc định của plugin.") : Tr("Claude đã chuyển sang bộ chuẩn \"{0}\": các lệnh dùng số của bộ này.", name);
+            Ui.Enqueue(() =>
+            {
+                Ui.AddNote(text);
+                _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = text });
+            });
         }
 
         private void ChooseCompanyStandard(string name)
