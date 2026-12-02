@@ -68,6 +68,10 @@ namespace ClaudeCAD.Plugin.Drawing
         bool MacroRunning { get; }
         /// <summary>The entity was added during the running turn or macro (explode_entities: such a 3D solid needs no yes).</summary>
         bool CreatedThisTurn(string handle);
+        /// <summary>Nâng cấp đợt I4: ⚙ "Luôn hỏi kế hoạch thông số" is on (a call with unapproved default numbers is stopped).</summary>
+        bool ParamPlanOn { get; }
+        /// <summary>Nâng cấp đợt I4: shows the parameter plan card the plugin made for a stopped call (main thread).</summary>
+        void ShowParamPlan(string tool, List<ParamPlan.CardRow> rows);
     }
 
     /// <summary>
@@ -153,8 +157,17 @@ namespace ClaudeCAD.Plugin.Drawing
                 // "theo bộ chuẩn …" note of the tools whose numbers it sets is made from that same standard
                 var result = await MainThread.InvokeAsync(() =>
                 {
-                    using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : CompanyNumbers.Pin())
-                        return DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool), tool, p, def.WritesFor(p)); // I3: numbers_used
+                    // nâng cấp đợt I4: an approved plan card's numbers are read through an overlay of the standard in use (a macro replays its own)
+                    var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null; // a replay keeps its recorded numbers (người rà I4, điểm 2)
+                    using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : overlay != null ? CompanyNumbers.PinWith(overlay) : CompanyNumbers.Pin())
+                    {
+                        GateParamPlan(def, tool, p); // nâng cấp đợt I4: default numbers nobody approved: the card first, nothing drawn
+                        var (runParams, forced) = macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false) : (p.Raw, new List<string>());
+                        var run = forced.Count > 0 ? new Params(tool, runParams) : p;
+                        var r = DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, run, fixedFrame), tool), tool, run, def.WritesFor(run)); // I3: numbers_used
+                        if (forced.Count > 0 && r is Dictionary<string, object> rd) rd["plan_numbers_applied"] = forced; // I4: the card's numbers won over the call's
+                        return r;
+                    }
                 }).ConfigureAwait(false);
                 Logger.Info($"tool {tool} ok in {sw.ElapsedMilliseconds} ms");
                 return Ok(id, result);
@@ -171,6 +184,35 @@ namespace ClaudeCAD.Plugin.Drawing
         /// The real gate of the service plans: the assistant only hides tools outside the plan, this refuses them
         /// (one tool_call, every call of a batch, and macros, which run through HandleAsync).
         /// </summary>
+        /// <summary>
+        /// Nâng cấp đợt I4 (D): a drawing call that would take default numbers (a parameter left out) not held by a plan the user approved in
+        /// this turn is stopped: the plugin shows the parameter plan card made from the call's own numbers and sources, and Claude is told
+        /// to end the turn; after "Làm theo kế hoạch" the same call runs with the card's numbers. Not for: ⚙ off, a macro replay, a read-only
+        /// call, a tool without catalog numbers, every number given. A batch is checked as a whole: one card for all its calls.
+        /// </summary>
+        private void GateParamPlan(ToolDef def, string tool, Params p)
+        {
+            if (_host == null || !_host.ParamPlanOn || MacroRunning) return;
+            bool writes = def.WritesFor(p) || (def.Name == "batch_execute" && BatchWrites(p));
+            if (!writes) return;
+            var calls = new List<(string tool, IDictionary<string, object> call)>();
+            if (def.Name == "batch_execute")
+            {
+                if (p.Get("calls") is List<object> list)
+                    foreach (var c in list)
+                        if (c is Dictionary<string, object> d && d.TryGetValue("tool", out var t) && t is string name && _tools.TryGetValue(name, out var cd))
+                        {
+                            var cp = new Params(name, d.TryGetValue("params", out var pv) ? pv as Dictionary<string, object> : null);
+                            if (cd.WritesFor(cp)) calls.Add((name, cp.Raw));
+                        }
+            }
+            else calls.Add((tool, p.Raw));
+            if (!calls.Any(c => ParamPlan.Uncovered(c.tool, c.call).Count > 0)) return;
+            var rows = ParamPlan.GateRows(calls, _host.Plan, L.IsEnglish);
+            _host.ShowParamPlan(tool, rows);
+            throw ToolException.Invalid(ParamPlan.GateRefusal);
+        }
+
         /// <summary>See ITurnHost.CreatedThisTurn; false without a host (self-test handlers): the safe side.</summary>
         internal bool CreatedThisTurn(string handle) => _host != null && _host.CreatedThisTurn(handle);
 
@@ -455,6 +497,7 @@ namespace ClaudeCAD.Plugin.Drawing
                         var pobj = call.TryGetValue("params", out var pv) ? pv as Dictionary<string, object> : null;
                         RequireParamsInPlan(tool, pobj);
                         ParamPlan.RefuseMacroKeys(MacroRunning, pobj, $"batch_execute calls[{i}] {tool}"); // KTI-10
+                        if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call; // I4: the approved card's numbers win in a batch too
                         // F1: a macro call of the batch carries its own UCS
                         var callFrame = _frame;
                         CompanyStandard callNumbers = null;

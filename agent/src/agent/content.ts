@@ -66,7 +66,7 @@ export function contextPreamble(msg: UserMessage): string[] {
       : '[Người dùng tắt thẻ kế hoạch việc lớn: do not call propose_plan for the steps of a big task; a parameter plan (propose_plan with parameters) is still asked before using default numbers]');
   }
   // nâng cấp đợt I3: the parameter plan is off: no card for the numbers, but they and their sources are still named in the answer
-  if (msg.context?.param_plan === false) lines.push('[Người dùng tắt "Luôn hỏi kế hoạch thông số": no parameter plan card; still name the default numbers used and their sources in your answer]');
+  if (msg.context?.param_plan === false) lines.push('[Người dùng tắt "Luôn hỏi kế hoạch thông số": no parameter plan card; still name the default numbers used and their sources in your answer, saying which are suggestions (số đề xuất) the user can change]');
   if (msg.context?.suggestions === false) lines.push('[Người dùng tắt nút gợi ý: do not call suggest_next_steps]');
   const mc = msg.context?.manual_changes;
   if (mc) {

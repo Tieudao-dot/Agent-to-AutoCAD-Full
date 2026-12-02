@@ -25,7 +25,8 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Wall height of a storey (mm); FloorPlanLogic.DefaultWallHeight.</summary>
             public const double WallHeight = 3300;
             /// <summary>Floor slab thickness (mm); FloorPlanLogic.DefaultSlabThickness.</summary>
-            public const double SlabThickness = 150;
+            // nâng cấp đợt I4 (E): 150 → 120, like the skill ve-3d-kien-truc (luồng chính đề xuất 02/12/2026; chờ chủ dự án duyệt)
+            public const double SlabThickness = 120;
             /// <summary>The thinnest pair of parallel lines read as a wall in plan (mm); FloorPlanLogic.DefaultMinThickness.</summary>
             public const double WallMinThickness = 50;
             /// <summary>The thickest pair of parallel lines read as a wall in plan (mm); FloorPlanLogic.DefaultMaxThickness.</summary>

@@ -21,7 +21,7 @@ namespace ClaudeCAD.Core.Tests
         private static readonly (string code, double before, double now)[] Before =
         {
             ("arch.wall_height", 3300, FloorPlanLogic.DefaultWallHeight),
-            ("arch.slab_thickness", 150, FloorPlanLogic.DefaultSlabThickness),
+            ("arch.slab_thickness", 120, FloorPlanLogic.DefaultSlabThickness), // nâng cấp đợt I4 (E): was 150
             ("arch.wall_min_thickness", 50, FloorPlanLogic.DefaultMinThickness),
             ("arch.wall_max_thickness", 600, FloorPlanLogic.DefaultMaxThickness),
             ("arch.door_height", 2200, FloorPlanLogic.DefaultDoorHeight),

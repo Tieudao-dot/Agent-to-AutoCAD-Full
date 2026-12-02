@@ -268,7 +268,7 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Contains(used, u => u.StartsWith("Bậc trên cùng") || u.Contains("mặc định plugin"));
                 // read-only calls carry nothing: the dispatcher passes WritesFor
                 var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
-                Assert.Contains("DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool), tool, p, def.WritesFor(p))", disp);
+                Assert.Contains("DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, run, fixedFrame), tool), tool, run, def.WritesFor(run))", disp);
                 var tools = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "CompanyNumbersTools.cs");
                 Assert.Contains("if (!writes || !(result is Dictionary<string, object> d)", tools);
                 Assert.Contains("d.Register(new ToolDef(\"parameter_plan\", false,", tools);
@@ -382,7 +382,7 @@ namespace ClaudeCAD.Core.Tests
                     PlanRow("arch.stair_riser", "170 mm"),
                     PlanRow("arch.stair_tread", "280 mm"),
                     new ParamPlan.CardRow { Name = "no code", Value = "5" },
-                });
+                }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try
                 {
                     Assert.Empty(ParamPlan.Mismatch("build_stair", Call(("riser", 170.0)), false));
@@ -480,9 +480,11 @@ namespace ClaudeCAD.Core.Tests
                     // the next request in A (not the button): the card is dropped
                     ParamPlan.OnUserMessage("A", false);
                     Assert.Empty(ParamPlan.Mismatch("build_stair", Call(), false));
-                    // a typed answer right after a card keeps it for that turn
+                    // a typed answer right after a card keeps it for that turn; I4: compared once the assistant found it a yes
                     ParamPlan.NotePlan(new[] { PlanRow("arch.stair_riser", "170 mm") });
                     ParamPlan.OnUserMessage("A", false);
+                    Assert.Empty(ParamPlan.Mismatch("build_stair", Call(), false));
+                    ParamPlan.ApproveTyped();
                     Assert.Single(ParamPlan.Mismatch("build_stair", Call(), false));
                     // "Chat mới" of A
                     ParamPlan.ForgetPlan("A");
@@ -577,7 +579,7 @@ namespace ClaudeCAD.Core.Tests
                 Assert.True(longNote.Note.Length <= 120);
                 Assert.DoesNotContain("\n", longNote.Note);
             }
-            Assert.Contains("Cell(i, 2, r.Source, false, r.Kind == ParamPlan.Claude);", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs")); // kind 6 shaded (warn colour)
+            Assert.Contains("src.Children.Add(Text(r.Source, r.Kind == ParamPlan.Claude ? Theme.WarnFg : Theme.MutedFg));", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs")); // kind 6 shaded (warn colour)
             Assert.Contains("Tr(\"ghi chú của Claude: \") + r.Note", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs"));
         }
 
@@ -592,7 +594,7 @@ namespace ClaudeCAD.Core.Tests
                     PlanRow("t.profile_scale_h", "1:1000"),
                     PlanRow("t.profile_scale_v", "1:100"),
                     PlanRow("t.stake_detail", "20 m"),
-                });
+                }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try
                 {
                     Assert.Empty(ParamPlan.Mismatch("terrain", Call(("action", "profile")), false));
@@ -608,7 +610,7 @@ namespace ClaudeCAD.Core.Tests
                     PlanRow("m.size_drain_wc", "110 mm"),
                     PlanRow("m.size_supply_branch", "25 mm"),
                     PlanRow("m.pipe_bend", "1.5"),
-                });
+                }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try
                 {
                     Assert.Empty(ParamPlan.Mismatch("draw_mep", Call(("system", "drain"), ("use", "wc"), ("diameter", 110.0)), false));
@@ -626,7 +628,7 @@ namespace ClaudeCAD.Core.Tests
                     PlanRow("arch.door_width", "900 mm"),
                     PlanRow("arch.window_width", "1200 mm"),
                     PlanRow("arch.wall_height", "3,3 m"),
-                });
+                }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try
                 {
                     Assert.Empty(ParamPlan.Mismatch("insert_library_block", Call(("name", "cua_di"), ("width", 900.0)), false));
@@ -740,7 +742,7 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal(new[] { "arch.window_width", "arch.opening_wall_depth" }.OrderBy(x => x),
                     ParamPlan.For("insert_library_block", Call(("name", "cua_so")), false).Select(r => r.Code).OrderBy(x => x));
                 // a roof with its thickness given: the plan's flat slab is not compared with a sloped roof
-                ParamPlan.NotePlan(new[] { PlanRow("arch.roof_flat_thickness", "150 mm") });
+                ParamPlan.NotePlan(new[] { PlanRow("arch.roof_flat_thickness", "150 mm") }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try { Assert.Empty(ParamPlan.Mismatch("build_roof", Call(("type", "gable"), ("thickness", 120.0)), false)); }
                 finally { ParamPlan.ForgetPlan(); }
             }
@@ -751,7 +753,7 @@ namespace ClaudeCAD.Core.Tests
         {
             using (CompanyNumbers.Use(null))
             {
-                ParamPlan.NotePlan(new[] { PlanRow("arch.stair_riser", "170 mm") });
+                ParamPlan.NotePlan(new[] { PlanRow("arch.stair_riser", "170 mm") }); ParamPlan.ApproveTyped(); // I4: compared once approved
                 try
                 {
                     var c = new ParamPlan.BatchCollector();

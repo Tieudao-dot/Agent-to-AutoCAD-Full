@@ -21,7 +21,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 | 3 | **Không chặn cứng lệnh** khi chưa duyệt kế hoạch thông số: chỉ nhắc Claude kể số + nguồn và hỏi lại | Khách nói "làm luôn" thì Claude làm, sau đó kể số đã dùng | Chỉ nhắc (chặn cứng: ~nửa ngày, rủi ro chặn nhầm batch / macro) | I3 §5 |
 | 4 | **Block cửa đã có trong bản vẽ giữ nguyên**, block mới mang tên theo cỡ (vd `CUA-SO-1200x200`) | Bảng thống kê block / dự toán có hai dòng cho hai cỡ cửa | Giữ nguyên (định nghĩa lại sẽ đổi cả cửa đã vẽ, không đảo được) | I3-test I3T-07 |
 | 5 | **Hai ô ⚙ độc lập:** "Kế hoạch trước việc lớn" và "Luôn hỏi kế hoạch thông số" (mặc định bật) | Tắt ô mới: không có thẻ, Claude vẫn kể số + nguồn; thẻ xác nhận xóa / sửa nhiều không đổi | Hai ô độc lập, ô mới bật | I3 |
-| 6 | **Sàn: skill 120, lệnh 150** khi không chọn bộ | Claude theo skill (120); lệnh để trống thì 150. Chọn bộ có số: cả hai theo bộ | Chốt một số (đề xuất 120 cho nhà ở, như skill) hoặc giữ như cũ | I2-test, I3 |
+| 6 | **Sàn: skill 120, lệnh 150** khi không chọn bộ. **Đợt I4 đã đổi lệnh về 120** (theo đề xuất luồng chính, chờ cậu duyệt; xem `docs/ban-giao/nang-cap-i4.md`) | Nay cả skill và lệnh đều 120. Chọn bộ có số: cả hai theo bộ | Duyệt 120 hoặc chọn số khác | I2-test, I3, I4 |
 | 7 | **Ngưỡng nhận tường: skill 80–400, lệnh 50–600** | Như trên; hai số này chỉ nhận khi khách gõ, không đọc từ tài liệu | Giữ (ngưỡng nhận dạng, không phải kích thước) | I2-test, I3 |
 | 8 | **200 MB** giải nén tối đa cho cả tài liệu | File nén nở quá: Claude nhờ gửi trang có số | 200 MB | I1-test |
 | 9 | **40 dòng** tối đa của bảng Thông số / `numbers_used` | Dài hơn: "… còn N dòng không hiện" | 40 | I3 |
@@ -118,7 +118,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 | Hạ tầng | `t.major_every` | Cứ mấy đường đồng mức có một đường cái | 5 | 2 – 10 | 1 – 20 |
 | Hạ tầng | `t.text_mm` | Cỡ chữ trên giấy (hạ tầng) | 2.5 mm | 1.5 mm – 7 mm | 0.75 mm – 14 mm |
 | Kiến trúc 3D | `arch.wall_height` | Chiều cao tường một tầng | 3300 mm | 2700 mm – 4500 mm | 100 mm – 100000 mm (giới hạn lệnh) |
-| Kiến trúc 3D | `arch.slab_thickness` | Chiều dày sàn | 150 mm | 100 mm – 250 mm | 50 mm – 500 mm |
+| Kiến trúc 3D | `arch.slab_thickness` | Chiều dày sàn | 120 mm | 100 mm – 250 mm | 50 mm – 500 mm |
 | Kiến trúc 3D | `arch.wall_min_thickness` | Tường mỏng nhất nhận ra trên mặt bằng | 50 mm | 30 mm – 100 mm | 15 mm – 200 mm; chỉ khách gõ |
 | Kiến trúc 3D | `arch.wall_max_thickness` | Tường dày nhất nhận ra trên mặt bằng | 600 mm | 300 mm – 1000 mm | 150 mm – 2000 mm; chỉ khách gõ |
 | Kiến trúc 3D | `arch.door_height` | Chiều cao cửa đi | 2200 mm | 2000 mm – 2700 mm | 1000 mm – 5400 mm |

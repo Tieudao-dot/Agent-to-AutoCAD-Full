@@ -1844,6 +1844,41 @@ namespace ClaudeCAD.Plugin
             return list;
         }
 
+        /// <summary>
+        /// A plan card (Claude's propose_plan, or the one the plugin made for a stopped call, nâng cấp đợt I4): the table's rows are kept
+        /// as this chat's plan; a card without a table drops the older table.
+        /// </summary>
+        private void ShowPlanCard(string id, string summary, List<string> steps, List<ParamPlan.CardRow> rows)
+        {
+            var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
+            _turnAsked = true;
+            lock (_gate) { _planSteps[id] = steps; _planChat[id] = ParamPlan.CurrentChat; }
+            _planCards.Shown(id, rows.Count > 0); // KTI-36: a card without a table never keeps an old card's mark; nghi vấn 3: only the newest card's buttons count
+            if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
+            else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
+            // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its buttons
+            Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
+            _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
+            var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}" + (r.Note.Length > 0 ? " (" + Tr("ghi chú của Claude: ") + r.Note + ")" : "")).ToList();
+            if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
+            Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") + (table.Count > 0 ? "\n" + Tr("Thông số") + ":\n" + string.Join("\n", table) : "") }));
+        }
+
+        /// <summary>Nâng cấp đợt I4: ⚙ "Luôn hỏi kế hoạch thông số" (the tool gate reads it on the main thread).</summary>
+        public bool ParamPlanOn => _settings.ParamPlan;
+
+        private int _autoPlanSeq;
+
+        /// <summary>Người rà I4, điểm 8: the chat each plan card was shown in (its buttons do nothing from another drawing's chat).</summary>
+        private readonly Dictionary<string, string> _planChat = new Dictionary<string, string>(StringComparer.Ordinal);
+
+        /// <summary>Nâng cấp đợt I4 (D): the card the plugin made for a call it stopped (Claude did not show one).</summary>
+        public void ShowParamPlan(string tool, List<ParamPlan.CardRow> rows)
+        {
+            var id = "auto-plan-" + (++_autoPlanSeq).ToString(CultureInfo.InvariantCulture);
+            ShowPlanCard(id, Tr("số cho lệnh {0}", ToolLabels.Describe(tool)), new List<string>(), rows ?? new List<ParamPlan.CardRow>());
+        }
+
         private void AnswerPlan(string id, string kind)
         {
             if (_busy) { _pendingPlan = (id, kind); return; } // the card arrived before the turn ended
@@ -1858,10 +1893,28 @@ namespace ClaudeCAD.Plugin
                             Ui.AddNote(Tr("Đã có kế hoạch mới hơn: bấm nút trên thẻ kế hoạch mới nhất."));
                             break;
                         }
+                        string cardChat;
+                        lock (_gate) _planChat.TryGetValue(id, out cardChat);
+                        if (withNumbers && cardChat != null && cardChat != KeyFor(AcApp.DocumentManager.MdiActiveDocument))
+                        {
+                            Ui.AddNote(Tr("Thẻ này thuộc bản vẽ khác: mở lại bản vẽ đó rồi bấm."));
+                            break;
+                        }
                         lock (_gate) _progressSteps = _planSteps.TryGetValue(id, out var approved) ? approved : null;
                         // KTI-19: only a card with a parameter table approves the numbers
                         var how = withNumbers ? ParamPlan.ApprovedNumbers : "approved";
-                        MainThread.Post(() => Send(new ComposedMessage { Text = Tr("Làm theo kế hoạch.") }, false, null, how));
+                        // nâng cấp đợt I4: the values the user changed on the card are this chat's plan now (the tools run them), the
+                        // ticked ones are saved for later; Claude is told which ones changed
+                        var text = Tr("Làm theo kế hoạch.");
+                        if (withNumbers)
+                        {
+                            var edits = Ui.TakePlanEdits(id);
+                            var changed = ParamPlan.ApplyEdits(edits);
+                            if (changed.Count > 0)
+                                text += "\n" + Tr("Cậu đã sửa trên thẻ: ") + string.Join("; ", changed.Select(e => e.Name + " = " + e.Text)) + ".";
+                            SaveEditsForLater(edits);
+                        }
+                        MainThread.Post(() => Send(new ComposedMessage { Text = text }, false, null, how));
                         break;
                     }
                 case "edit":
@@ -1878,10 +1931,32 @@ namespace ClaudeCAD.Plugin
                     break;
                 default:
                     ParamPlan.ForgetPlan(); // Test & sửa I3: a skipped plan is not compared with later calls
+                    if (id.StartsWith("auto-plan-", StringComparison.Ordinal))
+                    {
+                        // nâng cấp đợt I4: the card of a stopped call: Claude is told it was skipped and draws nothing of it
+                        MainThread.Post(() => Send(new ComposedMessage { Text = Tr("Bỏ thẻ thông số: đừng vẽ lệnh đó.") }, false));
+                        break;
+                    }
                     Ui.AddNote(Tr("Đã bỏ kế hoạch — Claude không làm gì thêm."));
                     _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Người dùng bỏ kế hoạch.") });
                     SaveTranscript();
                     break;
+            }
+        }
+
+        /// <summary>Nâng cấp đợt I4 (C): "Dùng số này cho các lần sau" ticked on the card: into the chosen standard, or the user's own.</summary>
+        private void SaveEditsForLater(List<ParamPlan.CardEdit> edits)
+        {
+            if (edits == null || !edits.Any(e => e.SaveForLater && e.Changed)) return;
+            try
+            {
+                var (name, saved, refused) = ParamPlan.SaveForLater(DrawingService.CompanyRoot, edits, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode), DateTime.Now, L.IsEnglish);
+                if (saved > 0) Ui.AddNote(Tr("Đã lưu {0} số vào bộ chuẩn \"{1}\": lần sau dùng số này.", saved, name));
+                foreach (var r in refused) Ui.AddNote(Tr("Không lưu: ") + r);
+            }
+            catch (Exception ex) // e.g. 20 standards already: the numbers are still used for this time
+            {
+                Ui.AddNote(Tr("Không lưu được số cho lần sau: ") + ex.Message);
             }
         }
 
@@ -2793,20 +2868,13 @@ namespace ClaudeCAD.Plugin
                         var steps = msg.TryGetValue("steps", out var stv) && stv is List<object> sl ? sl.OfType<string>().ToList() : new List<string>();
                         // nâng cấp đợt I3: the parameter table; the plugin fills the source of each catalog number (ParamPlan.Resolve)
                         var rows = PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode)); // Test & sửa I3: only this plan's numbers
-                        var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
-                        _turnAsked = true;
-                        lock (_gate) _planSteps[id] = steps;
-                        _planCards.Shown(id, rows.Count > 0); // KTI-36: a card without a table never keeps an old card's mark; nghi vấn 3: only the newest card's buttons count
-                        if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
-                        else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
-                        // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its two buttons
-                        Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
-                        _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
-                        var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}" + (r.Note.Length > 0 ? " (" + Tr("ghi chú của Claude: ") + r.Note + ")" : "")).ToList();
-                        if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
-                        Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") + (table.Count > 0 ? "\n" + Tr("Thông số") + ":\n" + string.Join("\n", table) : "") }));
+                        ShowPlanCard(id, summary, steps, rows);
                         break;
                     }
+                case "param_plan_approved":
+                    // nâng cấp đợt I4: the assistant found the user's typed answer a yes to the parameter plan card (its typed-confirmation rules)
+                    ParamPlan.ApproveTyped();
+                    break;
                 case "progress":
                     {
                         // report_progress: the step Claude starts now; the steps are those of the approved plan unless sent
