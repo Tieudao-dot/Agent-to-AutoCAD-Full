@@ -3,12 +3,9 @@
 *Thread Nâng cấp đợt F1 (`session_01D56HmFAo4dZ7c8sbeNB9eh`, người viết). Nhánh `full/nang-cap-i5`, tách từ
 `full/nang-cap-i-tong-the` @ `2d1a6c3` (code `cfea555`). Chạy cùng lúc với I4. Người rà: thread đợt F2.*
 
-## Đang dở (cập nhật mỗi lần push)
+## Đang dở
 
-- Xong: luật đọc + thẻ (`976e1b0`, CI 46861488496 xanh); 9 điểm người rà (`aee3529`, mục 2b). Lõi 1849, trợ lý 483, build 3 target sạch tại `aee3529`.
-- Đang chờ: CI lượt 2 (cuối) run 46863698054 trên `aee3529`.
-- Kế tiếp: CI xanh → ghi run vào mục 6 → báo luồng chính `[Báo cáo từ thread đợt F1]`. CI đỏ → xem log, báo nguyên nhân trước khi sửa (hết lượt CI).
-- Chưa chạy lại: không còn (code không đổi sau `aee3529`; commit sau chỉ là tài liệu).
+- Không còn: viết xong, CI chốt xanh (run 46863698054 trên `aee3529`). Chờ thread đợt F2 rà.
 
 Chủ dự án chốt (02/12): **"File đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi"** (nghi vấn 7 của kiểm tra độc lập đợt I, điểm 11
 của `docs/dot-i-cho-duyet.md`).
@@ -90,7 +87,7 @@ Không có số mới.
 ## 6. CI
 
 - Lượt 1: run 46861488496 trên `976e1b0`, **xanh**: trợ lý `# pass 483` / `# fail 0`, lõi `Failed: 0, Passed: 1841`.
-- Lượt 2 (sau mục 2b): *(ghi khi có)*
+- Lượt 2 (sau mục 2b, chốt): run 46863698054 trên **`aee3529`**, **xanh**: trợ lý `# pass 483` / `# fail 0`, lõi `Failed: 0, Passed: 1849`. Sau đó chỉ commit tài liệu.
 
 ## 7. Chưa kiểm được
 
