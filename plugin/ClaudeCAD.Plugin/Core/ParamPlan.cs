@@ -201,6 +201,10 @@ namespace ClaudeCAD.Plugin.Core
         {
             private readonly Dictionary<string, string> _used = new Dictionary<string, string>(StringComparer.Ordinal);
             private readonly List<string> _diff = new List<string>();
+            private readonly List<string> _forced = new List<string>();
+
+            /// <summary>KTJ-01: what the card's numbers replaced in a call of the batch.</summary>
+            public void Forced(IEnumerable<string> lines) { foreach (var l in lines ?? Enumerable.Empty<string>()) if (!_forced.Contains(l)) _forced.Add(l); }
             private bool _leftOut;
 
             /// <summary>One call of the batch that ran and changed the drawing (read with the standard of that call).</summary>
@@ -218,6 +222,7 @@ namespace ClaudeCAD.Plugin.Core
                 if (_used.Count > 0) result["numbers_used"] = Listed(_used.Values.ToList());
                 if (_used.Count > 0 && _leftOut) result["defaults_left_out"] = true;
                 if (_diff.Count > 0) result["plan_mismatch"] = MismatchText(_diff);
+                if (_forced.Count > 0) result["plan_numbers_applied"] = _forced.ToList();
             }
         }
 

@@ -497,7 +497,13 @@ namespace ClaudeCAD.Plugin.Drawing
                         var pobj = call.TryGetValue("params", out var pv) ? pv as Dictionary<string, object> : null;
                         RequireParamsInPlan(tool, pobj);
                         ParamPlan.RefuseMacroKeys(MacroRunning, pobj, $"batch_execute calls[{i}] {tool}"); // KTI-10
-                        if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call; // I4: the approved card's numbers win in a batch too
+                        if (!MacroRunning)
+                        {
+                            // I4 / KTJ-01: the approved card's numbers win in a batch too (whatever the type Claude wrote them in)
+                            var (enforced, forcedHere) = ParamPlan.Enforce(tool, pobj, false);
+                            pobj = enforced;
+                            BatchNumbers.Forced(forcedHere);
+                        }
                         // F1: a macro call of the batch carries its own UCS
                         var callFrame = _frame;
                         CompanyStandard callNumbers = null;

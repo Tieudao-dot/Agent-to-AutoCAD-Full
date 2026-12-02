@@ -155,15 +155,49 @@ namespace ClaudeCAD.Plugin.Core
                 var item = NumberCatalog.Get(code);
                 var direct = ParamsFor(item, tool).FirstOrDefault();
                 if (direct == null || !Has(call, direct)) continue; // left out: the overlay gives the card's number
-                var v = call[direct];
-                if (!(v is double || v is int || v is long)) continue; // "Ø6a150"…: compared (plan_mismatch), not rewritten
-                double given = System.Convert.ToDouble(v, CultureInfo.InvariantCulture);
-                if (Math.Abs(given - want.value) < 1e-9) continue;
+                // KTJ-01: by the parameter, whatever the type of its value ("190", "190mm", "1,9 m", [1500, 1500], "Ø6a190")
+                var (ok, replaced, given) = WithCardNumber(item, call[direct], want.value);
+                if (ok) continue; // already the card's number
                 if (ReferenceEquals(outCall, call)) outCall = new Dictionary<string, object>(call);
-                outCall[direct] = want.value;
-                forced.Add(english ? $"{item.NameEn}: {CompanyNumbers.Show(given, item.Unit)} → {want.shown} (the plan card)" : $"{item.NameVi}: {CompanyNumbers.Show(given, item.Unit)} → {want.shown} (thẻ kế hoạch)");
+                outCall[direct] = replaced;
+                forced.Add(english ? $"{item.NameEn}: {given} → {want.shown} (the plan card)" : $"{item.NameVi}: {given} → {want.shown} (thẻ kế hoạch)");
             }
             return (outCall, forced);
+        }
+
+        /// <summary>
+        /// KTJ-01: a parameter value set to the card's number, kept in the form the tool reads: a number stays a number; "Ø6a190" keeps its
+        /// bar and takes the card's spacing ("Ø6a150"); a list of numbers ([B, L] of a pad) takes the card's number in every place; any
+        /// other value (a string "190", "190mm", "1,9 m", something unreadable) becomes the card's number. Returns whether it already was.
+        /// </summary>
+        private static (bool same, object value, string shown) WithCardNumber(NumberItem item, object v, double want)
+        {
+            bool Same(double? x) => x.HasValue && Math.Abs(x.Value - want) < 1e-9;
+            switch (v)
+            {
+                case double d: return (Same(d), want, CompanyNumbers.Show(d, item.Unit));
+                case int n: return (Same(n), want, CompanyNumbers.Show(n, item.Unit));
+                case long l: return (Same(l), want, CompanyNumbers.Show(l, item.Unit));
+                case string str:
+                {
+                    var spec = System.Text.RegularExpressions.Regex.Match(str, @"^(\s*\d*\s*[ØøΦφ]\s*\d+\s*[aA@]\s*)(\d+(?:[.,]\d+)?)(.*)$");
+                    if (spec.Success)
+                    {
+                        var sp = double.Parse(spec.Groups[2].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+                        return (Same(sp), spec.Groups[1].Value + want.ToString("0.###", CultureInfo.InvariantCulture) + spec.Groups[3].Value, str.Trim());
+                    }
+                    return (Same(Normalize(item, str)), want, Clean(str, 40));
+                }
+                case IEnumerable<object> list:
+                {
+                    var items = list.ToList();
+                    var nums = items.Select(o => o is string os ? Normalize(item, os) : o is double || o is int || o is long ? System.Convert.ToDouble(o, CultureInfo.InvariantCulture) : (double?)null).ToList();
+                    bool all = nums.Count > 0 && nums.All(Same);
+                    return (all, items.Select(_ => (object)want).ToList(), "[" + string.Join(", ", items.Select(o => System.Convert.ToString(o, CultureInfo.InvariantCulture))) + "]");
+                }
+                default:
+                    return (false, want, System.Convert.ToString(v, CultureInfo.InvariantCulture) ?? "");
+            }
         }
 
         // ------------------------------------------------------------ C. save for later
