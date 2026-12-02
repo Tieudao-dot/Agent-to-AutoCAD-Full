@@ -3,6 +3,13 @@
 *Thread Nâng cấp đợt F1 (`session_01D56HmFAo4dZ7c8sbeNB9eh`, người viết). Nhánh `full/nang-cap-i5`, tách từ
 `full/nang-cap-i-tong-the` @ `2d1a6c3` (code `cfea555`). Chạy cùng lúc với I4. Người rà: thread đợt F2.*
 
+## Đang dở (cập nhật mỗi lần push)
+
+- Xong: luật đọc + thẻ (`976e1b0`, CI 46861488496 xanh); 9 điểm người rà (`aee3529`, mục 2b). Lõi 1849, trợ lý 483, build 3 target sạch tại `aee3529`.
+- Đang chờ: CI lượt 2 (cuối) run 46863698054 trên `aee3529`.
+- Kế tiếp: CI xanh → ghi run vào mục 6 → báo luồng chính `[Báo cáo từ thread đợt F1]`. CI đỏ → xem log, báo nguyên nhân trước khi sửa (hết lượt CI).
+- Chưa chạy lại: không còn (code không đổi sau `aee3529`; commit sau chỉ là tài liệu).
+
 Chủ dự án chốt (02/12): **"File đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi"** (nghi vấn 7 của kiểm tra độc lập đợt I, điểm 11
 của `docs/dot-i-cho-duyet.md`).
 
