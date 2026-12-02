@@ -217,6 +217,8 @@ export interface UserContext {
   read_only?: boolean;
   /** Project / drawing notes the user wants applied to every request. */
   notes?: string;
+  /** Nâng cấp đợt I1: the company standard whose numbers the tools use (absent = the plugin's defaults). */
+  company_numbers?: string;
   /** false = the user turned off visual self-checks (capture_view). */
   visual_check?: boolean;
   /** Nâng cấp đợt F5: ⚙ "Nạp gọn lệnh" off (every tool in full). Absent = on. CLAUDECAD_DEFER_TOOLS=0 / tool-search-off win. */
@@ -418,6 +420,7 @@ function parseContext(v: unknown): UserContext | undefined {
   if (typeof c.scale === 'string' && c.scale) out.scale = c.scale;
   if (c.read_only === true) out.read_only = true;
   if (typeof c.notes === 'string' && c.notes.trim()) out.notes = c.notes.trim().slice(0, 9000);
+  if (typeof c.company_numbers === 'string' && c.company_numbers.trim()) out.company_numbers = c.company_numbers.trim().slice(0, 60);
   if (c.visual_check === false) out.visual_check = false;
   if (c.defer_tools === false) out.defer_tools = false;
   if (c.plan_first === false) out.plan_first = false;

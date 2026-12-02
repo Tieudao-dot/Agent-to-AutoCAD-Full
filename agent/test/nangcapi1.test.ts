@@ -47,3 +47,19 @@ describe('I1: company standard numbers from documents', () => {
     assert.equal(t.content[0].type, 'text');
   });
 });
+
+describe('I1: the standard in use reaches Claude', () => {
+  it('each message names the standard in use; the tool descriptions say their defaults may follow it', async () => {
+    const { parsePluginMessage } = await import('../src/ipc/protocol.js');
+    const { contextPreamble } = await import('../src/agent/content.js');
+    const m = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: '  ABC  ' } }) as any;
+    assert.equal(m.context.company_numbers, 'ABC');
+    assert.ok(contextPreamble(m).some((l: string) => l.includes('"ABC"') && l.includes('company_numbers')));
+    const none = parsePluginMessage({ type: 'user_message', text: 'x', context: { company_numbers: '  ' } }) as any;
+    assert.ok(!contextPreamble(none).some((l: string) => l.includes('Bộ chuẩn công ty')));
+    for (const n of ['terrain', 'draw_mep', 'build_footing', 'draw_rebar']) {
+      const d = (tools.find((t) => t.name === n) as any).description as string;
+      assert.match(d, /company standard is in use \(company_numbers\)/, n);
+    }
+  });
+});

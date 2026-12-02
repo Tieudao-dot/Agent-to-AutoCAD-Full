@@ -18,7 +18,7 @@ export function terrainTools(b: ToolBridge): AnyTool[] {
         'profile {alignment_handle}: long section with its table (design: [[chainage, level], …] optional). cross_sections {alignment_handle}: at the stakes. ' +
         'Defaults: profile 1:1000 / 1:100, cross sections 1:200 and 15 m each side, stakes every 20 m (H every 100 m, Km every 1 000 m), plan ticks every 50 m, ' +
         'datum (MSS) whole metres at least 2 m below the lowest level, contour interval by plan scale (1:500 → 0.5 m, 1:1000 / 1:2000 → 1 m), a major line every 5. ' +
-        'The contour interval and the 20 m stakes are defaults: the engineer checks them against the TCVN in force. The result gives the numbers used: tell the user.',
+        'The contour interval and the 20 m stakes are defaults: the engineer checks them against the TCVN in force. The result gives the numbers used: tell the user. Defaults quoted here are the plugin\'s: when a company standard is in use (company_numbers) its numbers apply and the result names them: quote those.',
       {
         action: z.enum(TERRAIN_ACTIONS),
         file: z.string().min(1).max(260).optional().describe('import_points: full path of the survey sheet.'),
