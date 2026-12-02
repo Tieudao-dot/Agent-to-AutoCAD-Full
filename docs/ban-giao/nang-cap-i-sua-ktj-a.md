@@ -5,7 +5,7 @@
 
 ## Đang dở
 
-- Xong KTJ-03 + KTJ-12, KTJ-10, KTJ-13; đã gộp ktj-b (KTJ-14, 15), ktj-c (KTJ-16, 17). Đang: CI chung (dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
+- Xong KTJ-03, 10, 12, 13, 19, 21; đã gộp mọi nhánh KTJ (tới KTJ-22). Đang: CI lượt 4 (cuối, dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
 
 ## 1. Phần A
 
@@ -26,7 +26,10 @@
 | `full/nang-cap-i-sua-ktj-c` | `5d0a919` | KTJ-08, 09 | `2db4af1` | Không xung đột. Lõi 1874 |
 | `full/nang-cap-i-sua-ktj-b` (lần 2) | `b7d9a14` | KTJ-02, 04, 05, 06, 07, 11 | `207841b` | Không xung đột; `plan_numbers_applied` nối đúng. Lõi 1877, trợ lý 482 |
 | `full/nang-cap-i-sua-ktj-c` (lần 2) | `f435636` | KTJ-16, 17 | `2a6e777` | Không xung đột. Lõi 1883 |
-| `full/nang-cap-i-sua-ktj-b` (lần 3) | `ad541a2` | KTJ-14, 15 | (commit gộp cuối) | Không xung đột. Lõi 1885, trợ lý 482, build 3 target 0 lỗi |
+| `full/nang-cap-i-sua-ktj-b` (lần 3) | `ad541a2` | KTJ-14, 15 | `307b5ac` | Không xung đột. Lõi 1885, trợ lý 482, build 3 target 0 lỗi |
+| `full/nang-cap-i-sua-ktj-c` (lần 3) | `3cfcbea` | KTJ-18 | `f5fa321` | Không xung đột |
+| `full/nang-cap-i-sua-ktj-b` (lần 4) | `dc0dddb` | KTJ-20 | `fd87955` | Xung đột ở `NangCapIGopI4I5Tests.cs` (hai bên cùng thêm test cuối file): giữ cả hai. Lõi 1916 |
+| `full/nang-cap-i-sua-ktj-b` (lần 5) | `812b801` | KTJ-22 | (commit này) | Không xung đột. Lõi 1944, trợ lý 482, build 3 target 0 lỗi |
 
 ## 3. Con số chờ chủ dự án duyệt
 
