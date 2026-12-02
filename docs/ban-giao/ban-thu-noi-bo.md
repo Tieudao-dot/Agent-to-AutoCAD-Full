@@ -46,8 +46,9 @@
 
 > **⚠ Cảnh báo:** bản này **không hết hạn và bỏ qua kích hoạt**, nên chỉ dùng nội bộ, **không gửi ra ngoài**.
 
-**Gồm gì mới so với bản 7.** Gộp nhánh tích hợp đợt I `full/nang-cap-i-tong-the` @ `db5291c` (đã qua kiểm tra độc lập 3
-lượt: 40 lỗi KTI, 40 sửa đúng):
+**Gồm gì mới so với bản 7.** Gộp nhánh tích hợp đợt I `full/nang-cap-i-tong-the` @ `cfea555` (gộp `db5291c` trước, rồi
+`cfea555` thêm sửa test KTI36 nhạy xuống dòng Windows + tách `Core/PlanCards.cs`; đã qua kiểm tra độc lập 3 lượt: 40 lỗi
+KTI, 40 sửa đúng):
 - **học số từ tài liệu công ty:** gửi PDF / Word / Excel (cả PDF scan), Claude đọc các con số (lớp bảo vệ, neo, dốc
   ống…), ghi nguồn (file, trang, câu gốc) lên thẻ duyệt, lưu thành bộ chuẩn công ty, chọn bộ trong ⚙;
 - **kế hoạch thông số có nguồn:** trước khi vẽ, thẻ kế hoạch có bảng **Thông số**; mỗi số ghi lấy từ bộ chuẩn nào hay
@@ -61,7 +62,16 @@ lực cho plugin sau"):
 - bộ cài: trang đầu ghi "Không có hạn dùng", hộp thoại thay bản cũ ghi "không cần kích hoạt và không có hạn dùng";
 - giữ nguyên: bỏ qua kích hoạt, gói Full, nhãn "BẢN THỬ NỘI BỘ", không tự cập nhật, CI không phát hành.
 
-**Tải.** Mục "Bản 8 — lượt CI" ngay dưới.
+**Tải (bản 8 — lượt CI).** Lượt **#128**, run `46848852490`, commit `01aa293` (mã bản 8; commit sau chỉ ghi link này),
+`release: "false"`: **xanh** (~8 phút). Log: trợ lý `# pass 480` / `# fail 0`, lõi `Failed: 0, Passed: 1840`, UI test
+WPF 41 test qua; bước phát hành bỏ qua.
+- Trang run: <https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46848852490>
+- Artifact **`AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4`** (id `15589410652`, 141 696 326 byte ≈ 142 MB, trong có
+  `AgentToAutoCADFull-ThuNoiBo-Setup.exe`), tải được tới **02/03/2027**. Link tải thẳng (cần đăng nhập GitHub):
+  <https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/46848852490/artifacts/15589410652>
+- **Lượt #127 (run `46846263556`, commit `173e48a`) đỏ, không dùng:** chạy trên nguồn `db5291c`, test nguồn
+  `NangCapISuaKtiLuot2Tests.KTI36_…` hỏng trên Windows (so chuỗi nhạy xuống dòng CRLF; Expected 2, Actual 0). Luồng chính
+  cho tạm dừng; `cfea555` sửa test đó, gộp vào rồi chạy #128.
 
 ### Bản 8 › Cài đè lên bản 7 (hoặc bản cũ hơn)
 
@@ -101,7 +111,7 @@ Thêm riêng bản thử: chỉnh đồng hồ Windows sang sau 10/12/2026, mở
 - Test: 5 test hạn (giờ hết hạn, giờ địa phương, chỉnh lùi đồng hồ, số ngày còn lại, chữ trạng thái) đổi thành test
   "không có hạn": tên bản và dòng trạng thái không có ngày, các hàm hạn không còn, plugin không khóa theo ngày, bộ cài
   không ghi ngày. Không xóa test nào để xanh.
-- Test tại máy: lõi **1840/1840** (1832 + 8 test bản thử), trợ lý **480/480**, build 3 target xanh.
+- Test tại máy (sau khi gộp `cfea555`): lõi **1840/1840** (1832 + 8 test bản thử), trợ lý **480/480**, build 3 target xanh.
 - Chưa kiểm được: chưa chạy trên Windows / AutoCAD thật.
 
 ## Bản 7 (27/11/2026): đợt F + G + H phần 1 + H phần 2
