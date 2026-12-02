@@ -189,7 +189,9 @@ namespace ClaudeCAD.Plugin.Core
         static NumberCatalog()
         {
             const string rebar = "draw_rebar rebar_schedule", footing = "build_footing", mep = "draw_mep mep_report", terrain = "terrain";
-            const string h8 = "TCVN 5574 (chủ dự án duyệt 26/11/2026)";
+            // Sửa KTI-17: Standard = only what the customer may read (a standard's name); the approvals stay here: H8 numbers approved 26/11/2026 (TCVN 5574),
+            // H7 26/11/2026 (the engineer checks the TCVN in force), H6 26/11/2026; sample sizes "cỡ mẫu, kỹ sư quyết" 26/11; clear gaps 27/11
+            const string h8 = "TCVN 5574";
             // ---- structure (H8Numbers): defaults approved 26/11 / 27/11
             Add(Structure, "s.cover_slab", "Lớp bê tông bảo vệ sàn", "Concrete cover, slab", "mm", 20, 10, 50, rebar, "lớp bê tông bảo vệ cốt thép sàn / bản (concrete cover of slab bars)", h8);
             Add(Structure, "s.cover_beam", "Lớp bê tông bảo vệ dầm", "Concrete cover, beam", "mm", 25, 15, 60, rebar, "lớp bê tông bảo vệ cốt thép dầm (concrete cover of beam bars)", h8);
@@ -200,27 +202,27 @@ namespace ClaudeCAD.Plugin.Core
             Add(Structure, "s.lap_beam_slab", "Nối chồng thép dầm, sàn", "Lap length, beams and slabs", "d", 40, 20, 80, rebar, "chiều dài nối chồng (nối buộc) cốt thép dầm, sàn, viết như 40d", h8);
             Add(Structure, "s.lap_column", "Nối chồng thép cột", "Lap length, columns", "d", 35, 20, 80, rebar, "chiều dài nối chồng cốt thép cột, viết như 35d", h8);
             Add(Structure, "s.ribbed_bend", "Đoạn bẻ L thép gân", "L bend of ribbed bars", "d", 10, 4, 20, rebar, "đoạn bẻ móc / bẻ L ở đầu thanh thép gân (CB400), viết như 10d", h8);
-            Add(Structure, "s.plain_hook", "Móc 180° thép trơn (cộng vào chiều dài)", "180° hook of plain bars (added length)", "d", 6.25, 3, 15, rebar, "chiều dài móc 180° (móc tròn) thép trơn CB240, thường 6,25d", "luồng chính chọn 26/11/2026");
+            Add(Structure, "s.plain_hook", "Móc 180° thép trơn (cộng vào chiều dài)", "180° hook of plain bars (added length)", "d", 6.25, 3, 15, rebar, "chiều dài móc 180° (móc tròn) thép trơn CB240, thường 6,25d", "");
             Add(Structure, "s.stirrup_hook", "Móc đai 135° (đoạn thẳng)", "Stirrup 135° hook (straight)", "d", 6, 4, 15, rebar, "đoạn thẳng móc đai 135°, viết như 6d hoặc 10d", h8);
             Add(Structure, "s.stirrup_hook_min", "Móc đai 135°, ngắn nhất", "Stirrup hook, least length", "mm", 75, 40, 150, rebar, "đoạn thẳng móc đai ít nhất (mm), vd 75 mm", h8);
             Add(Structure, "s.stock_length", "Chiều dài cây thép", "Stock bar length", "mm", 11700, 6000, 12000, rebar, "chiều dài một cây thép thương phẩm (11,7 m)", h8);
-            Add(Structure, "s.first_stirrup", "Đai đầu tiên cách mép gối", "First stirrup from the support", "mm", 50, 20, 150, rebar, "khoảng cách đai đầu tiên tới mép cột / gối", "số thường (chờ duyệt)");
-            Add(Structure, "s.stirrup_end_spacing", "Bước đai đoạn đầu dầm", "Stirrup spacing near supports", "mm", 150, 50, 300, rebar, "bước đai (khoảng cách đai) ở đoạn gần gối dầm, vd Ø6a150", "cỡ mẫu (duyệt 26/11/2026)");
-            Add(Structure, "s.stirrup_mid_spacing", "Bước đai đoạn giữa dầm", "Stirrup spacing at mid span", "mm", 200, 100, 400, rebar, "bước đai ở đoạn giữa nhịp dầm, vd Ø6a200", "cỡ mẫu (duyệt 26/11/2026)");
-            Add(Structure, "s.tie_spacing", "Bước đai cột", "Column tie spacing", "mm", 200, 50, 400, rebar, "bước đai cột", "cỡ mẫu (duyệt 26/11/2026)");
-            Add(Structure, "s.slab_bar_spacing", "Bước thép sàn mẫu", "Sample slab bar spacing", "mm", 200, 70, 400, rebar, "khoảng cách thép sàn khi bản vẽ không ghi, vd Ø8a200", "cỡ mẫu (duyệt 26/11/2026)");
-            Add(Structure, "s.clear_bottom", "Khe hở thép dưới dầm", "Clear gap, bottom beam bars", "mm", 25, 10, 60, rebar, "khoảng hở thông thủy giữa hai thanh thép dưới của dầm (lấy max(d, số này))", "TCVN 5574:2018 (chủ dự án duyệt 27/11/2026)");
-            Add(Structure, "s.clear_top", "Khe hở thép trên dầm", "Clear gap, top beam bars", "mm", 30, 10, 60, rebar, "khoảng hở thông thủy giữa hai thanh thép trên của dầm", "TCVN 5574:2018 (chủ dự án duyệt 27/11/2026)");
-            Add(Structure, "s.clear_column", "Khe hở thép dọc cột", "Clear gap, column bars", "mm", 50, 20, 100, rebar, "khoảng hở thông thủy giữa hai thanh thép dọc cột", "TCVN 5574 (chủ dự án duyệt 27/11/2026)");
-            Add(Structure, "s.pad_size", "Móng đơn mẫu: cạnh", "Sample pad footing: side", "mm", 1200, 500, 5000, footing, "cạnh móng đơn khi không ghi kích thước", "cỡ mẫu, kỹ sư quyết (duyệt 26/11/2026)");
-            Add(Structure, "s.pad_height", "Móng đơn mẫu: chiều cao", "Sample pad footing: height", "mm", 350, 200, 1500, footing, "chiều cao móng đơn khi không ghi", "cỡ mẫu, kỹ sư quyết (duyệt 26/11/2026)");
-            Add(Structure, "s.strip_width", "Móng băng mẫu: bề rộng", "Sample strip footing: width", "mm", 1000, 400, 4000, footing, "bề rộng móng băng khi không ghi", "cỡ mẫu, kỹ sư quyết (duyệt 26/11/2026)");
-            Add(Structure, "s.strip_height", "Móng băng mẫu: chiều cao bản", "Sample strip footing: height", "mm", 300, 200, 1500, footing, "chiều cao bản móng băng khi không ghi", "cỡ mẫu, kỹ sư quyết (duyệt 26/11/2026)");
-            Add(Structure, "s.lean_thickness", "Bê tông lót móng: dày", "Lean concrete thickness", "mm", 100, 50, 200, footing, "chiều dày lớp bê tông lót móng", "cỡ mẫu (duyệt 26/11/2026)");
-            Add(Structure, "s.lean_margin", "Bê tông lót móng: rộng hơn móng mỗi bên", "Lean concrete margin", "mm", 100, 0, 300, footing, "bê tông lót rộng hơn đáy móng mỗi bên", "cỡ mẫu (duyệt 26/11/2026)");
+            Add(Structure, "s.first_stirrup", "Đai đầu tiên cách mép gối", "First stirrup from the support", "mm", 50, 20, 150, rebar, "khoảng cách đai đầu tiên tới mép cột / gối", "");
+            Add(Structure, "s.stirrup_end_spacing", "Bước đai đoạn đầu dầm", "Stirrup spacing near supports", "mm", 150, 50, 300, rebar, "bước đai (khoảng cách đai) ở đoạn gần gối dầm, vd Ø6a150", "");
+            Add(Structure, "s.stirrup_mid_spacing", "Bước đai đoạn giữa dầm", "Stirrup spacing at mid span", "mm", 200, 100, 400, rebar, "bước đai ở đoạn giữa nhịp dầm, vd Ø6a200", "");
+            Add(Structure, "s.tie_spacing", "Bước đai cột", "Column tie spacing", "mm", 200, 50, 400, rebar, "bước đai cột", "");
+            Add(Structure, "s.slab_bar_spacing", "Bước thép sàn mẫu", "Sample slab bar spacing", "mm", 200, 70, 400, rebar, "khoảng cách thép sàn khi bản vẽ không ghi, vd Ø8a200", "");
+            Add(Structure, "s.clear_bottom", "Khe hở thép dưới dầm", "Clear gap, bottom beam bars", "mm", 25, 10, 60, rebar, "khoảng hở thông thủy giữa hai thanh thép dưới của dầm (lấy max(d, số này))", "TCVN 5574:2018");
+            Add(Structure, "s.clear_top", "Khe hở thép trên dầm", "Clear gap, top beam bars", "mm", 30, 10, 60, rebar, "khoảng hở thông thủy giữa hai thanh thép trên của dầm", "TCVN 5574:2018");
+            Add(Structure, "s.clear_column", "Khe hở thép dọc cột", "Clear gap, column bars", "mm", 50, 20, 100, rebar, "khoảng hở thông thủy giữa hai thanh thép dọc cột", "TCVN 5574");
+            Add(Structure, "s.pad_size", "Móng đơn mẫu: cạnh", "Sample pad footing: side", "mm", 1200, 500, 5000, footing, "cạnh móng đơn khi không ghi kích thước", "");
+            Add(Structure, "s.pad_height", "Móng đơn mẫu: chiều cao", "Sample pad footing: height", "mm", 350, 200, 1500, footing, "chiều cao móng đơn khi không ghi", "");
+            Add(Structure, "s.strip_width", "Móng băng mẫu: bề rộng", "Sample strip footing: width", "mm", 1000, 400, 4000, footing, "bề rộng móng băng khi không ghi", "");
+            Add(Structure, "s.strip_height", "Móng băng mẫu: chiều cao bản", "Sample strip footing: height", "mm", 300, 200, 1500, footing, "chiều cao bản móng băng khi không ghi", "");
+            Add(Structure, "s.lean_thickness", "Bê tông lót móng: dày", "Lean concrete thickness", "mm", 100, 50, 200, footing, "chiều dày lớp bê tông lót móng", "");
+            Add(Structure, "s.lean_margin", "Bê tông lót móng: rộng hơn móng mỗi bên", "Lean concrete margin", "mm", 100, 0, 300, footing, "bê tông lót rộng hơn đáy móng mỗi bên", "");
 
             // ---- MEP (H7Numbers): defaults approved 26/11
-            const string h7 = "chủ dự án duyệt 26/11/2026; kỹ sư đối chiếu TCVN hiện hành";
+            const string h7 = "";
             Add(Mep, "m.drain_slope", "Độ dốc ống thoát mặc định", "Default drain slope", "%", 2, 0.3, 10, mep, "độ dốc ống thoát nước (i = 2%)", h7);
             Add(Mep, "m.min_slope_50", "Độ dốc nhỏ nhất ống thoát D50–D90", "Least drain slope, D50–D90", "%", 2.5, 0.3, 10, mep, "độ dốc tối thiểu ống thoát cỡ nhỏ (D50, D60, D75, D90)", h7);
             Add(Mep, "m.min_slope_100", "Độ dốc nhỏ nhất ống thoát D100–D110", "Least drain slope, D100–D110", "%", 1.2, 0.3, 10, mep, "độ dốc tối thiểu ống thoát D100 / D110", h7);
@@ -239,11 +241,11 @@ namespace ClaudeCAD.Plugin.Core
             Add(Mep, "m.clearance", "Khoảng hở tối thiểu khi soát va chạm", "Least clearance in the clash check", "mm", 50, 0, 500, mep, "khoảng hở tối thiểu giữa ống và kết cấu / ống khác", h7);
 
             // ---- infrastructure (H6Numbers): defaults approved 26/11
-            const string h6 = "chủ dự án duyệt 26/11/2026";
+            const string h6 = "";
             Add(Infra, "t.profile_scale_h", "Tỉ lệ ngang trắc dọc", "Long section horizontal scale", "scale", 1000, 100, 10000, terrain, "tỉ lệ ngang của trắc dọc, viết như 1:1000", h6, true);
             Add(Infra, "t.profile_scale_v", "Tỉ lệ đứng trắc dọc", "Long section vertical scale", "scale", 100, 10, 2000, terrain, "tỉ lệ đứng của trắc dọc, viết như 1:100", h6, true);
             Add(Infra, "t.cross_scale", "Tỉ lệ trắc ngang", "Cross section scale", "scale", 200, 50, 1000, terrain, "tỉ lệ trắc ngang, viết như 1:200", h6, true);
-            Add(Infra, "t.plan_scale", "Tỉ lệ in mặt bằng tuyến", "Plan print scale", "scale", 500, 100, 5000, terrain, "tỉ lệ in mặt bằng tuyến / bình đồ, viết như 1:500", "skill ve-ha-tang (số thường)", true);
+            Add(Infra, "t.plan_scale", "Tỉ lệ in mặt bằng tuyến", "Plan print scale", "scale", 500, 100, 5000, terrain, "tỉ lệ in mặt bằng tuyến / bình đồ, viết như 1:500", "", true);
             Add(Infra, "t.datum_margin", "Mức so sánh thấp hơn cao độ nhỏ nhất", "Datum below the lowest level", "m", 2, 0.5, 10, terrain, "mức so sánh (MSS) thấp hơn cao độ tự nhiên nhỏ nhất ít nhất bao nhiêu mét", h6);
             Add(Infra, "t.stake_detail", "Khoảng cọc chi tiết", "Detail stake spacing", "m", 20, 5, 100, terrain, "khoảng cách cọc chi tiết (cọc 20 m) dùng cho trắc dọc / trắc ngang", h6);
             Add(Infra, "t.plan_tick", "Vạch lý trình mặt bằng", "Chainage ticks on the plan", "m", 50, 10, 200, terrain, "khoảng cách vạch lý trình (cọc chẵn) trên mặt bằng tuyến", h6);
@@ -330,7 +332,7 @@ namespace ClaudeCAD.Plugin.Core
                 if (item == null || kv.Value == null) continue;
                 double x;
                 try { x = System.Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture); } catch { continue; }
-                s.Numbers[item.Code] = new NumberValue { Value = x, Quote = MacroStandardName };
+                s.Numbers[item.Code] = new NumberValue { Value = x }; // KTI-35: no quote (it is not a document)
             }
             return s;
         }

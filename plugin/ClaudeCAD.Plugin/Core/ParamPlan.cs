@@ -19,6 +19,12 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>The six kinds of source (the owner's list, 02/12/2026).</summary>
         public const int User = 1, CustomerStandard = 2, SampleDrawing = 3, OpenDrawing = 4, PluginDefault = 5, Claude = 6;
 
+        /// <summary>KTI-35: the number a macro call was recorded with (set only by the plugin on a replay, never by Claude).</summary>
+        public const int MacroRecorded = 7;
+
+        /// <summary>KTI-19: the "plan" of the message sent by "Làm theo kế hoạch" on a card WITH a parameter table ("approved" = steps only).</summary>
+        public const string ApprovedNumbers = "approved_numbers";
+
         public static string KindName(int kind, bool english)
         {
             switch (kind)
@@ -28,6 +34,7 @@ namespace ClaudeCAD.Plugin.Core
                 case SampleDrawing: return english ? "company standard from a sample drawing" : "chuẩn công ty học từ bản vẽ mẫu";
                 case OpenDrawing: return english ? "read from the open drawing" : "đọc từ bản vẽ đang mở";
                 case PluginDefault: return english ? "plugin default" : "mặc định plugin";
+                case MacroRecorded: return english ? "number recorded with the macro" : "số lúc ghi macro";
                 default: return english ? "Claude's own choice, no source" : "Claude tự chọn, chưa có nguồn";
             }
         }
@@ -39,6 +46,17 @@ namespace ClaudeCAD.Plugin.Core
             public int Kind;
             /// <summary>The call gives this number itself (its parameter is in the call).</summary>
             public bool Given;
+        }
+
+        /// <summary>
+        /// KTI-10: "_numbers" / "_ucs" belong to a macro replay (the plugin writes them when it records); in any other call (Claude's,
+        /// a call inside batch_execute) they are refused, so a number with no parameter cannot be changed for one call.
+        /// </summary>
+        public static void RefuseMacroKeys(bool replaying, IDictionary<string, object> p, string tool)
+        {
+            if (replaying || p == null) return;
+            foreach (var k in new[] { CompanyNumbers.MacroKey, UcsLogic.MacroKey })
+                if (p.ContainsKey(k)) throw ToolException.Invalid($"{tool}: '{k}' is set only by a macro replay; leave it out.");
         }
 
         /// <summary>The kind and the words of the source of a catalog number, from the standard in use or the plugin default.</summary>
@@ -57,6 +75,7 @@ namespace ClaudeCAD.Plugin.Core
                         : $"; bộ \"{Clean(a.Name, 60)}\" ghi {CompanyNumbers.Show(v.Value, item.Unit)}, ngoài giới hạn của lệnh ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)}): không dùng";
                 return (PluginDefault, text);
             }
+            if (s.Standard == CompanyNumbers.MacroStandardName) return (MacroRecorded, KindName(MacroRecorded, english)); // KTI-35
             if (s.EditedByUser)
                 return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + Clean(s.Standard, 60) + "\"");
             bool drawing = s.File.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase) || s.File.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase);
@@ -89,7 +108,8 @@ namespace ClaudeCAD.Plugin.Core
         public static List<Row> For(string tool, IDictionary<string, object> call, bool english)
         {
             var rows = new List<Row>();
-            foreach (var i in NumberCatalog.Items.Where(x => x.Tools.Contains(tool)))
+            var used = UsedCodes(tool, call, strict: false); // KTI-09: only the numbers this call uses (parameter_plan, numbers_used, the comparison)
+            foreach (var i in NumberCatalog.Items.Where(x => x.Tools.Contains(tool) && used.Contains(x.Code)))
             {
                 var ps = ParamsFor(i, tool).ToList();
                 var given = ps.FirstOrDefault(p => Has(call, p));
@@ -124,8 +144,11 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>The call left out at least one parameter of a number the tool sets by default ("bỏ trống tham số").</summary>
-        public static bool LeftOut(string tool, IDictionary<string, object> call) =>
-            NumberCatalog.Items.Any(i => i.Tools.Contains(tool) && ParamsFor(i, tool).Any() && !ParamsFor(i, tool).Any(p => Has(call, p)));
+        public static bool LeftOut(string tool, IDictionary<string, object> call)
+        {
+            var used = UsedCodes(tool, call, strict: false);
+            return NumberCatalog.Items.Any(i => i.Tools.Contains(tool) && used.Contains(i.Code) && ParamsFor(i, tool).Any() && !ParamsFor(i, tool).Any(p => Has(call, p)));
+        }
 
         /// <summary>At most <see cref="MaxRows"/> rows; how many are left out.</summary>
         public static List<T> Cap<T>(IList<T> rows, out int hidden)
@@ -146,11 +169,85 @@ namespace ClaudeCAD.Plugin.Core
         {
             var taken = For(tool, call, false).Where(r => !r.Given).ToList();
             if (taken.Count == 0) return null;
-            var shown = Cap(taken, out int hidden).Select(r => $"{r.Name} = {r.Value} — {r.Source}").ToList();
+            return Listed(taken.Select(r => $"{r.Name} = {r.Value} — {r.Source}").ToList());
+        }
+
+        private static List<string> Listed(IList<string> lines)
+        {
+            var shown = Cap(lines, out int hidden).ToList();
             var more = HiddenLine(hidden, false);
             if (more != null) shown.Add(more);
             return shown;
         }
+
+        /// <summary>
+        /// Nghi vấn 1 of the check of đợt I (the main thread's choice): a batch_execute result says the numbers its calls took
+        /// (one line per number), "defaults_left_out" and "plan_mismatch" like a single call, so the safety net holds in a batch too.
+        /// </summary>
+        public sealed class BatchCollector
+        {
+            private readonly Dictionary<string, string> _used = new Dictionary<string, string>(StringComparer.Ordinal);
+            private readonly List<string> _diff = new List<string>();
+            private bool _leftOut;
+
+            /// <summary>One call of the batch that ran and changed the drawing (read with the standard of that call).</summary>
+            public void Add(string tool, IDictionary<string, object> call)
+            {
+                foreach (var r in For(tool, call, false).Where(r => !r.Given))
+                    if (!_used.ContainsKey(r.Code)) _used[r.Code] = $"{r.Name} = {r.Value} — {r.Source}";
+                if (LeftOut(tool, call)) _leftOut = true;
+                foreach (var d in Mismatch(tool, call, false)) if (!_diff.Contains(d)) _diff.Add(d);
+            }
+
+            /// <summary>Writes numbers_used / defaults_left_out / plan_mismatch into the batch result.</summary>
+            public void Fill(IDictionary<string, object> result)
+            {
+                if (_used.Count > 0) result["numbers_used"] = Listed(_used.Values.ToList());
+                if (_used.Count > 0 && _leftOut) result["defaults_left_out"] = true;
+                if (_diff.Count > 0) result["plan_mismatch"] = MismatchText(_diff);
+            }
+        }
+
+        /// <summary>The plan_mismatch line a result carries.</summary>
+        public static string MismatchText(IEnumerable<string> diff) =>
+            "These numbers differ from the parameter plan card: " + string.Join("; ", diff) + ". Tell the user which numbers were used and why (the company standard changed, or another value was passed).";
+
+        private static readonly List<string> _texts = new List<string>();
+
+        /// <summary>KTI-28: the user's messages of this chat (as CompanyNumbers keeps them), to show the words around a number they said.</summary>
+        public static void NoteText(string text)
+        {
+            if (string.IsNullOrWhiteSpace(text)) return;
+            lock (_texts) { _texts.Add(text); if (_texts.Count > CompanyNumbers.KeptUserMessages) _texts.RemoveAt(0); }
+        }
+
+        public static void ForgetTexts() { lock (_texts) _texts.Clear(); }
+
+        /// <summary>
+        /// KTI-28: the user's phrase around the words Claude quoted (up to <see cref="AroundChars"/> characters each side, cut at spaces),
+        /// so the card shows which number of the message the row is about; the words alone when not found as they are.
+        /// </summary>
+        public static string AroundUserWords(string words)
+        {
+            var w = (words ?? "").Trim();
+            if (w.Length == 0) return w;
+            List<string> texts;
+            lock (_texts) texts = _texts.ToList();
+            for (int k = texts.Count - 1; k >= 0; k--)
+            {
+                var t = Clean(texts[k], 2000);
+                int at = t.IndexOf(w, StringComparison.OrdinalIgnoreCase);
+                if (at < 0) continue;
+                int a = Math.Max(0, at - AroundChars), b = Math.Min(t.Length, at + w.Length + AroundChars);
+                if (a > 0) { int sp = t.IndexOf(' ', a); if (sp >= 0 && sp < at) a = sp + 1; }
+                if (b < t.Length) { int sp = t.LastIndexOf(' ', b); if (sp > at + w.Length) b = sp; }
+                return (a > 0 ? "…" : "") + t.Substring(a, b - a).Trim() + (b < t.Length ? "…" : "");
+            }
+            return w;
+        }
+
+        /// <summary>KTI-28: characters shown each side of the quoted words of a "the user said it" row. Chờ chủ dự án duyệt.</summary>
+        public const int AroundChars = 40;
 
         /// <summary>The source of a "the user said it" row is the user's words (CompanyNumbers.NoteUserMessage), and they hold the value.</summary>
         private static bool SaidByUser(string words, string value)
@@ -210,6 +307,8 @@ namespace ClaudeCAD.Plugin.Core
             }
             var spaced = System.Text.RegularExpressions.Regex.Match(t, @"[ØøΦφ]\s*\d+\s*[aA@]\s*(\d+(?:[.,]\d+)?)");
             if (spaced.Success) return double.Parse(spaced.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            // KTI-08: "11.700" / "1,200" may be a thousands separator or a decimal point: not sure, not compared
+            if (System.Text.RegularExpressions.Regex.IsMatch(t, @"^\d{1,3}(?:[.,]\d{3})+(?!\d)")) return null;
             var m = System.Text.RegularExpressions.Regex.Match(t, @"(-?\d+(?:[.,]\d+)?)\s*([^\d\s(]*)");
             if (!m.Success) return null;
             double x = double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
@@ -226,7 +325,7 @@ namespace ClaudeCAD.Plugin.Core
             foreach (var r in rows ?? Enumerable.Empty<CardRow>())
             {
                 var item = r.Code.Length > 0 ? NumberCatalog.Find(r.Code) : null;
-                var n = item == null ? null : Normalize(item, r.Value);
+                var n = item == null ? null : r.Number; // KTI-08: the number Resolve kept, in the item's unit (never read back from the text)
                 if (item != null && n.HasValue && !d.ContainsKey(item.Code)) d[item.Code] = (n.Value, r.Value);
             }
             lock (_lock) _plans[_chat] = new PlanState { Rows = d, Fresh = true };
@@ -244,7 +343,7 @@ namespace ClaudeCAD.Plugin.Core
         /// scales…) counts only for the number the call picks (system + use, block name, element, kind, action…); when the call does
         /// not tell which, none of them is compared.
         /// </summary>
-        public static HashSet<string> UsedCodes(string tool, IDictionary<string, object> call)
+        public static HashSet<string> UsedCodes(string tool, IDictionary<string, object> call, bool strict = true)
         {
             var codes = new HashSet<string>(NumberCatalog.Items.Where(i => i.Tools.Contains(tool)).Select(i => i.Code), StringComparer.Ordinal);
             void Keep(params string[] only) { foreach (var c in codes.Where(c => !only.Contains(c)).ToList()) codes.Remove(c); }
@@ -306,6 +405,14 @@ namespace ClaudeCAD.Plugin.Core
                     }
                     break;
                 }
+                case "build_roof":
+                {
+                    // KTI-09: a flat roof takes the flat slab, a sloped one the sloped slab, slope and overhang
+                    var type = Str(call, "type");
+                    if (type == "flat") Drop("arch.roof_sloped_thickness", "arch.roof_slope", "arch.roof_overhang");
+                    else if (type == "gable" || type == "hip") Drop("arch.roof_flat_thickness");
+                    break;
+                }
                 case "insert_library_block":
                 {
                     var it = LibraryBlocks.Find(Str(call, "name") ?? "");
@@ -315,7 +422,9 @@ namespace ClaudeCAD.Plugin.Core
                     break;
                 }
             }
-            // what is still ambiguous: a parameter of this tool shared by several of the numbers left
+            // what is still ambiguous: a parameter of this tool shared by several of the numbers left (the comparison skips them;
+            // the lists of numbers used keep them, each with its own value)
+            if (strict)
             foreach (var g in NumberCatalog.Items.Where(i => codes.Contains(i.Code))
                          .SelectMany(i => ParamsFor(i, tool).Take(1).Select(p => (p, i.Code))).GroupBy(x => x.p).Where(g => g.Count() > 1))
                 foreach (var x in g) codes.Remove(x.Code);
@@ -332,7 +441,7 @@ namespace ClaudeCAD.Plugin.Core
             var plan = CurrentPlan();
             var list = new List<string>();
             if (plan.Count == 0) return list;
-            var used = UsedCodes(tool, call);
+            var used = UsedCodes(tool, call, strict: true);
             foreach (var r in For(tool, call, english))
             {
                 if (!used.Contains(r.Code) || !plan.TryGetValue(r.Code, out var p)) continue;
@@ -363,6 +472,8 @@ namespace ClaudeCAD.Plugin.Core
             public int Kind;
             /// <summary>Sửa KTI (I3): Claude's own words, shown apart from the source ("ghi chú của Claude: …"), never as a source.</summary>
             public string Note = "";
+            /// <summary>KTI-08: the value in the catalog item's unit, kept by Resolve (null: no code, or the text was not clear).</summary>
+            public double? Number;
         }
 
         /// <summary>Words that make a text look like a document source (a standard, a file, a page): never shown as a source Claude wrote.</summary>
@@ -396,6 +507,7 @@ namespace ClaudeCAD.Plugin.Core
             var outRow = new CardRow { Code = item?.Code ?? "", Name = Clean(r.Name, 120), Value = Clean(r.Value, 80) };
             if (outRow.Name.Length == 0 && item != null) outRow.Name = english ? item.NameEn : item.NameVi;
             var words = Clean(r.Source, 300);
+            if (item != null) outRow.Number = Normalize(item, outRow.Value); // kinds 1 / 4 / 6: Claude's value read in the item's unit, or null
             void AsClaude(string why)
             {
                 outRow.Kind = Claude;
@@ -411,7 +523,8 @@ namespace ClaudeCAD.Plugin.Core
                     {
                         // the plugin's source wins (the standard in use may set a number Claude called a default, or the other way round)
                         (outRow.Kind, outRow.Source) = Describe(item.Code, english);
-                        outRow.Value = CompanyNumbers.Show(CompanyNumbers.Value(item.Code), item.Unit);
+                        outRow.Number = CompanyNumbers.Value(item.Code);
+                        outRow.Value = CompanyNumbers.Show(outRow.Number.Value, item.Unit);
                         return outRow;
                     }
                     AsClaude(english ? "Claude named a document / default the plugin has no saved source for" : "Claude ghi là có nguồn tài liệu / mặc định nhưng plugin không có nguồn đã lưu");
@@ -420,7 +533,7 @@ namespace ClaudeCAD.Plugin.Core
                     if (SaidByUser(words, outRow.Value))
                     {
                         outRow.Kind = User;
-                        outRow.Source = Label(User, english) + ": “" + Clean(words, 120) + "”"; // the user's own words, checked
+                        outRow.Source = Label(User, english) + ": “" + Clean(AroundUserWords(words), 160) + "”"; // the user's own words, checked; KTI-28: with the phrase around
                         return outRow;
                     }
                     AsClaude(english ? "not found in your messages" : "không thấy trong tin khách gõ");

@@ -86,7 +86,7 @@ describe('I3: the parameter plan', () => {
     assert.equal(r2.result.parameter_plan_reminder, undefined);
 
     // "Làm theo kế hoạch" pressed
-    s.sendMessage({ type: 'user_message', text: 'Làm theo kế hoạch.', plan: 'approved' } as never);
+    s.sendMessage({ type: 'user_message', text: 'Làm theo kế hoạch.', plan: 'approved_numbers' } as never);
     await new Promise((r) => setTimeout(r, 10));
     const r3 = used();
     s.noteResult('build_stair', {}, r3);
@@ -107,7 +107,7 @@ describe('I3: the parameter plan', () => {
     const stale = { ok: true, result: { handles: ['1C'], plan_mismatch: 'These numbers differ…' } as Record<string, unknown> };
     s.noteResult('build_stair', { riser: 170 }, stale);
     assert.equal(stale.result.plan_mismatch, undefined, 'no approval in this turn: dropped');
-    s.sendMessage({ type: 'user_message', text: 'Làm theo kế hoạch.', plan: 'approved' } as never);
+    s.sendMessage({ type: 'user_message', text: 'Làm theo kế hoạch.', plan: 'approved_numbers' } as never);
     await new Promise((r) => setTimeout(r, 10));
     const live = { ok: true, result: { handles: ['1D'], plan_mismatch: 'These numbers differ…' } as Record<string, unknown> };
     s.noteResult('build_stair', { riser: 170 }, live);
@@ -126,6 +126,33 @@ describe('I3: the parameter plan', () => {
     await new Promise((r) => setTimeout(r, 10));
     const many = Array.from({ length: 25 }, (_, i) => (0x100 + i).toString(16).toUpperCase());
     assert.match(s.gate('erase_entities', { handles: many }) ?? '', /Confirmation required/);
+  });
+
+  it('KTI-19: only the parameter plan approves the numbers (its button or a typed yes to it)', async () => {
+    const s = session();
+    const turn = async (m: Record<string, unknown>) => { s.sendMessage({ type: 'user_message', ...m } as never); await new Promise((r) => setTimeout(r, 10)); };
+    const reminded = () => { const r = used(); s.noteResult('build_stair', {}, r); return r.result.parameter_plan_reminder !== undefined; };
+    // "Làm" on a card with steps only: not an approval of the numbers
+    await turn({ text: 'Làm theo kế hoạch.', plan: 'approved' });
+    assert.equal(reminded(), true);
+    // the Đồng ý button of a confirmation card: not either
+    await turn({ text: 'Đồng ý', confirm: 'yes' });
+    assert.equal(reminded(), true);
+    // "Làm theo kế hoạch" on a card with a table: approved
+    await turn({ text: 'Làm theo kế hoạch.', plan: 'approved_numbers' });
+    assert.equal(reminded(), false);
+    // a typed yes answering a parameter plan card: approved
+    (s as any).paramCardThisTurn = true; (s as any).turnAsked = true;
+    await turn({ text: 'ok' });
+    assert.equal(reminded(), false);
+    // a typed yes answering a confirmation card asked after the plan card: not approved
+    (s as any).paramCardThisTurn = false; (s as any).turnAsked = true;
+    await turn({ text: 'ok' });
+    assert.equal(reminded(), true);
+    // the plugin sends both kinds of approval through
+    const m = parsePluginMessage({ type: 'user_message', text: 'x', plan: 'approved_numbers' }) as any;
+    assert.equal(m.plan, 'approved_numbers');
+    assert.ok(contextPreamble(m).some((l: string) => l.includes('bấm "Làm"')));
   });
 
   it('the prompt says the sources, the skips, and that a document never sets a source', () => {

@@ -138,6 +138,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 RequireParamsInPlan(tool, paramsObj as Dictionary<string, object>);
                 // nâng cấp đợt F1: a macro call carries the UCS it was recorded in ("world" for older macros)
                 var pd = paramsObj as Dictionary<string, object>;
+                ParamPlan.RefuseMacroKeys(MacroRunning, pd, tool); // KTI-10
                 UcsFrame fixedFrame = null;
                 CompanyStandard macroNumbers = null;
                 if (pd != null && (pd.ContainsKey(UcsLogic.MacroKey) || pd.ContainsKey(CompanyNumbers.MacroKey)))
@@ -425,9 +426,13 @@ namespace ClaudeCAD.Plugin.Drawing
         /// transaction. Each call gets a nested transaction so a failing call is
         /// rolled back on its own and the following calls still run (spec §7.8).
         /// </summary>
+        /// <summary>Nghi vấn 1 (đợt I): the numbers the calls of the running batch took (BatchAndInfoTools writes them into its result).</summary>
+        internal ParamPlan.BatchCollector BatchNumbers { get; private set; }
+
         internal List<object> ExecuteBatch(ToolContext ctx, List<object> calls)
         {
             var results = new List<object>(calls.Count);
+            BatchNumbers = new ParamPlan.BatchCollector();
             ctx.InBatch = true;
             try
             {
@@ -449,6 +454,7 @@ namespace ClaudeCAD.Plugin.Drawing
                             throw ToolException.Invalid($"batch_execute: '{tool}' cannot run inside a batch; call it on its own.");
                         var pobj = call.TryGetValue("params", out var pv) ? pv as Dictionary<string, object> : null;
                         RequireParamsInPlan(tool, pobj);
+                        ParamPlan.RefuseMacroKeys(MacroRunning, pobj, $"batch_execute calls[{i}] {tool}"); // KTI-10
                         // F1: a macro call of the batch carries its own UCS
                         var callFrame = _frame;
                         CompanyStandard callNumbers = null;
@@ -477,6 +483,7 @@ namespace ClaudeCAD.Plugin.Drawing
                                 ctx.ResetCache();
                             }
                             nested.Commit();
+                            if (def.WritesFor(p)) BatchNumbers.Add(tool, p.Raw); // nghi vấn 1: numbers of a batch call, inside its own standard
                             if (MacroLogic.ShouldRecord(tool, def.WritesFor(p))) _pendingRecords.Add((tool, CompanyNumbers.ForMacro(tool, UcsLogic.ForMacro(p.Raw, callFrame)), r));
                             results.Add(new Dictionary<string, object> { ["index"] = i, ["tool"] = tool, ["ok"] = true, ["result"] = r });
                         }

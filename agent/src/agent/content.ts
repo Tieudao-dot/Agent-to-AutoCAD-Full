@@ -111,7 +111,7 @@ export function contextPreamble(msg: UserMessage): string[] {
   }
   if (msg.confirm === 'yes') lines.push('[Người dùng bấm nút Đồng ý trên thẻ xác nhận]');
   if (msg.confirm === 'no') lines.push('[Người dùng bấm nút Hủy trên thẻ xác nhận: không thực hiện thao tác đó]');
-  if (msg.plan === 'approved') lines.push('[Người dùng bấm "Làm" trên thẻ kế hoạch: execute the plan you proposed exactly, without asking again]');
+  if (msg.plan === 'approved' || msg.plan === 'approved_numbers') lines.push('[Người dùng bấm "Làm" trên thẻ kế hoạch: execute the plan you proposed exactly, without asking again]');
   return lines;
 }
 

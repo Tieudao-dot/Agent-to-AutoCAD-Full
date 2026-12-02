@@ -280,8 +280,8 @@ namespace ClaudeCAD.Plugin.Core
                 Unit = a.Unit == "°" ? "deg" : a.Unit == "bậc" ? "count" : a.Unit, Integer = a.Unit == "bậc",
                 Default = a.Default, Min = a.Min, Max = a.Max, Tools = tools,
                 Hint = a.Group + ": " + a.Description, NoDocument = UserOnly.Contains(a.Code),
-                Standard = a.Code.StartsWith("arch.stair_", StringComparison.Ordinal) || a.Code.StartsWith("arch.roof_", StringComparison.Ordinal)
-                    ? "chủ dự án duyệt 13/11/2026 (bản thang, mái dốc 120: 25/11/2026)" : "mặc định plugin (đợt A – G)",
+                // Sửa KTI-17: no standard behind these defaults (stairs / roofs approved 13/11/2026, stair / sloped roof slabs 120 on 25/11/2026)
+                Standard = "",
             };
             if (ParamsOf.TryGetValue(a.Code, out var ps)) item.Params = ps.Split(' ');
             if (LimitsOf.TryGetValue(a.Code, out var lim)) { item.LimitMin = lim.min; item.LimitMax = lim.max; }

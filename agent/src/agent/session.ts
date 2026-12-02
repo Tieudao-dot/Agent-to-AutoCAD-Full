@@ -6,7 +6,7 @@ import {
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { PrewarmMessage, ServicePlan, SidecarToPlugin, UserMessage, WorkMode } from '../ipc/protocol.js';
-import { applyUserConfirmation, confirmationError, createdHandles, newlyAffected, planLayersOf, refusedForConfirmation, userConfirmed, windowChanged, type GateState } from './confirmation.js';
+import { applyUserConfirmation, confirmationError, createdHandles, isConfirmation, newlyAffected, planLayersOf, refusedForConfirmation, windowChanged, type GateState } from './confirmation.js';
 import { resetTraceViews } from '../tools/trace.js';
 import { toSdkUserMessage } from './content.js';
 import type { ToolBridge } from '../tools/common.js';
@@ -138,7 +138,10 @@ export class AgentSession {
   private createdThisTurn = new Set<string>();
   /** The turn produced text (a turn without any, e.g. one that hit the usage limit, answered nothing). */
   private turnHadText = false;
-  private lastPlan?: 'approved';
+  private lastPlan?: 'approved' | 'approved_numbers';
+  /** KTI-19: the last card of the turn was a parameter plan (a typed yes in the next message approves it); per turn and kept for the next. */
+  private paramCardThisTurn = false;
+  private paramCardAsked = false;
   /** Nâng cấp đợt I3: ⚙ "Luôn hỏi kế hoạch thông số" (on unless the message says off). */
   private paramPlanOn = true;
   /** The turn's assistant.error code (already shown in Vietnamese, with its own card). */
@@ -221,7 +224,7 @@ export class AgentSession {
     return {
       userText: this.lastUser,
       answersQuestion: this.answersQuestion,
-      confirmedByButton: this.lastConfirm === 'yes' || this.lastPlan === 'approved',
+      confirmedByButton: this.lastConfirm === 'yes' || this.lastPlan === 'approved' || this.lastPlan === 'approved_numbers',
       cardConfirmed: this.cardConfirmed,
       touched: this.touchedThisTurn,
       created: this.createdThisTurn,
@@ -254,6 +257,8 @@ export class AgentSession {
     this.askedText = '';
     this.userTexts = [];
     this.planLayersOk = new Set();
+    this.paramCardAsked = false; // KTI-19
+    this.paramCardThisTurn = false;
   }
 
   /**
@@ -285,7 +290,10 @@ export class AgentSession {
     const r = resp.result;
     if (typeof r !== 'object' || r === null) return;
     const d = r as Record<string, unknown>;
-    const approved = this.lastPlan === 'approved' || userConfirmed(this.gateState());
+    // KTI-19: only a parameter plan approves the numbers: its button, or a typed yes answering it (not the yes of a confirmation
+    // card, not "Làm" on a card with steps only, not "ok" to another question)
+    const approved = this.lastPlan === 'approved_numbers'
+      || (this.paramCardAsked && this.lastConfirm === undefined && this.lastPlan === undefined && isConfirmation(this.lastUser) && this.answersQuestion);
     // Test & sửa I3: plan_mismatch compares with the last plan card; without an approval in this turn that card is an older,
     // unapproved or finished plan (a later request): the comparison would only mislead Claude
     if (!approved && 'plan_mismatch' in d) delete d.plan_mismatch;
@@ -301,6 +309,8 @@ export class AgentSession {
       if (req.type === 'confirm_request' || req.type === 'plan_request') this.turnAsked = true; // a card asks too
       if (req.type === 'confirm_request') this.cardShown(req.id, req.handles, req.text);
       if (req.type === 'plan_request') this.askShown([req.summary, ...req.steps].join('\n'));
+      // KTI-19: whether the turn's last card is a parameter plan (a confirmation card or a steps-only plan after it replaces it)
+      if (req.type === 'confirm_request' || req.type === 'plan_request') this.paramCardThisTurn = req.type === 'plan_request' && Array.isArray(req.parameters) && req.parameters.length > 0;
       this.cfg.emit(req);
     }, this.planTools, this.servicePlan, this.workMode ? '2d3d' : undefined, !this.deferTools);
     this.loadedPlanKey = planKey(this.servicePlan, this.planTools, this.workMode);
@@ -485,6 +495,9 @@ export class AgentSession {
     // error) asked nothing new: what it answered (e.g. a resent "đồng ý") still stands
     // what the previous turn's cards asked (an empty turn keeps what the earlier one asked, like answersQuestion below)
     if (this.turnAsked || this.turnHadText) this.askedText = this.askTextThisTurn.join('\n');
+    // KTI-19: the previous turn ended on a parameter plan card; an empty turn keeps what the earlier one asked
+    if (this.turnAsked || this.turnHadText || this.paramCardThisTurn) this.paramCardAsked = this.paramCardThisTurn;
+    this.paramCardThisTurn = false;
     this.askTextThisTurn = [];
     this.answersQuestion = this.turnAsked || (!this.turnHadText && this.answersQuestion);
     this.turnAsked = false;
