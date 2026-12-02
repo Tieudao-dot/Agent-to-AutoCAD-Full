@@ -48,7 +48,14 @@ describe('H8: structure', () => {
     assert.match(systemPromptFor('3d'), /build_footing/);
     assert.ok(!systemPromptFor('2d').includes('build_footing'));
     const cs = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'Rebar.cs'), 'utf8');
-    const num = (name: string) => cs.match(new RegExp(`${name} = ([0-9.]+)`))![1]!;
+    // nâng cấp đợt I1: a number a company standard may set reads CompanyNumbers; its default is in the catalog (Core/CompanyNumbers.cs)
+    const catalog = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'CompanyNumbers.cs'), 'utf8');
+    const num = (name: string) => {
+      const direct = cs.match(new RegExp(`\\b${name} = ([0-9.]+)`));
+      if (direct) return direct[1]!;
+      const code = cs.match(new RegExp(`${name} => CompanyNumbers\\.Value\\("([^"]+)"\\)`))![1]!;
+      return catalog.match(new RegExp(`"${code.replace('.', '\\.')}", "[^"]*", "[^"]*", "[^"]*", ([0-9.]+)`))![1]!;
+    };
     const text = [...FOOTING_TOOL_NAMES, ...REBAR_TOOL_NAMES].map((n) => tool(n).description).join(' ');
     assert.match(text, /never choose them/);
     assert.ok(text.includes(`slab ${num('CoverSlab')}, beam ${num('CoverBeam')}, column ${num('CoverColumn')} mm`));

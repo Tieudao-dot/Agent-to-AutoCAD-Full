@@ -235,7 +235,7 @@ namespace ClaudeCAD.Plugin.UI
             _settingsBtn.Click += (s, e) =>
             {
                 _settingsPopup.IsOpen = !_settingsPopup.IsOpen;
-                if (_settingsPopup.IsOpen) SettingsOpened?.Invoke(); // refresh the account line
+                if (_settingsPopup.IsOpen) { SettingsOpened?.Invoke(); RefreshCompanyList(); } // refresh the account line; I1: the standards
             };
             _export.Click += (s, e) => ExportRequested?.Invoke();
             _new.Click += (s, e) => NewChatRequested?.Invoke();
@@ -891,6 +891,7 @@ namespace ClaudeCAD.Plugin.UI
             _planFirst = CheckRow(work, Tr("Kế hoạch trước việc lớn"), Tr("Thẻ kế hoạch có nút Làm / Sửa kế hoạch trước khi Claude vẽ việc nhiều bước"));
             _suggestCheck = CheckRow(work, Tr("Gợi ý bước tiếp theo"), Tr("2–3 nút gợi ý dưới câu trả lời; bấm là gửi"));
             _deferTools = CheckRow(work, Tr(F5Numbers.DeferToolsLabel), Tr(F5Numbers.DeferToolsTip)); // nâng cấp đợt F5
+            AddCompanyRow(work, Row); // nâng cấp đợt I1: the company standard the numbers come from
             p.Children.Add(new Category(Tr("CÁCH CLAUDE LÀM VIỆC"), work).Root);
 
             // ---- An toàn bản vẽ

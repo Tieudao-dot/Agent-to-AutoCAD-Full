@@ -97,6 +97,11 @@ namespace ClaudeCAD.Plugin.Core
         public bool TemplateKept;
         /// <summary>What was left out when learning (too many layers…).</summary>
         public List<string> Notes = new List<string>();
+        /// <summary>Nâng cấp đợt I1: numbers read from the company's documents and saved by the user on the review card (code → value).</summary>
+        public Dictionary<string, NumberValue> Numbers = new Dictionary<string, NumberValue>(StringComparer.Ordinal);
+
+        /// <summary>Nâng cấp đợt I1: the standard was learnt from a template drawing (layers / styles), not only numbers from documents.</summary>
+        public bool HasDrawingPart => Source.Length > 0 || Layers.Count > 0 || TextStyles.Count > 0 || DimStyles.Count > 0 || TitleBlocks.Count > 0;
     }
 
     /// <summary>Nâng cấp đợt H4, AutoCAD-free: names, the store on this computer, JSON, and the checks with a standard.</summary>
@@ -206,6 +211,24 @@ namespace ClaudeCAD.Plugin.Core
         {
             var s = Load(root, ValidName(name, tool), tool);
             if (s != null) return s;
+            return Missing(root, name, tool);
+        }
+
+        /// <summary>
+        /// Nâng cấp đợt I1: a standard for the drawing tools (check, styles, sheets): it must have been learnt from a template; one
+        /// made only of numbers from documents is refused plainly (else every layer would be "outside the standard").
+        /// </summary>
+        public static CompanyStandard RequireDrawing(string root, string name, string tool)
+        {
+            var s = Require(root, name, tool);
+            if (!s.HasDrawingPart)
+                throw ToolException.Invalid($"{tool}: the company standard '{s.Name}' has only numbers read from documents (company_numbers), no layers or styles. " +
+                    "Learn its layers / styles from a template drawing first (company_standard action learn with the same name), or leave company out.");
+            return s;
+        }
+
+        private static CompanyStandard Missing(string root, string name, string tool)
+        {
             var names = List(root).Select(x => x.Name).ToList();
             throw ToolException.Invalid($"{tool}: no company standard '{name}'. " + (names.Count == 0
                 ? "None is learnt on this computer yet: company_standard action learn with the template file first."
@@ -353,6 +376,7 @@ namespace ClaudeCAD.Plugin.Core
                 ["papers"] = s.Papers.Select(p => (object)$"{p.Layout}: {(p.Name ?? p.Media)} {(p.Landscape ? "ngang" : "đứng")}").ToList(),
                 ["text_heights"] = s.TextHeights.Select(h => (object)h).ToList(),
                 ["template_kept"] = s.TemplateKept,
+                ["numbers"] = s.Numbers.Count, // nâng cấp đợt I1: numbers saved from documents (company_numbers show)
             };
             d["layer_names"] = s.Layers.Take(n).Select(l => (object)(full ? $"{l.Name} (màu {l.Color}, {l.Linetype}, {(l.Lineweight < 0 ? "mặc định" : l.Lineweight.ToString(CultureInfo.InvariantCulture) + " mm")}{(l.Plottable ? "" : ", không in")}{(l.Description.Length > 0 ? ", " + l.Description : "")})" : l.Name)).ToList();
             if (s.Layers.Count > n) d["layer_names_more"] = s.Layers.Count - n;
@@ -402,6 +426,12 @@ namespace ClaudeCAD.Plugin.Core
                 }).ToList(),
                 ["text_heights"] = s.TextHeights.Cast<object>().ToList(),
                 ["notes"] = s.Notes.Cast<object>().ToList(),
+                // nâng cấp đợt I1
+                ["numbers"] = s.Numbers.ToDictionary(kv => kv.Key, kv => (object)new Dictionary<string, object>
+                {
+                    ["value"] = kv.Value.Value, ["original"] = kv.Value.Original, ["file"] = kv.Value.File, ["page"] = kv.Value.Page, ["quote"] = kv.Value.Quote,
+                    ["from_image"] = kv.Value.FromImage, ["edited_by_user"] = kv.Value.EditedByUser, ["saved_at"] = kv.Value.SavedAt,
+                }),
             };
             return JsonCodec.Serialize(d);
         }
@@ -448,6 +478,14 @@ namespace ClaudeCAD.Plugin.Core
             }
             s.TextHeights = L(d, "text_heights").Select(v => D(v)).ToList();
             s.Notes = L(d, "notes").Select(v => S(v)).ToList();
+            if (G(d, "numbers") is Dictionary<string, object> nums)
+                foreach (var kv in nums)
+                    if (kv.Value is Dictionary<string, object> x && G(x, "value") != null)
+                        s.Numbers[kv.Key] = new NumberValue
+                        {
+                            Value = D(G(x, "value")), Original = S(G(x, "original")), File = S(G(x, "file")), Page = S(G(x, "page")), Quote = S(G(x, "quote")),
+                            FromImage = G(x, "from_image") is bool fi && fi, EditedByUser = G(x, "edited_by_user") is bool eu && eu, SavedAt = S(G(x, "saved_at")),
+                        };
             return s;
         }
     }

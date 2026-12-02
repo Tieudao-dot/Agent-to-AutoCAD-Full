@@ -20,31 +20,31 @@ namespace ClaudeCAD.Plugin.Core
     {
         // ---------------------------------------------------------------- theo tiêu chuẩn / thông lệ: ĐÃ DUYỆT 26/11
         /// <summary>Long section (trắc dọc): horizontal / vertical print scales (1:1000 / 1:100).</summary>
-        public static int ProfileScaleH = 1000;
-        public static int ProfileScaleV = 100;
+        public static int ProfileScaleH => (int)CompanyNumbers.Value("t.profile_scale_h");
+        public static int ProfileScaleV => (int)CompanyNumbers.Value("t.profile_scale_v");
         /// <summary>Cross sections (trắc ngang): one print scale for both directions.</summary>
-        public static int CrossScale = 200;
+        public static int CrossScale => (int)CompanyNumbers.Value("t.cross_scale");
         /// <summary>Datum (mức so sánh, MSS): whole metres, at least this far below the lowest level.</summary>
-        public static double DatumMarginM = 2;
+        public static double DatumMarginM => CompanyNumbers.Value("t.datum_margin");
         /// <summary>Stakes: detail (cọc chi tiết), hundred-metre (cọc H), kilometre (cọc Km). Plus start, end and vertices.</summary>
-        public static double StakeDetailM = 20;
+        public static double StakeDetailM => CompanyNumbers.Value("t.stake_detail");
         public static double Stake100M = 100;
         public static double StakeKmM = 1000;
         /// <summary>Chainage ticks on the plan of the alignment (50 m; the sections use the 20 m stakes). Owner 26/11.</summary>
-        public static double PlanTickM = 50;
+        public static double PlanTickM => CompanyNumbers.Value("t.plan_tick");
         /// <summary>Cross-section width each side of the centre line when the user gives none.</summary>
-        public static double CrossHalfWidthM = 15;
+        public static double CrossHalfWidthM => CompanyNumbers.Value("t.cross_half_width");
         /// <summary>Contour interval (khoảng cao đều) by the plan's print scale.</summary>
-        public static readonly (int scale, double interval)[] ContourIntervals = { (500, 0.5), (1000, 1.0), (2000, 1.0) };
+        public static (int scale, double interval)[] ContourIntervals => new[] { (500, CompanyNumbers.Value("t.contour_500")), (1000, CompanyNumbers.Value("t.contour_1000")), (2000, CompanyNumbers.Value("t.contour_2000")) };
         /// <summary>Every n-th contour is a major one (đường cái: heavier, labelled).</summary>
-        public static int MajorEvery = 5;
+        public static int MajorEvery => (int)CompanyNumbers.Value("t.major_every");
         /// <summary>Decimals: survey point level, levels on sections, distances, slopes (%).</summary>
         public static int DecPoint = 3;
         public static int DecSection = 2;
         public static int DecDistance = 2;
         public static int DecSlope = 2;
         /// <summary>Printed text heights (mm on paper): normal, title, big title.</summary>
-        public static double TextMm = 2.5;
+        public static double TextMm => CompanyNumbers.Value("t.text_mm");
         public static double TitleMm = 3.5;
         public static double BigTitleMm = 5;
         /// <summary>VN-2000: only the axes are swapped (X = North → AutoCAD y; Y = East → AutoCAD x); no projection change.</summary>
@@ -83,7 +83,7 @@ namespace ClaudeCAD.Plugin.Core
         public static int MaxSections = 200;
         public static int MaxLevels = 2000;
         /// <summary>Print scale of the plan when the user gives none (skill ve-ha-tang: 1:500).</summary>
-        public static int PlanScaleDefault = 500;
+        public static int PlanScaleDefault => (int)CompanyNumbers.Value("t.plan_scale");
         /// <summary>Cross sections: sampling step along the section, and the flatness under which a sample is dropped.</summary>
         public static double CrossSampleM = 1;
         public static double CrossFlatM = 0.01;

@@ -107,6 +107,8 @@ namespace ClaudeCAD.Plugin.Core
             Add(ToolGroup.TwoD, "trace_image");
             // nâng cấp đợt H4 (Drawing/CompanyStandardTools.cs): learn a company standard from a template (2D / Full, like setup_standards)
             Add(ToolGroup.TwoD, "company_standard");
+            // nâng cấp đợt I1 (Drawing/CompanyNumbersTools.cs): numbers of the company read from documents: every plan (each sees its own tools' numbers)
+            Add(ToolGroup.Common, "company_numbers");
             // nâng cấp đợt H8 (Drawing/StructureTools.cs): rebar details and their schedule (2D / Full); footings are 3D
             Add(ToolGroup.TwoD, "draw_rebar rebar_schedule");
             // nâng cấp đợt H2 (Drawing/ExportTools.cs): DXF / older DWG on every plan, FBX 3D / Full (ThreeDValues)

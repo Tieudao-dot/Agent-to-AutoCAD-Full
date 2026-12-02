@@ -11,6 +11,7 @@ import { traceTools } from './trace.js';
 import { exportDrawingTools } from './exportDrawing.js';
 import { compareTools } from './compare.js';
 import { companyStandardTools } from './companyStandard.js';
+import { companyNumbersTools } from './companyNumbers.js';
 import { batchFilesTools } from './batchFiles.js';
 import { terrainTools } from './terrain.js';
 import { mepTools } from './mep.js';
@@ -84,6 +85,7 @@ export function buildTools(bridge: ToolBridge, allowed?: readonly string[], plan
     ...exportDrawingTools(bridge), // nâng cấp đợt H2
     ...compareTools(bridge), // nâng cấp đợt H3
     ...companyStandardTools(bridge), // nâng cấp đợt H4
+    ...companyNumbersTools(bridge), // nâng cấp đợt I1
     ...batchFilesTools(bridge), // nâng cấp đợt H5
     ...terrainTools(bridge), // nâng cấp đợt H6
     ...mepTools(bridge), // nâng cấp đợt H7

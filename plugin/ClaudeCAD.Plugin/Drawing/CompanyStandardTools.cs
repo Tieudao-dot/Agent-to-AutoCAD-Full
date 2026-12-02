@@ -45,7 +45,9 @@ namespace ClaudeCAD.Plugin.Drawing
                         {
                             ["name"] = s.Name, ["source"] = s.Source, ["learned_at"] = s.LearnedAt, ["layers"] = s.Layers.Count,
                             ["title_blocks"] = s.TitleBlocks.Count, ["template_kept"] = s.TemplateKept,
+                            ["numbers"] = s.Numbers.Count, // nâng cấp đợt I1
                         }).ToList(),
+                        ["numbers_in_use"] = CompanyNumbers.Active?.Name ?? "(plugin defaults)",
                         ["folder"] = root,
                         ["note"] = all.Count == 0 ? "No company standard on this computer yet: learn one from the company's template file (action learn)." : "Use one with setup_standards / check_drawing / create_sheet company: <name>.",
                     };
@@ -68,6 +70,7 @@ namespace ClaudeCAD.Plugin.Drawing
                     string shown = CompanyStandardLogic.IsDamaged(root, dname) ? dname : CompanyStandardLogic.Require(root, dname, tool).Name;
                     RequireCard(ctx, p, tool, $"delete the company standard '{shown}' (its saved copy of the template too)", new[] { CompanyStandardLogic.Token("delete", shown) });
                     CompanyStandardLogic.Delete(root, shown);
+                    CompanyNumbers.LoadActive(root); // nâng cấp đợt I1: the deleted standard is no longer used
                     return new Dictionary<string, object> { ["deleted"] = shown, ["note"] = "The template file itself was not touched." };
                 }
                 default:
@@ -82,7 +85,8 @@ namespace ClaudeCAD.Plugin.Drawing
             if (room != null) throw ToolException.Invalid(room);
             bool damagedBefore = CompanyStandardLogic.IsDamaged(root, name);
             var before = damagedBefore ? null : CompanyStandardLogic.Load(root, name);
-            if (before != null || damagedBefore)
+            // nâng cấp đợt I1: a standard made only of numbers from documents gets its layers / styles without a card (nothing replaced)
+            if ((before != null && before.HasDrawingPart) || damagedBefore)
                 RequireCard(ctx, p, tool, before != null ? $"replace the company standard '{before.Name}' learnt before from {before.Source}" : $"replace the damaged company standard '{name}'",
                     new[] { CompanyStandardLogic.Token("replace", name) });
 
@@ -128,7 +132,9 @@ namespace ClaudeCAD.Plugin.Drawing
                     }
                 }
             }
+            if (before != null) s.Numbers = before.Numbers; // nâng cấp đợt I1: the numbers saved from documents stay
             CompanyStandardLogic.Save(root, s);
+            if (CompanyNumbers.Active != null && CompanyStandardLogic.SameName(CompanyNumbers.Active.Name, s.Name)) CompanyNumbers.SetActive(s);
             var r = CompanyStandardLogic.Summary(s, false);
             r["template"] = info;
             r["replaced"] = before != null || damagedBefore;
@@ -330,7 +336,7 @@ namespace ClaudeCAD.Plugin.Drawing
         private static object SetupCompanyStandard(ToolContext ctx, Params p)
         {
             const string tool = "setup_standards";
-            var s = CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), tool);
+            var s = CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), tool);
             var overwrite = ApprovedOverwrites(p, tool, $"overwrite layers / styles that differ from the company standard '{s.Name}'");
             var result = new Dictionary<string, object> { ["standard"] = s.Name, ["company"] = true };
             var notes = new List<object>();

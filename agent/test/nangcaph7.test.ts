@@ -48,7 +48,14 @@ describe('H7: MEP pipes in 3D', () => {
     assert.match(text, /never sizes pipes/);
     // the numbers approved 26/11/2026 are the plugin's (H7Numbers, Core/Mep.cs)
     const cs = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'Mep.cs'), 'utf8');
-    const num = (name: string) => cs.match(new RegExp(`${name} = ([0-9.]+)`))![1]!;
+    // nâng cấp đợt I1: a number a company standard may set reads CompanyNumbers; its default is in the catalog (Core/CompanyNumbers.cs)
+    const catalog = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'CompanyNumbers.cs'), 'utf8');
+    const num = (name: string) => {
+      const direct = cs.match(new RegExp(`\\b${name} = ([0-9.]+)`));
+      if (direct) return direct[1]!;
+      const code = cs.match(new RegExp(`${name} => CompanyNumbers\\.Value\\("([^"]+)"\\)`))![1]!;
+      return catalog.match(new RegExp(`"${code.replace('.', '\\.')}", "[^"]*", "[^"]*", "[^"]*", ([0-9.]+)`))![1]!;
+    };
     for (const [k, label] of [['SupplyBranchMm', 'branch D'], ['SupplyMainMm', 'main D'], ['DrainFloorMm', 'floor D'], ['DrainWcMm', 'stack D'], ['VentMm', 'vent D']] as const)
       assert.ok(text.includes(label + num(k)), `${label}${num(k)}`);
     assert.ok(text.includes(`falls ${num('DrainSlopePercent')} %`));

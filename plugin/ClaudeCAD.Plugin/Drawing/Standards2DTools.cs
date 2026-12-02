@@ -372,7 +372,7 @@ namespace ClaudeCAD.Plugin.Drawing
             var doc = ctx.Doc;
             var db = ctx.Db;
             // nâng cấp đợt H4: the company standard's paper and title block
-            CompanyStandard company = p.Has("company") ? CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), "create_sheet") : null;
+            CompanyStandard company = p.Has("company") ? CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), "create_sheet") : null;
             var cTitle = company?.TitleBlocks.FirstOrDefault();
             var cPaper = company == null ? null : company.Papers.FirstOrDefault(x => cTitle != null && x.Layout == cTitle.Layout) ?? company.Papers.FirstOrDefault(x => x.Name != null);
             string paper = SheetLogic.NormalizePaper(p.Str("paper", cPaper?.Name ?? "A3"));

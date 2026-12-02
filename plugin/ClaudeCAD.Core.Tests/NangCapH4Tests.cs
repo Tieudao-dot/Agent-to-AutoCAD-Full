@@ -162,7 +162,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("if (p.Has(\"company\")) return SetupCompanyStandard(ctx, p);", st);
             Assert.Contains("CompanyTitleBlockDef(c, company, cTitle, out cWhy)", st);
             var ck = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "DrawingCheckTools.cs");
-            Assert.Contains("CompanyStandardLogic.Require(CompanyRoot, p.Str(\"company\"), \"check_drawing\")", ck);
+            Assert.Contains("CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str(\"company\"), \"check_drawing\")", ck); // nâng cấp đợt I1: a standard with numbers only is refused
             Assert.Contains("def.Fixable && !(company != null && def.NeedsStandard)", ck);
         }
     }

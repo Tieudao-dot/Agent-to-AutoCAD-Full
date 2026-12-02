@@ -426,7 +426,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 }
             }
             int examples = p.Int("examples", G2Numbers.ExamplesPerGroup, 1, 50);
-            var company = p.Has("company") ? CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), "check_drawing") : null; // nâng cấp đợt H4
+            var company = p.Has("company") ? CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), "check_drawing") : null; // nâng cấp đợt H4
             var s = ScanDrawing(ctx, only, p.Bool("layouts", true), p.StringsOpt("sheets"), company);
 
             var groups = new List<Dictionary<string, object>>();

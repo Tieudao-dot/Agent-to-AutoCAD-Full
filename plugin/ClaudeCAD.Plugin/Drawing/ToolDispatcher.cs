@@ -147,6 +147,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 var p = new Params(tool, pd);
 
                 var result = await MainThread.InvokeAsync(() => ExecuteOnMain(def, p, fixedFrame)).ConfigureAwait(false);
+                result = DrawingService.WithNumbersNote(result, tool); // nâng cấp đợt I1: "theo bộ chuẩn …" on the tools whose numbers it sets
                 Logger.Info($"tool {tool} ok in {sw.ElapsedMilliseconds} ms");
                 return Ok(id, result);
             }

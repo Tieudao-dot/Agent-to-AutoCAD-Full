@@ -179,6 +179,12 @@ namespace ClaudeCAD.Plugin
             ui.SkillDraftOpenRequested += f => Guard("open draft", () => OpenFile(f));
             ui.SkillDraftAddRequested += f => Guard("add draft", () => MainThread.Post(() => ImportSkillFiles(new[] { f })));
             ui.PlanAnswered += (id, kind) => Guard("plan", () => AnswerPlan(id, kind));
+            // nâng cấp đợt I1: the review card of company numbers (company_numbers propose / import); saved only by "Lưu"
+            ui.NumberReviewAnswered += (id, decisions, use) => Guard("number review", () => MainThread.Post(() => AnswerNumberReview(id, decisions, use)));
+            ui.CompanyStandardsSource = () => (CompanyStandardLogic.List(Drawing.DrawingService.CompanyRoot).Select(x => x.Name).ToList(), CompanyNumbers.Active?.Name);
+            ui.CompanyStandardChosen += n => Guard("company standard", () => MainThread.Post(() => ChooseCompanyStandard(n)));
+            CompanyNumbers.ReviewRequested -= ShowNumberReview;
+            CompanyNumbers.ReviewRequested += ShowNumberReview;
             ui.MentionSource = () => Interaction.DrawingNames(AcApp.DocumentManager.MdiActiveDocument);
             ui.LayerSource = () => Interaction.LayerRows(AcApp.DocumentManager.MdiActiveDocument);
             ui.VersionOpenRequested += id => Guard("open version", () => MainThread.Post(() => OpenVersion(id)));
@@ -1209,6 +1215,7 @@ namespace ClaudeCAD.Plugin
                 bool answering = _pendingConfirm.HasValue || _pendingPlan.HasValue;
                 if (_pendingConfirm.HasValue) { var c = _pendingConfirm.Value; _pendingConfirm = null; AnswerConfirm(c.id, c.yes); }
                 if (_pendingPlan.HasValue) { var pp = _pendingPlan.Value; _pendingPlan = null; AnswerPlan(pp.id, pp.kind); }
+                if (_pendingReviewText != null && !answering) { var rt = _pendingReviewText; _pendingReviewText = null; answering = true; MainThread.Post(() => Send(new ComposedMessage { Text = rt }, false)); }
                 if (_queued != null && !answering)
                 {
                     // Send it only after a clean turn that asked nothing: after an error, a usage limit or a
@@ -1808,6 +1815,66 @@ namespace ClaudeCAD.Plugin
                     SaveTranscript();
                     break;
             }
+        }
+
+        // ================================================================= nâng cấp đợt I1: company numbers
+
+        private string _pendingReviewText;
+
+        private bool ShowNumberReview(CompanyNumbers.Draft d)
+        {
+            _turnAsked = true;
+            Ui.AddNumberReviewCard(d);
+            _trayAttention = Tr("có bảng số chờ cậu duyệt");
+            Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Bảng duyệt số cho bộ chuẩn \"{0}\": {1} dòng", d.Standard, d.Rows.Count) }));
+            return true;
+        }
+
+        /// <summary>"Lưu" (decisions) or "Bỏ" (null) on the review card: the numbers are saved here, in the plugin, never by Claude.</summary>
+        private void AnswerNumberReview(string id, List<CompanyNumbers.Decision> decisions, bool use)
+        {
+            var d = CompanyNumbers.FindDraft(id);
+            string text;
+            if (decisions == null)
+            {
+                CompanyNumbers.ForgetDraft(id);
+                Ui.AddNote(Tr("Đã bỏ bảng số: không số nào được lưu."));
+                text = Tr("[Bảng duyệt số: người dùng bấm Bỏ, không lưu số nào.]");
+            }
+            else if (d == null)
+            {
+                Ui.AddNote(Tr("Bảng số này đã cũ (AutoCAD đã mở lại hoặc quá 24 giờ): nhờ Claude đọc lại tài liệu."), true);
+                return;
+            }
+            else
+            {
+                try
+                {
+                    var (s, saved) = CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now);
+                    var inUse = CompanyNumbers.Active != null && CompanyStandardLogic.SameName(CompanyNumbers.Active.Name, s.Name);
+                    Ui.AddNote(Tr("Đã lưu {0} số vào bộ chuẩn \"{1}\".", saved, s.Name) + (inUse ? Tr(" Các lệnh đang dùng bộ này.") : ""));
+                    text = Tr("[Bảng duyệt số: người dùng bấm Lưu: {0} số vào bộ chuẩn \"{1}\"{2}.]", saved, s.Name, inUse ? Tr(", đang dùng bộ này") : Tr(", chưa chọn dùng"));
+                }
+                catch (ToolException ex)
+                {
+                    Ui.AddNote(Tr("Chưa lưu được bảng số: {0}", ex.Message), true);
+                    return;
+                }
+            }
+            _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = text });
+            SaveTranscript();
+            if (_busy) { _pendingReviewText = text; return; } // told to Claude when the turn ends
+            Send(new ComposedMessage { Text = text }, false);
+        }
+
+        private void ChooseCompanyStandard(string name)
+        {
+            try
+            {
+                var s = CompanyNumbers.Choose(Drawing.DrawingService.CompanyRoot, name);
+                Ui.SetToolStatus(s == null ? Tr("Các lệnh dùng số mặc định của plugin.") : Tr("Các lệnh dùng số của bộ chuẩn \"{0}\".", s.Name));
+            }
+            catch (ToolException ex) { Ui.AddNote(ex.Message, true); }
         }
 
         // ================================================================= v0.9.1: sign-in and first start

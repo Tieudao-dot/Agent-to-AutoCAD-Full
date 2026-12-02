@@ -28,7 +28,7 @@ namespace ClaudeCAD.Core.Tests
         /// <summary>The files whose every Vietnamese text is shown through Tr (a line that must stay Vietnamese says "// vi").</summary>
         private static readonly string[] Translated =
         {
-            "UI/ChatControl.cs", "UI/ChatControl.Lang.cs", "ChatController.cs", "UI/StatusTray.cs", "UI/MarkdownView.cs", "UI/ImageAttachment.cs",
+            "UI/ChatControl.cs", "UI/ChatControl.Lang.cs", "UI/ChatControl.Numbers.cs", "ChatController.cs", "UI/StatusTray.cs", "UI/MarkdownView.cs", "UI/ImageAttachment.cs",
             "PluginApp.cs", "Drawing/Interaction.cs",
             "Sidecar/Activation.cs", "Sidecar/SidecarManager.cs", "Sidecar/UpdateService.cs", "Sidecar/ClaudeAuth.cs", "Sidecar/ApiKeyStore.cs",
             "Core/License.cs", "Core/Plans.cs", "Core/SkillStore.cs", "Core/SkillSync.cs", "Core/ChatStore.cs", "Core/ChatExtras.cs",

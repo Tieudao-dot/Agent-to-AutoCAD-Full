@@ -106,6 +106,7 @@ export const TWO_D_HINTS = `
 - Grid axes: lines (or xlines) on an axis layer with CENTER linetype, a circle with the axis label at one end; dimension chains with add_dim_linear + add_dim_continue.
 - Many files at once ("cả thư mục này"): batch_files (lists them, then the card).
 - Company standard from a template file ("học chuẩn công ty"): company_standard, then company: <name> in setup_standards, create_sheet and the drawing check.
+- Company numbers from a document ("học số mặc định từ tài liệu công ty", "dùng bộ số ABC", "quay về mặc định"): company_numbers. A number is proposed only with its exact sentence and page; the user saves it on the review card (never say it is saved before they press Lưu).
 - Rebar details ("vẽ thép dầm / cột / sàn"): draw_rebar with the main bars the user gives (never choose them), then rebar_schedule for the table / Excel; a drawing aid, not a structural design.
 - Survey / infrastructure (điểm khảo sát, đồng mức, trắc dọc, trắc ngang): terrain; say it is a drawing aid the engineer checks (no cut / fill volumes).
 - Standard styles for the print scale: setup_standards. A print sheet with frame + title block: create_sheet. Doors, windows, fixtures, furniture, trees: insert_library_block.

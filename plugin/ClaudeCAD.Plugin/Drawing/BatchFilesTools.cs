@@ -65,8 +65,8 @@ namespace ClaudeCAD.Plugin.Drawing
             if (b.Files.Count == 0) throw ToolException.Invalid($"{tool}: no drawing ({(BatchLogic.Takes(b.Task, "a.dxf") ? ".dwg / .dxf" : ".dwg")}) in '{folder}'{(p.Bool("recursive", false) ? " and its sub-folders" : " (recursive: true also reads the sub-folders)")}.");
             b.Settings = BatchLogic.Settings(p.Raw, SettingKeys);
             b.Token = BatchLogic.Token(b.Task, b.Settings, b.Files);
-            if (b.Task == "standards" && p.Has("company")) CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), tool);
-            if (b.Task == "check" && p.Has("company")) CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), tool);
+            if (b.Task == "standards" && p.Has("company")) CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), tool);
+            if (b.Task == "check" && p.Has("company")) CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), tool);
             return b;
         }
 
@@ -167,7 +167,7 @@ namespace ClaudeCAD.Plugin.Drawing
 
         private static void BatchCheck(ToolContext ctx, Params p, string file, Dictionary<string, object> row, string tool)
         {
-            var company = p.Has("company") ? CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), tool) : null;
+            var company = p.Has("company") ? CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), tool) : null;
             HashSet<string> only = null;
             var groups = p.StringsOpt("groups");
             if (groups != null) only = new HashSet<string>(groups.Select(g => (DrawingCheckLogic.Find(g) ?? throw ToolException.Invalid($"{tool}: unknown group '{g}'.")).Id), StringComparer.Ordinal);
