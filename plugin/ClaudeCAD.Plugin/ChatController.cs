@@ -1815,15 +1815,14 @@ namespace ClaudeCAD.Plugin
         private bool _turnCancelled;
 
         /// <summary>Nâng cấp đợt I3: plan cards that carry a parameter table ("Sửa" then asks for the numbers to change).</summary>
-        private readonly HashSet<string> _paramPlans = new HashSet<string>(StringComparer.Ordinal);
+        private readonly PlanCards _planCards = new PlanCards(); // KTI-36: which cards have a parameter table, the newest card
 
         /// <summary>The newest plan card of this palette: an older card's "Làm" does nothing (nghi vấn 3 of the check of đợt I).</summary>
-        private string _latestPlanId;
 
         /// <summary>KTI-36: the cards' ids may start again (new chat, other drawing, restarted assistant): no old card keeps "has a table" or "newest".</summary>
         private void ForgetPlanCards()
         {
-            lock (_gate) { _paramPlans.Clear(); _latestPlanId = null; }
+            _planCards.Forget();
         }
 
         /// <summary>Nâng cấp đợt I3: the rows of a plan card's parameter table, each source checked by the plugin.</summary>
@@ -1853,7 +1852,7 @@ namespace ClaudeCAD.Plugin
                 case "go":
                     {
                         bool stale, withNumbers;
-                        lock (_gate) { stale = _latestPlanId != null && id != _latestPlanId; withNumbers = _paramPlans.Contains(id); }
+                        stale = _planCards.Stale(id); withNumbers = _planCards.HasTable(id);
                         if (stale) // nghi vấn 3: a newer plan card replaced this one
                         {
                             Ui.AddNote(Tr("Đã có kế hoạch mới hơn: bấm nút trên thẻ kế hoạch mới nhất."));
@@ -1867,7 +1866,7 @@ namespace ClaudeCAD.Plugin
                     }
                 case "edit":
                     bool numbers;
-                    lock (_gate) numbers = _paramPlans.Contains(id);
+                    numbers = _planCards.HasTable(id);
                     if (numbers) // nâng cấp đợt I3
                     {
                         Ui.SetInputText(Tr("Sửa thông số: "));
@@ -2800,10 +2799,10 @@ namespace ClaudeCAD.Plugin
                         var rows = PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode)); // Test & sửa I3: only this plan's numbers
                         var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
-                        lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); else _paramPlans.Remove(id); } // KTI-36: a card without a table never keeps an old card's mark
+                        lock (_gate) _planSteps[id] = steps;
+                        _planCards.Shown(id, rows.Count > 0); // KTI-36: a card without a table never keeps an old card's mark; nghi vấn 3: only the newest card's buttons count
                         if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
                         else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
-                        lock (_gate) _latestPlanId = id; // nghi vấn 3: only the newest card's buttons count
                         // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its two buttons
                         Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
