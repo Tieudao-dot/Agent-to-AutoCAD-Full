@@ -338,6 +338,10 @@ thông số mà Claude suggest cho khách hàng đều phải nhấn rõ để k
 
 **Ước lượng (luồng chính, 02/12):** 5–6 giờ, khoảng $100–150.
 
+**Khi hết hạn mức (chủ dự án dặn 02/12 ~17h35):** mỗi thread push từng phần nhỏ và giữ mục "Đang dở" ở đầu file bàn giao
+của mình; luồng chính có lịch kiểm mỗi giờ (`trig_01G1bdZMSfWkwVVDhmfbciPo`) và lịch 20h02 ngày 02/12
+(`trig_0118gYpquEggsjW4HbuC9Bsh`) để cho các thread chạy tiếp từ mục đó và báo chủ dự án. Chủ dự án không phải vào thread con.
+
 | Bước | Thread | Nhánh | Trạng thái |
 | --- | --- | --- | --- |
 | I4 viết (thẻ kế hoạch: số đề xuất nổi rõ, sửa trên thẻ, lưu cho lần sau, plugin tự hiện thẻ, sàn 120) | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i4` (từ `full/nang-cap-i-tong-the` @ `2d1a6c3`) | Giao 02/12 17h25 |
