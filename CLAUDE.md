@@ -52,7 +52,7 @@ dự án gốc), `bo-cai/README.md`.
   - không phải hỏi: số kỹ thuật bên trong mà khách không thấy và không làm đổi kết quả (dung sai tính toán, thời gian
     chờ, số trong test). Các số này ghi trong bàn giao;
   - **khi cậu đã dặn "cứ triển khai, không hỏi lại" cho một chuỗi** (đợt F, dặn 25/11/2026; đợt F5 và đợt G, cậu chọn
-    "chạy liền như đợt F" 25/11 ~20h; đợt H, cậu chọn "chạy liền, số tiêu chuẩn hỏi trước" 26/11; đợt I, cậu chọn "chạy liền, duyệt ở báo cáo cuối" 02/12): không dừng chuỗi để
+    "chạy liền như đợt F" 25/11 ~20h; đợt H, cậu chọn "chạy liền, số tiêu chuẩn hỏi trước" 26/11; đợt I, cậu chọn "chạy liền, duyệt ở báo cáo cuối" 02/12, áp cả cho I4 + I5 chốt 02/12 ~17h20): không dừng chuỗi để
     hỏi. **Riêng đợt H:** số theo tiêu chuẩn kỹ thuật (thép, trắc dọc, ống…) vẫn gom thành danh sách gửi luồng chính hỏi
     cậu trước khi viết.
     Thread dùng số đề xuất, để mọi số ở một chỗ dễ đổi, và lập bảng "Con số chờ chủ dự án duyệt" trong bàn giao; luồng
@@ -108,7 +108,7 @@ dự án gốc), `bo-cai/README.md`.
   - đợt sau chỉ bắt đầu khi test & sửa của đợt trước báo xong, và xuất phát từ commit cuối của bước test đó;
   - **ngoại lệ (chủ dự án chốt 25/11/2026):** hai đợt đụng hai mảng khác nhau được chạy cùng lúc khi chủ dự án đồng ý
     cho đúng cặp đó (đợt F: F2 và F3 cùng xuất phát từ commit cuối của Test & sửa F1; đợt G, đồng ý 25/11 ~20h: G1 với
-    G2, G3 với G4; đợt H, đồng ý 26/11: H1 với H2, H3 với H4, H6 với H7; đợt I, đồng ý 02/12: I1 với I2). Mỗi đợt vẫn có thread con Test &
+    G2, G3 với G4; đợt H, đồng ý 26/11: H1 với H2, H3 với H4, H6 với H7; đợt I, đồng ý 02/12: I1 với I2, I4 với I5). Mỗi đợt vẫn có thread con Test &
     sửa riêng; xong cả hai thì thread của đợt kế tiếp gộp hai nhánh, gỡ chỗ chồng nhau, CI xanh rồi mới làm việc của
     mình. Thread chạy song song sửa file dùng chung càng ít càng tốt và viết phần thử tay vào file riêng của đợt;
   - tin giao việc **đầu tiên** của thread đợt (prompt lúc mở thread) ghi sẵn yêu cầu "viết xong thì tự mở thread con
@@ -298,6 +298,9 @@ dự án gốc), `bo-cai/README.md`.
 | Test tổng thể đợt I | `session_01D56HmFAo4dZ7c8sbeNB9eh` (chính là thread Nâng cấp đợt F1) | Giao 02/12 13h10 (bước 0), bắt đầu 13h39: nhánh `full/nang-cap-i-tong-the` (từ `full/nang-cap-i3-test`, gộp tài liệu luồng chính): rà chéo I1 → I3 cùng phần cũ, đo token, khối "Đợt I" trong `docs/checklist-tong-the.md`, `docs/dot-i-cho-duyet.md`; ≤ 2 lượt CI. Giữ nhánh tích hợp đợt I. Bàn giao: `docs/ban-giao/test-tong-the-dot-i.md` |
 | Kiểm tra độc lập đợt I | `session_01D56HmJ9prJxf9oXg6NcyLF` | Mở 02/12 13h39 từ `full/nang-cap-i3-test` @ `9776927` (song song test tổng thể): rà sâu I1 → I3 và chỗ giao với phần cũ, chỉ ghi lỗi (KTI-xx), không sửa, không commit / push / CI; gửi toàn văn báo cáo về luồng chính, luồng chính lưu vào `docs/ban-giao/kiem-tra-doc-lap-dot-i.md` và chuyển lỗi cho các thread sửa; sau đó soát lại. Xong 02/12 15h59: 40 lỗi KTI, 40 sửa đúng qua 3 lượt soát (~$31) |
 | Sửa lỗi KTI (sau kiểm tra độc lập đợt I) | Ba thread đã lưu được lên GitHub, giao 02/12 13h46 | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC`: lõi bộ chuẩn / nhập xuất / thẻ duyệt trên `full/nang-cap-i-sua-kti-c`. Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5`: kế hoạch thông số / macro trên `full/nang-cap-i-sua-kti-b`. Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh`: đọc tài liệu + tài liệu ngay trên `full/nang-cap-i-tong-the`, gộp, lượt sửa 2, CI. Chốt code `cfea555` (CI 46846218025 xanh; đầu nhánh `2d1a6c3` chỉ thêm tài liệu). Bàn giao: `docs/ban-giao/nang-cap-i-sua-kti-{a,b,c}.md` |
+| Nâng cấp đợt I4 (người viết) | `session_01D56HmFrL65iF9oJokvqXw5` (chính là thread Test & sửa đợt F1) | Giao 02/12 17h25: nhánh `full/nang-cap-i4` (từ `full/nang-cap-i-tong-the` @ `2d1a6c3`), chạy cùng lúc với I5: thẻ kế hoạch thông số (số đề xuất tô nổi, sửa ngay trên thẻ, ô tích lưu cho lần sau, plugin tự hiện thẻ khi Claude quên, sàn mặc định 120 mm); ≤ 2 lượt CI. Người rà: thread đợt F2. Thử tay: `docs/checklist-dot-i4.md`. Bàn giao: `docs/ban-giao/nang-cap-i4.md`. Kế hoạch: `docs/ke-hoach-nang-cap-lenh.md` mục "Đợt I4 + I5" |
+| Nâng cấp đợt I5 (người viết) | `session_01D56HmFAo4dZ7c8sbeNB9eh` (chính là thread Nâng cấp đợt F1) | Giao 02/12 17h25: nhánh `full/nang-cap-i5` (từ `2d1a6c3`), chạy cùng lúc với I4: file đính kèm hoặc cạnh bản vẽ thì đọc ngay, file ở chỗ khác hiện thẻ hỏi trước; ≤ 2 lượt CI. Sau đó gộp I4-test + I5-test vào nhánh tích hợp. Người rà: thread đợt F2. Thử tay: `docs/checklist-dot-i5.md`. Bàn giao: `docs/ban-giao/nang-cap-i5.md` |
+| Test & sửa đợt I4 + I5 (người rà) | `session_01D56HmFcYrzsme7GoBm8tNC` (chính là thread Nâng cấp đợt F2) | Giao 02/12 17h25 (bước 0, đọc trước); rà I5 trên `full/nang-cap-i5-test`, I4 trên `full/nang-cap-i4-test` khi từng đợt viết xong; mỗi nhánh ≤ 2 lượt CI. Bàn giao: `docs/ban-giao/nang-cap-i{4,5}-test.md` |
 | Kiểm tra độc lập đợt F | `session_01D56HmHz4EXXJceBgkmjcap` | Mở 25/11 19h45 từ `full/nang-cap-f-tong-the` @ `afdaa68`: agent mới test lại toàn bộ đợt F một lượt, chỉ ghi lỗi (KTF-xx), không sửa, không commit / push / CI; gửi toàn văn báo cáo về luồng chính, luồng chính lưu vào `docs/ban-giao/kiem-tra-doc-lap-dot-f.md` và chuyển lỗi cho thread giữ nhánh tích hợp đợt F; sau đó soát lại các lỗi đã sửa. **Đã đóng (lưu trữ) 26/11/2026.** |
 
 Link mở thread: `https://claude.ai/code/<session id>`.

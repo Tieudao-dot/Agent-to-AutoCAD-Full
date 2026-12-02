@@ -316,4 +316,33 @@ chính đưa. Nhóm 2 (tự cập nhật, thống kê mức dùng, bản dùng t
 | Kiểm tra độc lập | Thread mới `session_01D56HmJ9prJxf9oXg6NcyLF` | đọc `full/nang-cap-i3-test` @ `9776927` | **Xong 02/12 15h59:** 40 lỗi KTI (lượt 1: 35, 7 nặng; lỗi mới sau lượt sửa 1: 5), 40 sửa đúng; soát lại 3 lượt. Báo cáo: `docs/ban-giao/kiem-tra-doc-lap-dot-i.md`. Khoảng $31 |
 | Sửa lỗi KTI | Thread đợt F2 (`full/nang-cap-i-sua-kti-c` @ `8221bc0`), thread Test & sửa F1 (`full/nang-cap-i-sua-kti-b` @ `62d5502`), thread đợt F1 (đọc tài liệu + gộp + lượt sửa 2) | `full/nang-cap-i-tong-the` | **Chốt code `cfea555` 02/12 16h05** (đầu nhánh `2d1a6c3` chỉ thêm tài liệu): CI 46841332695 (`4cf42ee`) xanh; 46844690329 (`db5291c`) đỏ vì 1 test nhạy CRLF (lỗi test); 46846218025 (`cfea555`) xanh (`# fail 0`, lõi 1832, trợ lý 480). Bàn giao: `docs/ban-giao/nang-cap-i-sua-kti-{a,b,c}.md` |
 | Bộ cài thử bản 8 | Thread Bộ cài thử nội bộ `session_01D56HmEzAMRB7RXVJqoQPnD` | `full/ban-thu-noi-bo` | **Xong 02/12 16h17:** `01aa293` (gộp `cfea555`, bỏ hạn dùng), CI 46848852490 xanh (`# fail 0`, lõi 1840, trợ lý 480), artifact `AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4` (141,7 MB). Run 46846263556 (`173e48a`, nguồn `db5291c`) đỏ, không dùng. Link đã gửi thread Lưu trữ bộ cài |
-| Báo cáo | Luồng chính | `claude/inspiring-cray-58xsmt` | [`bao-cao-dot-i-02-12.md`](bao-cao-dot-i-02-12.md). **Chờ chủ dự án:** thử bản 8 (mục I-0), chốt 7 điểm ở mục 4b của báo cáo, duyệt con số trong `dot-i-cho-duyet.md` |
+| Báo cáo | Luồng chính | `claude/inspiring-cray-58xsmt` | [`bao-cao-dot-i-02-12.md`](bao-cao-dot-i-02-12.md). **Chờ chủ dự án:** thử bản 8 (mục I-0), duyệt con số trong `dot-i-cho-duyet.md`. 7 điểm ở mục 4b: điểm 1, 2, 3 đã chốt 02/12 ~17h20 (xem "Đợt I4 + I5" bên dưới); điểm 4–7 giữ như đang làm trừ khi chủ dự án nói khác |
+
+### Đợt I4 + I5: thẻ kế hoạch thông số sửa được + hỏi trước khi đọc file (chốt 02/12/2026 ~17h20)
+
+Chủ dự án xem lại 7 điểm của báo cáo đợt I, nói (nguyên văn): "Hiển thị con số đề xuất, khách có thể sửa lại và update. Mọi
+thông số mà Claude suggest cho khách hàng đều phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ", và bảo làm tiếp luôn
+(hạn mức tuần còn).
+
+**Đã chốt (02/12):**
+
+| Điểm | Chủ dự án chọn |
+| --- | --- |
+| Mức sửa số trên thẻ kế hoạch | Sửa ngay trên thẻ + ô tích "dùng số này cho các lần sau" (thành mặc định riêng của khách) |
+| Claude quên đưa thẻ | Plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ. Bỏ qua khi khách đưa đủ số, lệnh chỉ đọc, phát lại macro, ô ⚙ tắt |
+| Plugin đọc file ở đâu | File đính kèm hoặc cạnh bản vẽ thì đọc ngay; chỗ khác hiện thẻ hỏi trước |
+| Cách chạy | I4 và I5 viết cùng lúc; chạy liền, số và lựa chọn nhỏ duyệt ở báo cáo cuối; có rà chéo và kiểm tra độc lập bằng agent mới trước khi build bản 9 |
+
+**Số chờ duyệt:** sàn dày mặc định 120 mm cho cả skill và lệnh (trước: lệnh để trống ra 150). Luồng chính đề xuất, chủ dự
+án chưa nói khác.
+
+**Ước lượng (luồng chính, 02/12):** 5–6 giờ, khoảng $100–150.
+
+| Bước | Thread | Nhánh | Trạng thái |
+| --- | --- | --- | --- |
+| I4 viết (thẻ kế hoạch: số đề xuất nổi rõ, sửa trên thẻ, lưu cho lần sau, plugin tự hiện thẻ, sàn 120) | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i4` (từ `full/nang-cap-i-tong-the` @ `2d1a6c3`) | Giao 02/12 17h25 |
+| I5 viết (hỏi trước khi đọc tài liệu ở thư mục khác) | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i5` (từ `2d1a6c3`) | Giao 02/12 17h25 |
+| I5 rà, I4 rà | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i5-test`, `full/nang-cap-i4-test` | Bước 0 (đọc trước) từ 17h25; rà khi từng đợt viết xong |
+| Gộp + CI | Thread đợt F1 | `full/nang-cap-i-tong-the` | Chờ |
+| Kiểm tra độc lập (agent mới) → sửa / soát | Thread mới | | Chờ |
+| Bộ cài thử bản 9 → báo cáo | Thread Bộ cài thử nội bộ, luồng chính | `full/ban-thu-noi-bo` | Chờ (chỉ giao build sau khi CI commit nguồn xanh) |

@@ -78,6 +78,15 @@ cột "Đang làm".
 | 6 | Hai ô trong ⚙ | "Kế hoạch trước việc lớn" (đã có) và "Luôn hỏi kế hoạch thông số" (mới, bật sẵn) độc lập nhau. Tắt ô mới: không có thẻ, Claude vẫn kể số + nguồn | Gộp thành một ô |
 | 7 | Giới hạn cứng | Số ngoài khoảng từ nửa cận dưới đến gấp đôi cận trên của khoảng hợp lý thì thẻ không cho lưu | Rộng hơn hoặc hẹp hơn |
 
+**Cập nhật 02/12 ~17h20, cậu đã chốt ba điểm (đang làm ở đợt I4 + I5, sẽ có trong bản 9):**
+
+- Điểm 1: Claude quên đưa kế hoạch thì plugin tự hiện thẻ, khách duyệt hoặc sửa xong mới vẽ.
+- Điểm 2: cậu yêu cầu mọi số Claude đề xuất phải hiện rõ là đề xuất và khách sửa được; chọn "sửa ngay trên thẻ + lưu cho
+  lần sau". Số đề xuất cho sàn tớ để 120 mm ở cả hai chỗ, chờ cậu duyệt.
+- Điểm 3: file đính kèm hoặc nằm cạnh bản vẽ thì đọc ngay; file ở chỗ khác hiện thẻ hỏi trước.
+
+Điểm 4–7 giữ theo cột "Đang làm" trừ khi cậu nói khác.
+
 ### 4c. Con số chờ cậu duyệt
 
 `docs/dot-i-cho-duyet.md` (nhánh tích hợp) có test giữ bảng khớp code:
