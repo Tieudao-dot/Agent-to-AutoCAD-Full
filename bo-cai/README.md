@@ -2,8 +2,8 @@
 
 > **Nhánh `full/ban-thu-noi-bo` = BẢN THỬ NỘI BỘ** (chỉ chủ dự án dùng, không gửi cho ai, không bao giờ gộp vào nhánh
 > khác): bộ cài `AgentToAutoCADFull-ThuNoiBo-Setup.exe` lấy ở mục Artifacts của lượt CI, không kích hoạt, gói Full,
-> không tự cập nhật, **từ bản 8 không hết hạn** (nên tuyệt đối không gửi ra ngoài). Bản mới nhất: **bản 8**
-> (`AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4`, đợt F + G + H + I; cài đè lên bản cũ, skill tự thay). Cách tải và cài:
+> không tự cập nhật, **từ bản 8 không hết hạn** (nên tuyệt đối không gửi ra ngoài). Bản mới nhất: **bản 9**
+> (`AgentToAutoCADFull-ThuNoiBo-nang-cap-9-0.9.4`, đợt F + G + H + I, gồm I4 + I5; cài đè lên bản cũ, skill tự thay). Cách tải và cài:
 > [`../docs/ban-giao/ban-thu-noi-bo.md`](../docs/ban-giao/ban-thu-noi-bo.md).
 
 > **Bản Agent to AutoCAD Full chưa có bộ cài riêng.** Các link tải bên dưới vẫn là bộ cài ClaudeCAD của dự án gốc

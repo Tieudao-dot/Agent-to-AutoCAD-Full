@@ -20,7 +20,7 @@ namespace ClaudeCAD.Core.Tests
         [Fact]
         public void Label_and_messages_read_as_decided()
         {
-            Assert.Equal("Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8", InternalBuild.Label);
+            Assert.Equal("Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 9", InternalBuild.Label);
             Assert.StartsWith("Agent to AutoCAD Full", InternalBuild.Label);
             Assert.Contains("BẢN THỬ NỘI BỘ", InternalBuild.Label);
         }
@@ -59,7 +59,7 @@ namespace ClaudeCAD.Core.Tests
             var iss = Src("installer", "ClaudeCAD.iss");
             Assert.DoesNotContain("10/12/2026", iss);
             Assert.DoesNotContain("11/12/2026", iss);
-            Assert.Contains("vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 8", iss);
+            Assert.Contains("vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 9", iss);
             Assert.Contains("- Không có hạn dùng.%n", iss);
             Assert.Contains("- No expiry date.%n", iss);
             Assert.Contains("vietnamese.BtnbMsg01=Bản thử nội bộ không cần kích hoạt và không có hạn dùng.", iss);

@@ -16,7 +16,7 @@ namespace ClaudeCAD.Plugin.Core
     public static class InternalBuild
     {
         /// <summary>The name people see everywhere in this build (palette title, ⚙, self-test, Windows app list).</summary>
-        public const string Label = "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8";
+        public const string Label = "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 9";
 
         /// <summary>The line on the ⚙ / self-test "Kích hoạt" row.</summary>
         public const string StatusText = "bản thử nội bộ — bỏ qua kích hoạt, gói Full, không có hạn dùng";

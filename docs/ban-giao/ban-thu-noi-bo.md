@@ -6,11 +6,15 @@
 
 *13/11/2026 · thread "Bộ cài thử nội bộ" · xuất phát từ `full/test-tong-the` @ `19944df`. Chủ dự án chốt 13/11/2026.*
 
-> **Bản mới nhất (02/12/2026): bản 8, `AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4`** (mục "Bản 8" ngay dưới). Đủ
+> **Bản mới nhất (02/12/2026): bản 9, `AgentToAutoCADFull-ThuNoiBo-nang-cap-9-0.9.4`** (mục "Bản 9" ngay dưới). Như
+> bản 8, thêm **đợt I4 + I5** (thẻ kế hoạch thông số sửa được, lưu cho lần sau, plugin tự hiện thẻ; hỏi trước khi đọc
+> tài liệu ở thư mục khác). **Không hết hạn**, không kích hoạt: chỉ dùng nội bộ. Cài đè lên bản 8 / 7 là được.
+>
+> **Bản 8 (02/12/2026), `AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4`** (mục "Bản 8" ngay dưới). Đủ
 > đợt F + G + H + **đợt I** (học số từ tài liệu công ty, kế hoạch thông số có nguồn). **Từ bản 8 bộ cài thử không hết
 > hạn.** Cài đè lên bản 7 / 6 là được. Bản 3 → 7 bỏ.
 >
-> **⚠ Bản 8 không hết hạn và bỏ qua kích hoạt: chỉ dùng nội bộ, không gửi ra ngoài.** Ai có file cài là dùng được
+> **⚠ Từ bản 8, bộ cài thử không hết hạn và bỏ qua kích hoạt: chỉ dùng nội bộ, không gửi ra ngoài.** Ai có file cài là dùng được
 > mãi, không khóa được từ xa.
 >
 > **Bản 7 (27/11/2026), `AgentToAutoCADFull-ThuNoiBo-nang-cap-7-0.9.4`** (mục "Bản 7" ngay dưới; hết hạn 10/12/2026). Đủ
@@ -41,6 +45,36 @@
 > - file còn bị giữ thì bảo khởi động lại máy rồi chạy lại.
 >
 > Các bộ cài cũ (`…-0.9.4` lượt #16, `…-nang-cap-0.9.4` lượt #32): **đừng dùng nữa**.
+
+## Bản 9 (02/12/2026): thêm đợt I4 + I5, không hết hạn
+
+> **⚠ Cảnh báo:** bản này **không hết hạn và bỏ qua kích hoạt**, nên chỉ dùng nội bộ, **không gửi ra ngoài**.
+
+**Gồm gì mới so với bản 8.** Gộp `full/nang-cap-i-tong-the` @ `3870526` (code chốt `e27ceab`, CI nguồn 46908352329 xanh;
+kiểm tra độc lập: 24/24 lỗi KTJ sửa đúng, "đạt, có thể build"), không xung đột:
+- **I4:** thẻ kế hoạch thông số sửa số được ngay trên thẻ, lưu số đã sửa cho lần sau, plugin tự hiện thẻ khi Claude quên;
+  sàn mặc định 120; chiều cao tầng riêng;
+- **I5:** hỏi trước khi đọc tài liệu ở thư mục khác.
+
+Thiết lập bản thử giữ như bản 8: bỏ qua kích hoạt, gói Full, **không hết hạn**, không tự cập nhật, CI không phát hành.
+Tên bản: **"Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 9"**.
+
+**Tải.** Mục "Bản 9 — lượt CI" ngay dưới.
+
+### Bản 9 › Cài và thử gì trước
+
+- Cài đè như bản 8 (đóng AutoCAD, chạy `AgentToAutoCADFull-ThuNoiBo-Setup.exe`, chọn ngôn ngữ, Next tới hết); thanh trên
+  cùng khung chat ghi "… nâng cấp 9"; bấm **Chat mới** một lần.
+- Theo `docs/checklist-tong-the.md`: khối **I-4** (I4-A sửa số trên thẻ, I4-B lưu cho lần sau, I4-C plugin tự hiện
+  thẻ, I4-D sàn mặc định; ~25 phút), **I-5** (hỏi trước khi đọc file ở thư mục khác; ~10 phút), **I-X2** (chéo I4 × I5;
+  ~5 phút). Chưa thử bản 8 thì làm thêm I-0.
+
+### Bản 9 › Kỹ thuật
+
+- Gộp không xung đột. Đổi nhãn "nâng cấp 8" → "nâng cấp 9" (`Core/InternalBuild.cs`, `installer/ClaudeCAD.iss`, test),
+  artifact `…-nang-cap-9-…`.
+- Test tại máy: lõi **1963/1963** (1955 + 8 test bản thử), trợ lý **482/482**, build 3 target xanh.
+- Chưa kiểm được: chưa chạy trên Windows / AutoCAD thật.
 
 ## Bản 8 (02/12/2026): đợt F + G + H + I, không hết hạn
 

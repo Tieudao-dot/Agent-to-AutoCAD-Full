@@ -12,7 +12,7 @@
 ; sent anywhere, plan Full, no expiry date from bản 8 (the plugin is built with BAN_THU_NOI_BO). Same AppId / folders.
 #define BanThuNoiBo
 #ifdef BanThuNoiBo
-  #define AppDisplayName "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8"
+  #define AppDisplayName "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 9"
 #else
 #define AppDisplayName "Agent to AutoCAD Full"
 #endif
@@ -124,8 +124,8 @@ Filename: "{#ClaudeExe}"; Parameters: "auth login --claudeai"; Description: "{cm
 
 [Messages]
 #ifdef BanThuNoiBo
-vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 8: đợt F + G + H + I), chỉ dành cho chủ dự án, không gửi cho ai.%n%n- Không cần kích hoạt, mở sẵn đủ 2D + 3D (gói Full).%n- Không có hạn dùng.%n- Không tự cập nhật.%n- Nếu máy đang có ClaudeCAD, bản này sẽ thay nó (giữ lịch sử chat, cài đặt và đăng nhập Claude). Bộ cài chính thức sau này cài đè lên được.%n%nBấm Next để cài tiếp.
-english.WelcomeLabel2=THIS IS AN INTERNAL TEST BUILD (upgrade 8: rounds F + G + H + I), for the project owner only, do not share it.%n%n- No activation needed, 2D + 3D open (Full plan).%n- No expiry date.%n- No automatic update.%n- If this PC has ClaudeCAD, this build replaces it (chats, settings and the Claude sign-in are kept). The official installer can later install over it.%n%nPress Next to continue.
+vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 9: đợt F + G + H + I), chỉ dành cho chủ dự án, không gửi cho ai.%n%n- Không cần kích hoạt, mở sẵn đủ 2D + 3D (gói Full).%n- Không có hạn dùng.%n- Không tự cập nhật.%n- Nếu máy đang có ClaudeCAD, bản này sẽ thay nó (giữ lịch sử chat, cài đặt và đăng nhập Claude). Bộ cài chính thức sau này cài đè lên được.%n%nBấm Next để cài tiếp.
+english.WelcomeLabel2=THIS IS AN INTERNAL TEST BUILD (upgrade 9: rounds F + G + H + I), for the project owner only, do not share it.%n%n- No activation needed, 2D + 3D open (Full plan).%n- No expiry date.%n- No automatic update.%n- If this PC has ClaudeCAD, this build replaces it (chats, settings and the Claude sign-in are kept). The official installer can later install over it.%n%nPress Next to continue.
 #endif
 ; TT-01: should a file still be in use while copying, the retry box is Vietnamese too
 vietnamese.AbortRetryIgnoreSelectAction=Chọn cách xử lý
