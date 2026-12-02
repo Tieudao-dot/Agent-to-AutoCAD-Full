@@ -5,7 +5,7 @@
 - **Người viết:** thread Test & sửa F1. Bàn giao người viết: `docs/ban-giao/nang-cap-i3.md`. Thử tay: `docs/checklist-dot-i3.md`.
 
 **Kết luận:** người viết đã xử lý đủ 15 điểm người rà gửi trước (bảng đối chiếu trong bàn giao người viết). Khi chưa chọn bộ, 41 số
-`arch.*` và mọi lệnh ra kết quả như trước: test số trước = sau của I2 / I3 vẫn xanh. Lượt rà sửa thêm 4 lỗi, mỗi lỗi có test; không lỗi
+`arch.*` và mọi lệnh ra kết quả như trước: test số trước = sau của I2 / I3 vẫn xanh. Lượt rà sửa thêm 4 lỗi, cộng 3 điểm thread Test tổng thể đợt I gửi qua luồng chính (§1b); mỗi lỗi có test; không lỗi
 nào làm đổi kết quả vẽ khi chưa chọn bộ.
 
 ## 1. Lỗi đã sửa
@@ -20,6 +20,18 @@ nào làm đổi kết quả vẽ khi chưa chọn bộ.
 Ngoài ra: tên bộ đưa vào ghi chú `kept_block` của `insert_library_block` giờ đi qua `ParamPlan.Clean`, cắt ở 60 ký tự, bỏ xuống dòng / ký tự
 điều khiển, như các chỗ khác.
 
+## 1b. Ba điểm từ thread Test tổng thể đợt I
+
+| # | Điểm | Sửa | Test (`NangCapI3Tests`) |
+| --- | --- | --- | --- |
+| I3T-05 | **Macro phát lại ra số khác lúc ghi.** Macro chỉ lưu tham số Claude truyền, số để trống thì lúc phát lại lấy theo bộ đang chọn. | Lúc ghi, mỗi lệnh có số trong danh mục lưu thêm `_numbers` (mã → số lệnh đã dùng, giống cách lưu `_ucs`). Lúc phát lại, lệnh đọc đúng các số đó (`CompanyNumbers.PinWith`), dù khách đã đổi bộ hay quay về mặc định. Kết quả ghi "theo bộ chuẩn \"số lúc ghi macro\"". Macro ghi trước bản này không có `_numbers` thì đọc theo bộ đang chọn như trước. | `A_macro_replays_the_numbers_it_was_recorded_with` |
+| I3T-06 | **Bảng kế hoạch là biến chung của cả máy.** Hai bản vẽ / hai đoạn chat có thể so `plan_mismatch` với thẻ của đoạn chat kia. | `ParamPlan` giữ bảng **theo đoạn chat** (khóa chat của bản vẽ). Mỗi tin khách gửi đặt đoạn chat hiện tại. Bảng còn hiệu lực cho tin trả lời ngay sau thẻ (nút "Làm theo kế hoạch", câu đồng ý gõ tay, số cần sửa); tin tiếp theo không phải nút thì bỏ (yêu cầu mới). Chat mới / Bỏ thì xóa. Trợ lý vẫn bỏ `plan_mismatch` ở lượt chưa duyệt (I3T-02). Bản trước chỉ xóa bảng khi đổi bản vẽ, không xóa khi **Chat mới**: nay sửa cả chỗ này. | `A_plan_card_belongs_to_its_chat_and_a_new_request_drops_it` |
+| I3T-07 | **Block cửa "-TV".** Bộ có tường 200 làm cửa sổ cỡ mặc định mang tên ngắn `CUA-SO-1200` (theo tường của bộ), trùng tên block 220 có sẵn nên ra `CUA-SO-1200-TV`. Bảng thống kê / dự toán vì thế có tên lạ, khách khó hiểu. | Tên ngắn chỉ dùng khi tường bằng **tường mặc định của plugin** (220). Tường khác thì tên có cỡ: `CUA-SO-1200x200`. Block cũ trong bản vẽ giữ nguyên, không định nghĩa lại; block mới có tên nói rõ cỡ; `build_3d_from_plan` vẫn nhận (tên bắt đầu `CUA-SO`). Hậu tố "-TV" chỉ còn cho trường hợp cũ (đợt F): block **của khách** cùng tên khác cỡ, hoặc bản vẽ đơn vị khác. Khi đó kết quả lệnh có `kept_block` để Claude báo khách. | `A_standard_with_other_walls_names_its_window_blocks_by_size_not_with_a_tv_twin` |
+
+**Chờ chủ dự án duyệt (I3T-07):** khách thấy trong bảng thống kê block / dự toán hai dòng `CUA-SO-1200` (block cũ, tường 220) và
+`CUA-SO-1200x200` (sau khi đổi bộ). Đề xuất giữ vậy: không sửa block đã có, mỗi cỡ một dòng đúng thực tế. Cách khác là định nghĩa lại
+block cũ theo bộ mới, nhưng như thế đổi luôn các cửa đã vẽ, không đảo ngược được, nên không đề xuất.
+
 ## 2. Thử phá theo gợi ý luồng chính
 
 | Thử | Kết quả |
@@ -29,7 +41,9 @@ Ngoài ra: tên bộ đưa vào ghi chú `kept_block` của `insert_library_bloc
 | Duyệt xong đổi bộ rồi mới vẽ | `plan_mismatch` nêu số kế hoạch và số lệnh dùng (test người viết). Lượt chưa duyệt thì bỏ so sánh (I3T-02) |
 | Ô ⚙ "Luôn hỏi kế hoạch thông số" tắt | Không có dòng nhắc, Claude vẫn nêu số + nguồn. Thẻ xác nhận xóa / sửa nhiều đối tượng vẫn hiện (test người viết). Hai ô ⚙ độc lập |
 | Gói 2D / 3D | `parameter_plan` từ chối lệnh ngoài gói. Thẻ kế hoạch không tra số ngoài gói (I3T-04) |
-| Chat mới | Quên bảng kế hoạch và tin khách gõ (I3T-03). Phiên trợ lý mới nên không còn trạng thái duyệt |
+| Chat mới | Quên bảng kế hoạch (I3T-06) và tin khách gõ (I3T-03). Phiên trợ lý mới nên không còn trạng thái duyệt |
+| Hai bản vẽ, hai đoạn chat | Mỗi đoạn chat một bảng, không so chéo (I3T-06) |
+| Ghi macro với bộ ABC, chọn bộ khác rồi phát lại | Vẽ lại đúng số lúc ghi (I3T-05) |
 
 ## 3. Đã soát, không sửa
 
@@ -44,9 +58,17 @@ Ngoài ra: tên bộ đưa vào ghi chú `kept_block` của `insert_library_bloc
 - Token: theo bàn giao người viết, ≈ +320 token prompt, ≈ +180 token schema `propose_plan`; `parameter_plan` nạp khi cần.
   Lượt rà không thêm chữ vào prompt.
 
+## 3b. Quyết định tự chọn
+
+- I3T-05: lưu số đã dùng vào từng lệnh của macro, không chỉ báo khác. Lý do: lời hứa của macro là vẽ lại đúng như đã lưu; cách này rẻ
+  (vài chục số mỗi lệnh), đổi lại được, và cùng kiểu với `_ucs` đã có.
+- I3T-06: bảng giữ một lượt trả lời sau thẻ, không cần biết câu gõ có phải câu đồng ý không. Trợ lý là nơi quyết lượt nào được
+  duyệt, nên plugin không lặp lại luật đồng ý gõ tay.
+- I3T-07: đặt tên theo cỡ thay vì định nghĩa lại block cũ (xem trên).
+
 ## 4. Test
 
-- Lõi: 1780/1780 (thêm 3 test I3T). Trợ lý: 479, `# fail 0` (thêm 1 test). Build net48 / net8.0-windows / net10.0-windows: 0 lỗi.
+- Lõi: 1783/1783 (thêm 6 test I3T). Trợ lý: 479, `# fail 0` (thêm 1 test). Build net48 / net8.0-windows / net10.0-windows: 0 lỗi.
 - CI: xem báo cáo (số run).
 
 ## 5. Chưa kiểm

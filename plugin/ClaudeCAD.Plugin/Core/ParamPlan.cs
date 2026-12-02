@@ -163,7 +163,35 @@ namespace ClaudeCAD.Plugin.Core
         // ------------------------------------------------------------ the last plan shown and the numbers a tool then used
 
         private static readonly object _lock = new object();
-        private static Dictionary<string, (double value, string shown)> _plan = new Dictionary<string, (double, string)>(StringComparer.Ordinal);
+        // Test & sửa I3: one plan per chat (a chat = a drawing's conversation), so a call in one drawing is never compared with the
+        // card of another; "fresh" = shown and not yet answered: the next message keeps it (the button, a typed yes or the changes),
+        // any later message that is not the button drops it (a new request)
+        private sealed class PlanState { public Dictionary<string, (double value, string shown)> Rows; public bool Fresh; }
+        private static readonly Dictionary<string, PlanState> _plans = new Dictionary<string, PlanState>(StringComparer.Ordinal);
+        private static string _chat = "";
+
+        /// <summary>The chat whose turn runs now (the palette sets it with each message).</summary>
+        public static void SetChat(string key) { lock (_lock) _chat = key ?? ""; }
+
+        /// <summary>
+        /// A message of the user in this chat: the plan card stays for the answer to it (the "Làm theo kế hoạch" button, a typed yes, the
+        /// numbers to change) and is dropped by any later message that is not the button (a new request).
+        /// </summary>
+        public static void OnUserMessage(string key, bool approvedByButton)
+        {
+            lock (_lock)
+            {
+                _chat = key ?? "";
+                if (!_plans.TryGetValue(_chat, out var st)) return;
+                if (approvedByButton || st.Fresh) st.Fresh = false;
+                else _plans.Remove(_chat);
+            }
+        }
+
+        private static Dictionary<string, (double value, string shown)> CurrentPlan()
+        {
+            lock (_lock) return _plans.TryGetValue(_chat, out var st) ? st.Rows : new Dictionary<string, (double, string)>(StringComparer.Ordinal);
+        }
 
         private static double? FirstNumber(string s)
         {
@@ -180,10 +208,11 @@ namespace ClaudeCAD.Plugin.Core
                 var n = FirstNumber(r.Value);
                 if (r.Code.Length > 0 && n.HasValue && !d.ContainsKey(r.Code)) d[r.Code] = (n.Value, r.Value);
             }
-            lock (_lock) _plan = d;
+            lock (_lock) _plans[_chat] = new PlanState { Rows = d, Fresh = true };
         }
 
-        public static void ForgetPlan() { lock (_lock) _plan = new Dictionary<string, (double, string)>(StringComparer.Ordinal); }
+        /// <summary>Forgets the plan of the chat of this turn (or of the chat <paramref name="key"/>).</summary>
+        public static void ForgetPlan(string key = null) { lock (_lock) _plans.Remove(key ?? _chat); }
 
         /// <summary>
         /// The numbers this call uses that differ from the plan card (the user changed the standard meanwhile, or the call passes another
@@ -192,7 +221,7 @@ namespace ClaudeCAD.Plugin.Core
         public static List<string> Mismatch(string tool, IDictionary<string, object> call, bool english)
         {
             Dictionary<string, (double value, string shown)> plan;
-            lock (_lock) plan = _plan;
+            plan = CurrentPlan();
             var list = new List<string>();
             if (plan.Count == 0) return list;
             foreach (var r in For(tool, call, english))

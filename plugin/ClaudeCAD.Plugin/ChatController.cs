@@ -665,7 +665,7 @@ namespace ClaudeCAD.Plugin
             _chatGen++;
             _pendingConfirm = null;
             _pendingPlan = null;
-            ParamPlan.ForgetPlan(); // nâng cấp đợt I3: a new chat has no parameter plan
+            ParamPlan.SetChat(KeyFor(doc)); // Test & sửa I3: plans are kept per chat; this drawing's chat is the one compared now
             CompanyNumbers.ForgetUserMessages(); // Test & sửa I3: "the user said it" only from this chat's messages
             _transcriptDoc = doc;
             _transcript = _store.Load(KeyFor(doc), SafeDocName(doc));
@@ -867,6 +867,7 @@ namespace ClaudeCAD.Plugin
             Document doc = AcApp.DocumentManager.MdiActiveDocument;
             if (RefuseOnVersionTab(doc, m.Text)) return;
             if (doc != _transcriptDoc) LoadTranscriptFor(doc);
+            ParamPlan.OnUserMessage(KeyFor(doc), plan == "approved"); // Test & sửa I3: a new request drops an older plan card of this chat
 
             var payload = new Dictionary<string, object> { ["type"] = "user_message", ["text"] = m.Text };
             if (doc != null) payload["drawing"] = SafeDocName(doc);
@@ -1100,6 +1101,8 @@ namespace ClaudeCAD.Plugin
             _lastPayload = null; // "Thử lại" must not resend the old request into the new chat
             _lastUserEntry = null;
             _activationCardShown = false;
+            ParamPlan.ForgetPlan(KeyFor(_transcriptDoc)); // nâng cấp đợt I3 / Test & sửa I3: a new chat has no parameter plan
+            CompanyNumbers.ForgetUserMessages();
             try { History.Reset(_transcriptDoc, KeyFor(_transcriptDoc), DrawingPathOf(_transcriptDoc)); }
             catch (Exception ex) { Logger.Warn("snapshot reset failed: " + ex.Message); }
             if (_transcript != null)

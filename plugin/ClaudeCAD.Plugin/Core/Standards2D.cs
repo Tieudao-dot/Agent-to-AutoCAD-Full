@@ -740,7 +740,10 @@ namespace ClaudeCAD.Plugin.Core
             string W = w.ToString("0", CultureInfo.InvariantCulture), D = d.ToString("0", CultureInfo.InvariantCulture);
             if (!it.HasDepth) return $"{it.BlockPrefix}-{W}";
             // doors / windows keep the skill's short name at the default wall
-            if (it.Category == "cửa" && Math.Abs(d - it.Depth) < 0.5) return $"{it.BlockPrefix}-{W}";
+            // Test & sửa I3: "the default wall" is the plugin's fixed one (220), not the company standard's: a standard with walls of 200
+            // names its windows CUA-SO-1200x200, never the CUA-SO-1200 an older 220 block of the drawing already has (no "-TV" twin)
+            double plainDepth = it.DepthCode != null ? NumberCatalog.Get(it.DepthCode).Default : it.Depth;
+            if (it.Category == "cửa" && Math.Abs(d - plainDepth) < 0.5) return $"{it.BlockPrefix}-{W}";
             return $"{it.BlockPrefix}-{W}x{D}";
         }
 

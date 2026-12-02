@@ -294,6 +294,55 @@ namespace ClaudeCAD.Plugin.Core
             return new Restore(() => _pin = keep);
         }
 
+        // ------------------------------------------------------------ Test & sửa I3: macros replay the numbers they were recorded with
+
+        /// <summary>The key of a recorded macro call that keeps the numbers the call used (code → value).</summary>
+        public const string MacroKey = "_numbers";
+        /// <summary>The name a replayed call's numbers go under ("theo bộ chuẩn …" of its result).</summary>
+        public const string MacroStandardName = "số lúc ghi macro";
+
+        /// <summary>
+        /// The params a macro records for a call of a tool with catalog numbers: a copy with every number of the tool as the call used
+        /// it (the standard pinned for the call, else the default), so a replay draws the same even after the user picks another standard.
+        /// </summary>
+        public static Dictionary<string, object> ForMacro(string tool, Dictionary<string, object> p)
+        {
+            var items = NumberCatalog.Items.Where(i => i.Tools.Contains(tool)).ToList();
+            if (items.Count == 0) return p;
+            var copy = p == null ? new Dictionary<string, object>() : new Dictionary<string, object>(p);
+            copy[MacroKey] = items.ToDictionary(i => i.Code, i => (object)Value(i.Code), StringComparer.Ordinal);
+            return copy;
+        }
+
+        /// <summary>
+        /// Takes the recorded numbers out of a macro call's params: a standard holding them (null: an older macro, the call reads the standard
+        /// in use). Unknown codes are skipped; a number beyond the hard limits falls back to the default as everywhere.
+        /// </summary>
+        public static CompanyStandard TakeMacroNumbers(Dictionary<string, object> p)
+        {
+            if (p == null || !p.TryGetValue(MacroKey, out var v)) return null;
+            p.Remove(MacroKey);
+            if (!(v is IDictionary<string, object> d)) throw ToolException.Invalid($"'{MacroKey}' must be an object {{code: number}}.");
+            var s = new CompanyStandard { Name = MacroStandardName };
+            foreach (var kv in d)
+            {
+                var item = NumberCatalog.Find(kv.Key);
+                if (item == null || kv.Value == null) continue;
+                double x;
+                try { x = System.Convert.ToDouble(kv.Value, CultureInfo.InvariantCulture); } catch { continue; }
+                s.Numbers[item.Code] = new NumberValue { Value = x, Quote = MacroStandardName };
+            }
+            return s;
+        }
+
+        /// <summary>Like <see cref="Pin"/>, with the given standard (a macro call's recorded numbers).</summary>
+        public static IDisposable PinWith(CompanyStandard s)
+        {
+            var keep = _pin;
+            _pin = new Holder { Standard = s };
+            return new Restore(() => _pin = keep);
+        }
+
         // ------------------------------------------------------------ values
 
         /// <summary>The number in use for a code: the chosen standard's, else the plugin's default.</summary>

@@ -139,10 +139,12 @@ namespace ClaudeCAD.Plugin.Drawing
                 // nâng cấp đợt F1: a macro call carries the UCS it was recorded in ("world" for older macros)
                 var pd = paramsObj as Dictionary<string, object>;
                 UcsFrame fixedFrame = null;
-                if (pd != null && pd.ContainsKey(UcsLogic.MacroKey))
+                CompanyStandard macroNumbers = null;
+                if (pd != null && (pd.ContainsKey(UcsLogic.MacroKey) || pd.ContainsKey(CompanyNumbers.MacroKey)))
                 {
                     pd = new Dictionary<string, object>(pd);
                     fixedFrame = UcsLogic.TakeMacroFrame(pd);
+                    macroNumbers = CompanyNumbers.TakeMacroNumbers(pd); // Test & sửa I3: a macro call replays its recorded numbers
                 }
                 var p = new Params(tool, pd);
 
@@ -150,7 +152,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 // "theo bộ chuẩn …" note of the tools whose numbers it sets is made from that same standard
                 var result = await MainThread.InvokeAsync(() =>
                 {
-                    using (CompanyNumbers.Pin())
+                    using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : CompanyNumbers.Pin())
                         return DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool), tool, p, def.WritesFor(p)); // I3: numbers_used
                 }).ConfigureAwait(false);
                 Logger.Info($"tool {tool} ok in {sw.ElapsedMilliseconds} ms");
@@ -303,7 +305,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 if (writes && !viewOnly) _host.Undo.EnsureStarted(doc);
                 var ctx0 = new ToolContext(doc, null, writes, this);
                 var r0 = RunHandler(def, ctx0, p, _frame);
-                if (MacroLogic.ShouldRecord(def.Name, writes)) _host.RecordCall(def.Name, UcsLogic.ForMacro(p.Raw, _frame), r0);
+                if (MacroLogic.ShouldRecord(def.Name, writes)) _host.RecordCall(def.Name, CompanyNumbers.ForMacro(def.Name, UcsLogic.ForMacro(p.Raw, _frame)), r0);
                 return r0;
             }
 
@@ -319,7 +321,7 @@ namespace ClaudeCAD.Plugin.Drawing
             if (def.Name == "batch_execute")
                 foreach (var (t, bp, br) in _pendingRecords) _host.RecordCall(t, bp, br);
             else if (MacroLogic.ShouldRecord(def.Name, true))
-                _host.RecordCall(def.Name, UcsLogic.ForMacro(p.Raw, _frame), result);
+                _host.RecordCall(def.Name, CompanyNumbers.ForMacro(def.Name, UcsLogic.ForMacro(p.Raw, _frame)), result);
             _pendingRecords.Clear();
             return result;
         }
@@ -449,14 +451,17 @@ namespace ClaudeCAD.Plugin.Drawing
                         RequireParamsInPlan(tool, pobj);
                         // F1: a macro call of the batch carries its own UCS
                         var callFrame = _frame;
-                        if (pobj != null && pobj.ContainsKey(UcsLogic.MacroKey))
+                        CompanyStandard callNumbers = null;
+                        if (pobj != null && (pobj.ContainsKey(UcsLogic.MacroKey) || pobj.ContainsKey(CompanyNumbers.MacroKey)))
                         {
                             pobj = new Dictionary<string, object>(pobj);
-                            callFrame = UcsLogic.TakeMacroFrame(pobj);
+                            if (pobj.ContainsKey(UcsLogic.MacroKey)) callFrame = UcsLogic.TakeMacroFrame(pobj);
+                            callNumbers = CompanyNumbers.TakeMacroNumbers(pobj); // Test & sửa I3
                         }
                         var p = new Params(tool, pobj);
                         if (def.WritesFor(p) && !ctx.Writable) ctx.RequireWritable(tool);
 
+                        using (callNumbers != null ? CompanyNumbers.PinWith(callNumbers) : null)
                         using (var nested = ctx.Doc.TransactionManager.StartTransaction())
                         {
                             ctx.Tr = nested;
@@ -472,7 +477,7 @@ namespace ClaudeCAD.Plugin.Drawing
                                 ctx.ResetCache();
                             }
                             nested.Commit();
-                            if (MacroLogic.ShouldRecord(tool, def.WritesFor(p))) _pendingRecords.Add((tool, UcsLogic.ForMacro(p.Raw, callFrame), r));
+                            if (MacroLogic.ShouldRecord(tool, def.WritesFor(p))) _pendingRecords.Add((tool, CompanyNumbers.ForMacro(tool, UcsLogic.ForMacro(p.Raw, callFrame)), r));
                             results.Add(new Dictionary<string, object> { ["index"] = i, ["tool"] = tool, ["ok"] = true, ["result"] = r });
                         }
                     }

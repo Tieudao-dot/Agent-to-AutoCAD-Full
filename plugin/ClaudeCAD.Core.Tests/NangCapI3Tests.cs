@@ -399,7 +399,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("if (row.Code.Length > 0 && list.Any(x => x.Code == row.Code)) continue;", ctl); // one row per number
             Assert.Contains("rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps", ctl); // only the table when the step plan is off
             Assert.Contains("ParamPlan.NotePlan(rows)", ctl);
-            Assert.Contains("ParamPlan.ForgetPlan(); // nâng cấp đợt I3: a new chat", ctl);
+            Assert.Contains("ParamPlan.ForgetPlan(KeyFor(_transcriptDoc)); // nâng cấp đợt I3 / Test & sửa I3: a new chat", ctl);
             var tools = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "CompanyNumbersTools.cs");
             Assert.Contains("if (!PlanLogic.Allowed(plan, tool)) throw new ToolException(ErrorCodes.NotInPlan", tools);
             Assert.Contains("d[\"plan_mismatch\"]", tools);
@@ -454,6 +454,81 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("CompanyNumbers.ForgetUserMessages(); // Test & sửa I3", ctl);
             Assert.Contains("PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode))", ctl);
             Assert.Contains("ParamPlan.Clean(CompanyNumbers.Active.Name, 60)", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "Standards2DTools.cs"));
+        }
+
+        [Fact]
+        public void A_plan_card_belongs_to_its_chat_and_a_new_request_drops_it()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                try
+                {
+                    ParamPlan.OnUserMessage("A", false);
+                    ParamPlan.NotePlan(new[] { new ParamPlan.CardRow { Code = "arch.stair_riser", Value = "170 mm" } });
+                    // drawing B: its own chat, no plan: nothing compared with A's card
+                    ParamPlan.OnUserMessage("B", false);
+                    Assert.Empty(ParamPlan.Mismatch("build_stair", Call(), false));
+                    // back in A, the "Làm theo kế hoạch" button: compared
+                    ParamPlan.OnUserMessage("A", true);
+                    Assert.Single(ParamPlan.Mismatch("build_stair", Call(), false));
+                    // the next request in A (not the button): the card is dropped
+                    ParamPlan.OnUserMessage("A", false);
+                    Assert.Empty(ParamPlan.Mismatch("build_stair", Call(), false));
+                    // a typed answer right after a card keeps it for that turn
+                    ParamPlan.NotePlan(new[] { new ParamPlan.CardRow { Code = "arch.stair_riser", Value = "170 mm" } });
+                    ParamPlan.OnUserMessage("A", false);
+                    Assert.Single(ParamPlan.Mismatch("build_stair", Call(), false));
+                    // "Chat mới" of A
+                    ParamPlan.ForgetPlan("A");
+                    Assert.Empty(ParamPlan.Mismatch("build_stair", Call(), false));
+                }
+                finally { ParamPlan.ForgetPlan("A"); ParamPlan.ForgetPlan("B"); ParamPlan.SetChat(""); }
+            }
+        }
+
+        [Fact]
+        public void A_macro_replays_the_numbers_it_was_recorded_with()
+        {
+            Dictionary<string, object> recorded;
+            using (CompanyNumbers.Use(With(("arch.stair_riser", 170))))
+            using (CompanyNumbers.Pin())
+                recorded = CompanyNumbers.ForMacro("build_stair", Call(("width", 1200.0)));
+            var nums = (Dictionary<string, object>)recorded[CompanyNumbers.MacroKey];
+            Assert.Equal(170.0, nums["arch.stair_riser"]);
+            Assert.Equal(ArchNumbers.Defaults.StairTread, nums["arch.stair_tread"]);
+            Assert.Equal(1200.0, recorded["width"]);
+            Assert.Same(recorded, CompanyNumbers.ForMacro("zoom_extents", recorded)); // no numbers: unchanged
+            // replayed later with another standard chosen (or none): the recorded numbers are used
+            foreach (var now in new[] { null, With(("arch.stair_riser", 150)) })
+                using (CompanyNumbers.Use(now))
+                {
+                    var p = new Dictionary<string, object>(recorded);
+                    var s = CompanyNumbers.TakeMacroNumbers(p);
+                    Assert.False(p.ContainsKey(CompanyNumbers.MacroKey));
+                    using (CompanyNumbers.PinWith(s))
+                    {
+                        Assert.Equal(170, ArchNumbers.StairRiser);
+                        Assert.Equal(ArchNumbers.Defaults.StairTread, ArchNumbers.StairTread);
+                    }
+                }
+            // an older macro (no recorded numbers): the standard in use, as before
+            Assert.Null(CompanyNumbers.TakeMacroNumbers(Call(("width", 1200.0))));
+            var src = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
+            Assert.Equal(3, System.Text.RegularExpressions.Regex.Matches(src, @"CompanyNumbers\.ForMacro\(").Count);
+            Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(src, @"CompanyNumbers\.TakeMacroNumbers\(").Count);
+        }
+
+        [Fact]
+        public void A_standard_with_other_walls_names_its_window_blocks_by_size_not_with_a_tv_twin()
+        {
+            var win = LibraryBlocks.Require("cua_so");
+            using (CompanyNumbers.Use(null))
+                Assert.Equal("CUA-SO-1200", LibraryBlocks.BlockName(win, win.Width, win.Depth));
+            using (CompanyNumbers.Use(With(("arch.opening_wall_depth", 200))))
+            {
+                Assert.Equal("CUA-SO-1200x200", LibraryBlocks.BlockName(win, win.Width, win.Depth));
+                Assert.Equal("CUA-SO-1200", LibraryBlocks.BlockName(win, win.Width, 220));
+            }
         }
     }
 }
