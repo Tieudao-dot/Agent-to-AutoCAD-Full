@@ -258,5 +258,64 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal(3420, levels[1].BaseZ - levels[0].BaseZ);
             }
         }
+
+        // ------------------------------------------------------------ Sửa KTJ-20 (soát lại lượt 2): tên mục trước số
+
+        [Theory]
+        // the reviewer's mistakes: each sentence names one item, never its neighbour
+        [InlineData("cửa sổ cao 1500", "arch.window_height", 1500, "arch.window_width")]
+        [InlineData("cửa sổ cách sàn 900", "arch.window_sill", 900, "arch.slab_thickness arch.window_width arch.window_height")]
+        [InlineData("khe giữa hai vế 100", "arch.stair_gap", 100, "arch.stair_width")]
+        [InlineData("chiếu nghỉ dày 120", "arch.stair_waist", 120, "arch.stair_max_risers arch.slab_thickness")]
+        [InlineData("tường cao 3300", "arch.wall_height", 3300, "arch.opening_wall_depth arch.trace_wall_thickness arch.storey_height")]
+        // the ones it missed
+        [InlineData("cửa đi rộng 900", "arch.door_width", 900, "arch.door_height")]
+        [InlineData("cửa rộng 900", "arch.door_width", 900, "arch.door_height")]
+        [InlineData("cửa sổ rộng 1200", "arch.window_width", 1200, "arch.window_height arch.window_sill")]
+        [InlineData("bệ cửa 900", "arch.window_sill", 900, "arch.door_height arch.window_height")]
+        [InlineData("bậu cửa sổ 900", "arch.window_sill", 900, "arch.window_height")]
+        [InlineData("tầng 3600", "arch.storey_height", 3600, "arch.wall_height arch.slab_thickness")]
+        [InlineData("tầng 1 cao 3600", "arch.storey_height", 3600, "arch.wall_height")]
+        [InlineData("mái dày 120", "arch.roof_flat_thickness", 120, "arch.roof_slope arch.slab_thickness")]
+        [InlineData("mái dày 120", "arch.roof_sloped_thickness", 120, "arch.roof_overhang")]
+        [InlineData("mái dốc dày 120", "arch.roof_sloped_thickness", 120, "arch.roof_slope")]
+        [InlineData("dầm 220x400", "arch.beam_width", 220, "arch.beam_height")]
+        [InlineData("dầm 220x400", "arch.beam_height", 400, "arch.beam_width")]
+        [InlineData("khe 100", "arch.stair_gap", 100, "arch.stair_width arch.stair_riser")]
+        [InlineData("cửa sổ rộng 1200 cao 1500", "arch.window_height", 1500, "arch.window_width")]
+        // English, whatever the interface language
+        [InlineData("riser 170", "arch.stair_riser", 170, "arch.stair_tread")]
+        [InlineData("tread 280", "arch.stair_tread", 280, "arch.stair_riser")]
+        [InlineData("wall height 3300", "arch.wall_height", 3300, "arch.storey_height")]
+        [InlineData("slab 150", "arch.slab_thickness", 150, "arch.roof_flat_thickness")]
+        [InlineData("storey height 3420", "arch.storey_height", 3420, "arch.wall_height")]
+        [InlineData("stair width 1200", "arch.stair_width", 1200, "arch.stair_tread arch.stair_gap")]
+        [InlineData("window sill 900", "arch.window_sill", 900, "arch.window_height")]
+        [InlineData("beam 220x400", "arch.beam_height", 400, "arch.beam_width")]
+        public void KTJ20_a_sentence_gives_its_own_item_and_never_the_neighbour(string said, string code, double v, string notCodes)
+        {
+            Assert.True(Gave(said, code, v), said + " → " + code);
+            foreach (var other in notCodes.Split(' '))
+                Assert.False(Gave(said, other, v), said + " must not give " + other);
+        }
+
+        [Fact]
+        public void KTJ20_ambiguous_words_do_not_count_and_the_hint_keywords_are_no_name()
+        {
+            // "chiếu nghỉ" / "cửa sổ" / "sàn" alone were document-search keywords: not a name of the waist / window width / slab
+            Assert.False(Gave("chiếu nghỉ rộng 1200", "arch.stair_waist", 1200));
+            Assert.False(Gave("chiếu nghỉ rộng 1200", "arch.stair_max_risers", 1200));
+            Assert.False(Gave("cửa sổ 1200", "arch.window_width", 1200));
+            Assert.False(Gave("tường 220", "arch.opening_wall_depth", 220));
+            // both items named by the same words: neither counts
+            Assert.False(Gave("bậu cửa sổ cao 900", "arch.window_height", 900));
+            // a count does not cut the words; a size does
+            Assert.False(Gave("cửa sổ cao 1500 rộng 1200", "arch.window_width", 1500));
+            Assert.True(Gave("cửa sổ cao 1500 rộng 1200", "arch.window_width", 1200)); // the same "cửa sổ"
+            Assert.True(Gave("bậc cao 150 rộng 280", "arch.stair_tread", 280));
+            Assert.False(Gave("bậc cao 150 rộng 280", "arch.stair_riser", 280));
+            Assert.Equal(0, Src("plugin", "ClaudeCAD.Plugin", "Core", "ParamPlanI4.cs").Split('\n').Count(l => l.Contains("item.Hint") && !l.TrimStart().StartsWith("//")));
+            ParamPlan.ForgetTexts();
+        }
     }
 }
