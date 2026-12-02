@@ -3,6 +3,13 @@
 *Người viết: thread Test & sửa đợt F1 (`session_01D56HmFrL65iF9oJokvqXw5`). Nhánh `full/nang-cap-i4`, tách từ `full/nang-cap-i-tong-the`
 @ `2d1a6c3`. Người rà: thread đợt F2. Chạy cùng lúc với I5. Thử tay: `docs/checklist-dot-i4.md`.*
 
+## Đang dở (cập nhật mỗi lần push)
+
+- A–E đã viết, commit 1976cea; CI lượt 1 run 46862767933 đang chạy trên 1976cea.
+- Đang làm: 11 điểm của người rà (tin 02/12 ~17h20): 2 (macro không bị thẻ ghim), 4 (số "khách đưa" phải có trong tin khách),
+  7 (test ô nhập), 8 (thẻ của bản vẽ khác không có hiệu lực).
+- Bước kế: test lõi + trợ lý + build 3 target, push, CI lượt 2 (lượt cuối), báo cáo.
+
 **Lời chủ dự án (02/12):** "Hiển thị con số đề xuất, khách có thể sửa lại và update. Mọi thông số mà Claude suggest cho khách hàng đều
 phải nhấn rõ để khác có thể tùy chỉnh theo cá nhân họ".
 
