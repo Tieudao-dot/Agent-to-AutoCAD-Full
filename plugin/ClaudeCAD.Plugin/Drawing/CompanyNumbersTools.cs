@@ -130,6 +130,10 @@ namespace ClaudeCAD.Plugin.Drawing
                     };
                     int hidden = s == null ? 0 : s.Numbers.Keys.Count(k => NumberCatalog.Find(k) is NumberItem i && !NumberCatalog.Visible(i, plan));
                     if (hidden > 0) r["not_shown"] = $"{hidden} numbers of tools outside this machine's plan are kept in the standard but not shown.";
+                    // Sửa KTI phần I1: numbers imported where their tools were not on the machine / in the work mode: never used until reviewed
+                    int pend = s == null ? 0 : s.Numbers.Count(kv => kv.Value.Pending && NumberCatalog.Find(kv.Key) is NumberItem pi && NumberCatalog.Visible(pi, plan));
+                    if (pend > 0) r["pending"] = $"{pend} imported numbers of this machine's tools were never reviewed (imported in another work mode / plan): they are NOT used. " +
+                        "Offer the user company_numbers {action: review_pending, name} to see them on a review card.";
                     return r;
                 }
                 case "export":
@@ -157,11 +161,29 @@ namespace ClaudeCAD.Plugin.Drawing
                     var existing = CompanyStandardLogic.Load(root, asName, tool);
                     if (existing == null) { var room = CompanyStandardLogic.RoomRefusal(root, asName); if (room != null) throw ToolException.Invalid(room); }
                     draft.NewStandard = existing == null;
-                    if (draft.Rows.Count == 0 && !imported.HasDrawingPart)
+                    if (draft.Rows.Count == 0 && !imported.HasDrawingPart && draft.PendingCount == 0)
                         throw ToolException.Invalid($"{tool}: nothing to import for this machine ({string.Join("; ", rejected.Take(5))}).");
-                    return ShowCard(draft, rejected, existing != null
-                        ? $"The standard '{existing.Name}' exists: saving puts the file's layers / styles in place of its own and the ticked numbers over its numbers."
-                        : null);
+                    // Sửa KTI phần I1: the card says what happens to the standard's own layers / styles / title blocks
+                    CompanyNumbers.MarkImport(draft, existing, imported);
+                    var notes = new List<string>();
+                    if (draft.ReplacesDrawingPart) notes.Add($"The standard '{existing.Name}' exists: saving puts the file's layers / styles / title blocks in place of its own (the card says so).");
+                    else if (draft.KeepsDrawingPart) notes.Add($"The file has numbers only: the layers / styles / title blocks of '{existing.Name}' are kept.");
+                    if (existing != null) notes.Add("The ticked numbers go over the standard's numbers.");
+                    if (draft.PendingCount > 0) notes.Add($"{draft.PendingCount} numbers of tools outside this machine's plan / work mode are kept unreviewed and NOT used until shown on a card where those tools exist (review_pending): tell the user.");
+                    return ShowCard(draft, rejected, notes.Count > 0 ? string.Join(" ", notes) : null);
+                }
+                case "review_pending":
+                {
+                    // Sửa KTI phần I1: the pending numbers this machine / work mode has the tools of, on a review card
+                    var s = string.IsNullOrWhiteSpace(p.Str("name")) ? CompanyNumbers.Active : CompanyStandardLogic.Require(root, p.Str("name"), tool);
+                    if (s == null) throw ToolException.Invalid($"{tool}: give the name of the standard (none is in use).");
+                    var rejected = new List<string>();
+                    var draft = CompanyNumbers.PendingReview(s, plan, rejected);
+                    if (draft.Rows.Count == 0)
+                        throw ToolException.Invalid($"{tool}: '{s.Name}' has no unreviewed numbers of this machine's tools" +
+                            (draft.PendingCount > 0 ? $" ({draft.PendingCount} belong to tools outside this plan / work mode: switch the work mode to show them)." : "."));
+                    draft.PendingCount = 0; // the ones left are already pending in the standard
+                    return ShowCard(draft, new List<string>(), "Numbers imported earlier for tools this machine did not have in that work mode; none is used until the user presses Lưu.");
                 }
             }
             return null;

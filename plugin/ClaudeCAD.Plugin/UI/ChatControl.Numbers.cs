@@ -76,6 +76,25 @@ namespace ClaudeCAD.Plugin.UI
             var hint = MutedText(Tr("Tích dòng muốn nhận, sửa số nếu cần, rồi bấm Lưu. Chưa bấm Lưu thì chưa số nào được dùng."));
             hint.TextWrapping = TextWrapping.Wrap;
             stack.Children.Add(hint);
+            // Sửa KTI phần I1: what an import does to the standard's own layers / styles / title blocks, and the numbers left unreviewed
+            if (d.ReplacesDrawingPart)
+            {
+                var rep = new TextBlock { Text = Tr("Lưu sẽ thay layer / kiểu chữ / khung tên của bộ \"{0}\" bằng phần trong file.", d.Standard), TextWrapping = TextWrapping.Wrap, FontWeight = FontWeights.SemiBold };
+                Theme.Ref(rep, TextBlock.ForegroundProperty, Theme.ErrorFg);
+                stack.Children.Add(rep);
+            }
+            if (d.KeepsDrawingPart)
+            {
+                var keep = MutedText(Tr("File chỉ có số: layer / kiểu chữ / khung tên của bộ \"{0}\" giữ nguyên.", d.Standard));
+                keep.TextWrapping = TextWrapping.Wrap;
+                stack.Children.Add(keep);
+            }
+            if (d.PendingCount > 0)
+            {
+                var pend = MutedText(Tr("Còn {0} số của lệnh ngoài gói / chế độ đang dùng: giữ lại nhưng chưa áp, tới khi cậu duyệt ở chế độ có lệnh đó.", d.PendingCount));
+                pend.TextWrapping = TextWrapping.Wrap;
+                stack.Children.Add(pend);
+            }
 
             var controls = new List<(CompanyNumbers.ReviewRow row, CheckBox tick, ComboBox pick, TextBox value)>();
             foreach (var r in d.Rows)

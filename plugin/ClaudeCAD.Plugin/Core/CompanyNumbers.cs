@@ -109,6 +109,11 @@ namespace ClaudeCAD.Plugin.Core
         public string File = "", Page = "", Quote = "";
         public bool FromImage, EditedByUser;
         public string SavedAt = "";
+        /// <summary>
+        /// Sửa KTI phần I1: imported for tools this machine / work mode did not have, so the user never saw it on a card: kept, never used,
+        /// until a review card shows it where the tool exists and the user presses Lưu (company_numbers review_pending).
+        /// </summary>
+        public bool Pending;
     }
 
     /// <summary>Nâng cấp đợt I1 (for I3: "kế hoạch thông số + nguồn"): a number and where it comes from.</summary>
@@ -266,7 +271,7 @@ namespace ClaudeCAD.Plugin.Core
     {
         public const string Tool = "company_numbers";
         public const string ActiveFile = "active.json";
-        public static readonly string[] Actions = { "catalog", "read_document", "propose", "show", "use", "export", "import" };
+        public static readonly string[] Actions = { "catalog", "read_document", "propose", "show", "use", "export", "import", "review_pending" };
 
         private static CompanyStandard _active;
 
@@ -350,7 +355,7 @@ namespace ClaudeCAD.Plugin.Core
         {
             var item = NumberCatalog.Get(code);
             var a = Current;
-            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value)) return item.Integer ? Math.Round(v.Value) : v.Value;
+            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && InUse(item, v)) return item.Integer ? Math.Round(v.Value) : v.Value;
             return item.Default;
         }
 
@@ -360,12 +365,15 @@ namespace ClaudeCAD.Plugin.Core
         /// </summary>
         public static bool Usable(NumberItem item, double v) => item.WithinHardLimits(v);
 
+        /// <summary>Sửa KTI phần I1: a saved number the tools use: reviewed (not pending) and within the hard limits.</summary>
+        public static bool InUse(NumberItem item, NumberValue v) => v != null && !v.Pending && Usable(item, v.Value);
+
         /// <summary>For I3 ("kế hoạch thông số + nguồn"): the value and where it comes from.</summary>
         public static NumberSource Source(string code)
         {
             var item = NumberCatalog.Get(code);
             var a = Current;
-            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && Usable(item, v.Value))
+            if (a != null && a.Numbers.TryGetValue(item.Code, out var v) && InUse(item, v))
                 return new NumberSource
                 {
                     Code = item.Code, Unit = item.Unit, Value = item.Integer ? Math.Round(v.Value) : v.Value, Kind = "company_standard", Standard = a.Name,
@@ -379,7 +387,7 @@ namespace ClaudeCAD.Plugin.Core
         {
             var a = Current;
             if (a == null) return null;
-            var used = NumberCatalog.Items.Where(i => groups.Contains(i.Group) && a.Numbers.ContainsKey(i.Code) && Usable(i, a.Numbers[i.Code].Value)).ToList();
+            var used = NumberCatalog.Items.Where(i => groups.Contains(i.Group) && a.Numbers.ContainsKey(i.Code) && InUse(i, a.Numbers[i.Code])).ToList();
             if (used.Count == 0) return null;
             return $"Numbers from the company standard \"{a.Name}\" (bộ chuẩn công ty): " + string.Join("; ", used.Select(i => $"{i.NameVi} {Show(Value(i.Code), i.Unit)}")) +
                 ". Say so to the user (theo bộ chuẩn \"" + a.Name + "\").";
@@ -572,6 +580,12 @@ namespace ClaudeCAD.Plugin.Core
             /// <summary>Import: the drawing part of the imported standard (layers, styles…), saved with the numbers.</summary>
             public CompanyStandard Imported;
             public DateTime CreatedUtc = DateTime.UtcNow;
+            /// <summary>Sửa KTI phần I1 (import): numbers of tools outside the plan / work mode, kept unreviewed (pending), never used yet.</summary>
+            public int PendingCount;
+            /// <summary>Sửa KTI phần I1 (import over an existing standard): the file's layers / styles / title blocks will replace the standard's own.</summary>
+            public bool ReplacesDrawingPart;
+            /// <summary>Sửa KTI phần I1 (import over an existing standard): the file has no drawing part: the standard's own is kept.</summary>
+            public bool KeepsDrawingPart;
         }
 
         // ------------------------------------------------------------ Test & sửa I1: what the user typed in the chat
@@ -756,13 +770,18 @@ namespace ClaudeCAD.Plugin.Core
             }
             else if (d.Imported != null)
             {
-                // import over a standard of the same name: its drawing part comes from the file too
                 var keep = s.Numbers;
                 // Test & sửa I1: the file's numbers of tools outside this machine's plan (kept in d.Imported.Numbers, not shown) are
-                // kept as well, where the standard has none of its own (before, they were lost when the name existed)
-                foreach (var kv in d.Imported.Numbers) if (!keep.ContainsKey(kv.Key)) keep[kv.Key] = kv.Value;
-                s = d.Imported;
-                s.Name = name;
+                // kept as well, where the standard has none of its own (before, they were lost when the name existed); Sửa KTI phần I1:
+                // they stay pending (never used) until a card shows them
+                foreach (var kv in d.Imported.Numbers) if (!keep.TryGetValue(kv.Key, out var old) || old.Pending) keep[kv.Key] = kv.Value;
+                // Sửa KTI phần I1: the drawing part (layers, styles, title blocks…) comes from the file only when the file has one (the card
+                // said so); a file of numbers only keeps the standard's own layers / styles / title blocks
+                if (d.Imported.HasDrawingPart)
+                {
+                    s = d.Imported;
+                    s.Name = name;
+                }
                 s.Numbers = keep;
             }
             int saved = 0;
@@ -810,7 +829,7 @@ namespace ClaudeCAD.Plugin.Core
             foreach (var i in NumberCatalog.ForPlan(plan))
             {
                 NumberValue v = null;
-                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v) && Usable(i, v.Value); // Test & sửa I1: a number beyond the hard limits is not used
+                bool has = s != null && s.Numbers.TryGetValue(i.Code, out v) && InUse(i, v); // Test & sửa I1: a number beyond the hard limits is not used; KTI: nor a pending one
                 var d = new Dictionary<string, object>
                 {
                     ["code"] = i.Code, ["group"] = english ? NumberCatalog.GroupNames[i.Group].en : NumberCatalog.GroupNames[i.Group].vi,
@@ -820,6 +839,7 @@ namespace ClaudeCAD.Plugin.Core
                 };
                 if (has && v.Quote.Length > 0) d["quote"] = Short(v.Quote);
                 if (has && v.FromImage) d["from_image"] = true;
+                if (!has && v != null && v.Pending) d["pending"] = $"{Show(v.Value, i.Unit)} chưa duyệt (nhập khi máy chưa có lệnh này): chưa dùng"; // Sửa KTI phần I1
                 list.Add(d);
             }
             return list;
@@ -853,6 +873,31 @@ namespace ClaudeCAD.Plugin.Core
         }
 
         /// <summary>An import as a review card: the imported numbers (known items, visible to the plan) ticked as read from the file.</summary>
+        /// <summary>
+        /// Sửa KTI phần I1: the review card of a standard's pending numbers (imported where their tools were not on the machine / in the work
+        /// mode): the ones this plan has come as rows; Lưu makes the ticked ones used. The standard's layers / styles are kept.
+        /// </summary>
+        public static Draft PendingReview(CompanyStandard s, string plan, List<string> rejected)
+        {
+            var pending = new CompanyStandard { Name = s.Name };
+            foreach (var kv in s.Numbers.Where(kv => kv.Value.Pending))
+                pending.Numbers[kv.Key] = new NumberValue
+                {
+                    Value = kv.Value.Value, Original = kv.Value.Original, File = kv.Value.File, Page = kv.Value.Page, Quote = kv.Value.Quote,
+                    FromImage = kv.Value.FromImage, EditedByUser = kv.Value.EditedByUser, SavedAt = kv.Value.SavedAt,
+                };
+            var d = ImportReview(pending, "", plan, s.Name, rejected);
+            d.NewStandard = false;
+            return d;
+        }
+
+        /// <summary>Sửa KTI phần I1: what an import does to an existing standard's own drawing part, for the card.</summary>
+        public static void MarkImport(Draft d, CompanyStandard existing, CompanyStandard imported)
+        {
+            d.ReplacesDrawingPart = existing != null && existing.HasDrawingPart && imported.HasDrawingPart;
+            d.KeepsDrawingPart = existing != null && existing.HasDrawingPart && !imported.HasDrawingPart;
+        }
+
         public static Draft ImportReview(CompanyStandard imported, string file, string plan, string asName, List<string> rejected)
         {
             var d = new Draft { Standard = string.IsNullOrWhiteSpace(asName) ? imported.Name : asName, Imported = imported };
@@ -875,8 +920,14 @@ namespace ClaudeCAD.Plugin.Core
             }
             // numbers of tools outside the plan stay in the standard (another machine of the company may use them)
             d.Rows = NumberCatalog.Items.Select(i => d.Rows.FirstOrDefault(r => r.Item.Code == i.Code)).Where(r => r != null).ToList();
+            // Sửa KTI phần I1: not shown = not reviewed: kept as pending, never used until a card shows them where the tool exists
             imported.Numbers = imported.Numbers.Where(kv => NumberCatalog.Find(kv.Key) != null && !NumberCatalog.Visible(NumberCatalog.Find(kv.Key), plan))
-                .ToDictionary(kv => kv.Key, kv => kv.Value, StringComparer.Ordinal);
+                .ToDictionary(kv => kv.Key, kv => new NumberValue
+                {
+                    Value = kv.Value.Value, Original = kv.Value.Original, File = kv.Value.File, Page = kv.Value.Page, Quote = kv.Value.Quote,
+                    FromImage = kv.Value.FromImage, EditedByUser = kv.Value.EditedByUser, SavedAt = kv.Value.SavedAt, Pending = true,
+                }, StringComparer.Ordinal);
+            d.PendingCount = imported.Numbers.Count;
             _ = file;
             return d;
         }

@@ -435,6 +435,10 @@ namespace ClaudeCAD.Plugin.Core
             ["Bộ chuẩn công ty"] = "Company standard set",
             ["Số mặc định của lệnh kết cấu / ống / hạ tầng lấy từ bộ chuẩn này (học từ tài liệu công ty, đã bấm Lưu). \"Mặc định plugin\": số có sẵn."] = "The default numbers of the structure / pipe / infrastructure tools come from this standard (learnt from company documents and saved). \"Plugin defaults\": the built-in numbers.",
             ["Bảng duyệt số cho bộ chuẩn \"{0}\""] = "Number review for the company standard \"{0}\"",
+            // Sửa KTI phần I1
+            ["Lưu sẽ thay layer / kiểu chữ / khung tên của bộ \"{0}\" bằng phần trong file."] = "Save replaces the layers / text styles / title blocks of \"{0}\" with the ones in the file.",
+            ["File chỉ có số: layer / kiểu chữ / khung tên của bộ \"{0}\" giữ nguyên."] = "The file has numbers only: the layers / text styles / title blocks of \"{0}\" stay as they are.",
+            ["Còn {0} số của lệnh ngoài gói / chế độ đang dùng: giữ lại nhưng chưa áp, tới khi cậu duyệt ở chế độ có lệnh đó."] = "{0} more numbers belong to tools outside this plan / work mode: kept but not used until you review them where those tools are available.",
             [" (bộ mới)"] = " (new standard)",
             ["Tích dòng muốn nhận, sửa số nếu cần, rồi bấm Lưu. Chưa bấm Lưu thì chưa số nào được dùng."] = "Tick the rows to accept, change a number if needed, then press Save. No number is used before Save.",
             ["Đang dùng: {0} ({1})"] = "In use: {0} ({1})",

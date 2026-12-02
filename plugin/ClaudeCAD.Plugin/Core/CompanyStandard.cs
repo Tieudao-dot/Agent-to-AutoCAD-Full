@@ -431,6 +431,7 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     ["value"] = kv.Value.Value, ["original"] = kv.Value.Original, ["file"] = kv.Value.File, ["page"] = kv.Value.Page, ["quote"] = kv.Value.Quote,
                     ["from_image"] = kv.Value.FromImage, ["edited_by_user"] = kv.Value.EditedByUser, ["saved_at"] = kv.Value.SavedAt,
+                    ["pending"] = kv.Value.Pending, // Sửa KTI phần I1
                 }),
             };
             return JsonCodec.Serialize(d);
@@ -485,6 +486,7 @@ namespace ClaudeCAD.Plugin.Core
                         {
                             Value = D(G(x, "value")), Original = S(G(x, "original")), File = S(G(x, "file")), Page = S(G(x, "page")), Quote = S(G(x, "quote")),
                             FromImage = G(x, "from_image") is bool fi && fi, EditedByUser = G(x, "edited_by_user") is bool eu && eu, SavedAt = S(G(x, "saved_at")),
+                            Pending = G(x, "pending") is bool pe && pe,
                         };
             return s;
         }
