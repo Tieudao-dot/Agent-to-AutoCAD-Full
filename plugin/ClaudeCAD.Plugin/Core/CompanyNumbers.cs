@@ -767,6 +767,25 @@ namespace ClaudeCAD.Plugin.Core
             return false;
         }
 
+        /// <summary>
+        /// Test &amp; sửa I4 (I4T-01): the unit written after EVERY place the quote has this number ("" when none), so a caller can ask
+        /// for a number written with its unit ("3,3 m", "12 cm") and not count a bare "3" of "nhà 3 tầng".
+        /// </summary>
+        public static List<string> UnitsAfterNumber(string quote, double v)
+        {
+            var list = new List<string>();
+            var q = quote ?? "";
+            foreach (Match m in NumberToken.Matches(q))
+            {
+                bool hit = ReadingsOf(m.Value).Any(x => Near(x, v));
+                if (!hit && m.Value.IndexOfAny(new[] { ' ', ' ' }) >= 0) hit = m.Value.Split(' ', ' ').Any(part => ReadingsOf(part).Any(x => Near(x, v)));
+                if (!hit) continue;
+                var after = Regex.Match(q.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
+                list.Add(after.Success ? after.Groups[1].Value.ToLowerInvariant() : "");
+            }
+            return list;
+        }
+
         private static readonly HashSet<string> ComparableUnits = new HashSet<string>(StringComparer.Ordinal) { "mm", "cm", "m", "km", "%", "‰", "deg", "d" };
 
         /// <summary>Sửa KTI phần I1 (KTI-34f): a pipe size item ("uPVC D110", "Ø110", "DN110": the size in mm).</summary>

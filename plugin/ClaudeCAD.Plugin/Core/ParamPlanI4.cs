@@ -192,6 +192,7 @@ namespace ClaudeCAD.Plugin.Core
                 if (!e.SaveForLater || !e.Changed || !e.Number.HasValue) continue;
                 var item = NumberCatalog.Find(e.Code ?? "");
                 if (item == null || (plan != null && !NumberCatalog.Visible(item, plan))) continue;
+                if (CompanyNumbers.Active != null && Math.Abs(CompanyNumbers.Value(item.Code) - e.Number.Value) < 1e-9) continue; // I4T-03: "120" retyped as "120": nothing to save
                 rows.Add(new CompanyNumbers.ReviewRow
                 {
                     Item = item, Current = CompanyNumbers.Value(item.Code),
@@ -243,12 +244,31 @@ namespace ClaudeCAD.Plugin.Core
             if (value is double || value is int || value is long)
             {
                 double x = System.Convert.ToDouble(value, CultureInfo.InvariantCulture);
-                var forms = new List<double> { x };
-                if (item.Unit == "mm") { forms.Add(x / 1000); forms.Add(x / 10); }
-                return texts.Any(t => forms.Any(f => CompanyNumbers.QuoteHasNumber(t, f)));
+                // Test & sửa I4 (I4T-01): the number as the user wrote it, with its unit: 3300 as "3300" / "3300 mm" / "3,3 m" / "330 cm".
+                // A bare small number ("nhà 3 tầng", "trục 12") is not the user giving 3000 mm or 120 mm: then the card asks.
+                var forms = new List<(double v, string unit)> { (x, item.Unit) };
+                if (item.Unit == "mm") { forms.Add((x / 1000, "m")); forms.Add((x / 10, "cm")); }
+                return texts.Any(t => forms.Any(f => CompanyNumbers.UnitsAfterNumber(t, f.v).Any(u => WrittenWith(u, f.unit, f.v, f.unit == item.Unit))));
             }
             var s = System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
             return s.Trim().Length >= 4 && CompanyNumbers.UserTyped(s);
+        }
+
+        /// <summary>
+        /// Test &amp; sửa I4 (I4T-01): a number the user wrote counts as this value when the unit after it is the one asked; with no unit only
+        /// in the item's own unit and from 10 up (a bare "3" or "2" is a count, a storey, an axis, far more often than a size).
+        /// </summary>
+        private static readonly HashSet<string> Units = new HashSet<string>(StringComparer.Ordinal) { "mm", "cm", "m", "km", "mét", "met", "%", "‰", "°", "độ", "do", "deg", "d", "dn" };
+
+        public static bool WrittenWith(string unitAfter, string unit, double v, bool itemUnit)
+        {
+            var u = (unitAfter ?? "").Trim().ToLowerInvariant();
+            if (!Units.Contains(u)) u = ""; // a word after the number ("170 nhé", "3 tầng") is not a unit
+            if (u.Length == 0) return itemUnit && Math.Abs(v) >= 10;
+            var want = (unit ?? "").Trim().ToLowerInvariant();
+            if (want == "deg") return u == "°" || u == "độ" || u == "deg" || u == "do";
+            if (want == "m") return u == "m" || u == "mét" || u == "met";
+            return u == want;
         }
 
         /// <summary>
