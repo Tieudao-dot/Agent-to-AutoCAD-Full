@@ -5,7 +5,7 @@
 
 ## Đang dở
 
-- KTJ-01, 02, 04, 05, 06, 07, 11 đã sửa, có test. Lõi 1870 / 1870, trợ lý 482 `# fail 0`, build 3 target 0 lỗi.
+- KTJ-01, 02, 04, 05, 06, 07, 11, 14, 15 đã sửa, có test (14, 15 sau khi gộp `full/nang-cap-i-tong-the` @ `207841b`). Lõi 1879 / 1879.
 - Không chạy CI riêng: thread đợt F1 gộp và chạy CI.
 
 ## Lỗi đã sửa
@@ -19,6 +19,8 @@
 | KTJ-05 (vừa) | `UsedCodes` không có nhánh `build_stair`: thang 1 vế vẫn hỏi `arch.stair_gap` | Nhánh `build_stair`: khe giữa hai vế chỉ cho thang chữ U (thiếu `type` = 1 vế) | `KTJ04_05_…` |
 | KTJ-06 (vừa) | Khách sửa ô trên thẻ rồi gõ "ok": duyệt số cũ | Thẻ còn ô đã sửa thì câu gõ đồng ý **không** duyệt; hiện "Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa." (có bản Anh). Thẻ đã trả lời (bất kỳ nút nào) thì khóa ô (`IsReadOnly`). Cờ đã sửa đọc không cần chạm ô (an toàn khác luồng) | `KTJ06_07_…` (kiểm code: phần thẻ cần WPF) |
 | KTJ-07 (nhẹ) | `NotePlan` ghi mọi dòng, thẻ chỉ hiện 40 | Chỉ các dòng đã hiện là kế hoạch; dòng ẩn không duyệt, không ép, cổng hỏi ở thẻ sau | `KTJ06_07_…` (hành vi: dòng ẩn không bị ép, cổng vẫn hỏi) |
+| KTJ-14 (nhẹ) | Nhánh `build_stair` của `UsedCodes` chỉ so `type == "u"`: "chữ U", "U shape", "dogleg" (lệnh hiểu là thang chữ U) bị bỏ khe giữa hai vế | Đọc kiểu bằng `StairLogic.NormalizeType` (như nhánh mái); kiểu lạ thì lệnh từ chối, mã để mơ hồ | `KTJ14_…` |
+| KTJ-15 (vừa, KTJ-06 chưa đúng) | Khách sửa ô rồi gõ "ok": `AddUserCore` tắt nút thẻ, trợ lý vẫn coi "ok" là đồng ý → Claude chạy lại → thẻ mới số cũ, mất số đã sửa | Thẻ có ô đã sửa mà câu gõ là đồng ý: **lấy luôn số đã sửa** như bấm Làm theo kế hoạch (`EditsFromCard` ở lõi, `TakeTypedEdits` ở thẻ: áp số, lưu số đã tích, đóng thẻ "làm theo kế hoạch (cậu gõ đồng ý)", ghi chú "Dùng số cậu đã sửa trên thẻ: …"). Có ô không dùng được (ô đỏ chặn) thì không duyệt, nhắc sửa ô rồi bấm nút. Câu gõ không phải đồng ý: thẻ có ô đã sửa **giữ nút + ô mở**, cuối lượt nhắc bấm Làm theo kế hoạch. Phía trợ lý không đổi (vẫn gửi `param_plan_approved` khi gõ đồng ý); plugin quyết lấy số nào | `KTJ15_…`; checklist C3b, C3c, C3d |
 | KTJ-11 (nhẹ) | Nhiều chỗ chỉ kiểm dòng code | Quyết định của cổng tách thành `ParamPlan.GateCalls` (lõi). Test hành vi: ô ⚙ tắt, phát lại macro, lệnh chỉ đọc, batch có lệnh chỉ đọc + nhiều lệnh ghi (một thẻ, mỗi số một dòng), lệnh không có số | `D_a_call…` |
 
 **Soát các đường vào lệnh:**
@@ -39,7 +41,7 @@ code, vì dispatcher cần AutoCAD.
 - KTJ-02: bỏ đường dẫn / tên file; số chỉ tính cho mục được gọi tên ngay trước nó trong cùng vế. Tên mục phải đủ các từ chính (vd
   "bậc cao 150" là chiều cao bậc, không phải rộng bậc). Khách viết khác tên mục thì thẻ hỏi (an toàn hơn đoán).
 - KTJ-04: thiếu `type` mái thì theo kiểu mặc định của lệnh (4 dốc).
-- KTJ-06: thẻ có ô đã sửa thì chỉ nút "Làm theo kế hoạch" mới duyệt; gõ đồng ý thì nhắc bấm nút.
+- KTJ-06 → KTJ-15 (theo cách luồng chính chọn): thẻ có ô đã sửa mà khách gõ đồng ý thì dùng số đã sửa; gõ câu khác thì giữ thẻ mở và nhắc.
 - KTJ-07: chỉ duyệt / ép các dòng đã hiện; dòng ẩn để cổng hỏi ở thẻ sau.
 
 ## Con số chờ chủ dự án duyệt
@@ -48,7 +50,7 @@ Không có số mới.
 
 ## Đã kiểm
 
-- Lõi **1870 / 1870**: thêm test KTJ-01, 02, 04 / 05, 06 / 07; test D đổi từ kiểm dòng code sang hành vi `GateCalls`; sửa câu thử của các test số khách đưa theo luật KTJ-02.
+- Lõi **1879 / 1879** sau KTJ-14, 15 (trước đó 1870): thêm test KTJ-01, 02, 04 / 05, 06 / 07; test D đổi từ kiểm dòng code sang hành vi `GateCalls`; sửa câu thử của các test số khách đưa theo luật KTJ-02.
 - Trợ lý **482 / 482**, `# fail 0`. Build `net48`, `net8.0-windows`, `net10.0-windows`: 0 lỗi.
 
 ## Chưa kiểm

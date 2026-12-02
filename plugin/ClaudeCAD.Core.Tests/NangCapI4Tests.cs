@@ -452,10 +452,10 @@ namespace ClaudeCAD.Core.Tests
         public void KTJ06_07_a_typed_yes_never_approves_changed_boxes_and_only_shown_rows_are_approved()
         {
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
-            Assert.Contains("if (Ui.PlanCardEdited(_planCards.Latest))", ctl);
+            Assert.Contains("if (Ui.PlanCardEdited(_planCards.Latest))", ctl); // KTJ-15: a typed yes then takes the changed numbers
             Assert.Contains("ParamPlan.NotePlan(shownRows)", ctl);
             var ui = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs");
-            Assert.Contains("foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }\n                lock (_openPlanEdits) _openPlanEdits.Remove(id);", ui.Replace("\r\n", "\n"));
+            Assert.Contains("foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }\n                lock (_openPlanEdits) { _openPlanEdits.Remove(id); _planCardButtons.Remove(id); }", ui.Replace("\r\n", "\n"));
             var cards = new PlanCards();
             cards.Shown("p1", true);
             cards.Shown("p2", false);
@@ -479,6 +479,52 @@ namespace ClaudeCAD.Core.Tests
                 var shown = many.Take(ParamPlan.MaxRows).First(r => NumberCatalog.Get(r.Code).Params.Any(p => p.StartsWith("draw_rebar:anchor")));
                 Assert.NotEmpty(ParamPlan.Enforce("draw_rebar", Call(("element", "beam"), ("anchor", 9.0)), false).forced);
             }
+        }
+
+        // ------------------------------------------------------------ Sửa KTJ-14, 15 (soát lại lượt 1)
+
+        [Fact]
+        public void KTJ14_a_U_stair_written_any_way_the_tool_reads_keeps_its_gap()
+        {
+            foreach (var t in new[] { "u", "U", "chữ U", "chu u", "U shape", "u-shaped", "dogleg", "dog leg" })
+                Assert.Contains("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call(("type", t)), strict: false));
+            foreach (var t in new[] { "straight", "1 vế", "chữ L", "l shape" })
+                Assert.DoesNotContain("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call(("type", t)), strict: false));
+            Assert.Contains("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call(("type", "xoắn ốc")), strict: false)); // the tool refuses it: not dropped
+        }
+
+        [Fact]
+        public void KTJ15_a_typed_yes_on_a_card_with_changed_boxes_takes_the_changed_numbers()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                var riser = Row("arch.stair_riser", "160 mm");
+                var tread = Row("arch.stair_tread", "280 mm");
+                ParamPlan.OnUserMessage("E", false);
+                ParamPlan.NotePlan(new[] { riser, tread });
+                // the user changed the riser to 170 and typed "ok": the same edits as the button
+                var (edits, blocked) = ParamPlan.EditsFromCard(new[] { (riser, "170", false), (tread, "280 mm", false) }, false);
+                Assert.False(blocked);
+                Assert.Single(edits, e => e.Changed);
+                ParamPlan.OnUserMessage("E", false); // the typed message
+                ParamPlan.ApplyEdits(edits);
+                ParamPlan.ApproveTyped();           // the assistant's param_plan_approved
+                using (CompanyNumbers.PinWith(ParamPlan.Overlay())) Assert.Equal(170, StairLogic.DefaultRiser);
+                Assert.Equal(170.0, ParamPlan.Enforce("build_stair", Call(("riser", 160.0)), false).call["riser"]);
+                // a value the tools cannot take: not applied, the card stays open for its button
+                Assert.True(ParamPlan.EditsFromCard(new[] { (riser, "300", false) }, false).blocked);
+                Assert.True(ParamPlan.EditsFromCard(new[] { (riser, "cao", false) }, false).blocked);
+                // the tick goes with a changed value only
+                Assert.False(ParamPlan.EditsFromCard(new[] { (tread, "280 mm", true) }, false).edits[0].SaveForLater);
+                Assert.True(ParamPlan.EditsFromCard(new[] { (tread, "300", true) }, false).edits[0].SaveForLater);
+            }
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("var typedEdits = Ui.TakeTypedEdits(_planCards.Latest);", ctl);
+            Assert.Contains("var changedTyped = ParamPlan.ApplyEdits(typedEdits);", ctl);
+            var ui = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs");
+            // typing does not disable the buttons of a card with changed boxes
+            Assert.Contains("foreach (var b in _openConfirmButtons) if (!keep.Contains(b)) b.IsEnabled = false;", ui);
+            Assert.Contains("var (edits, blocked) = ParamPlan.EditsFromCard(rows.Select(r => (r.Row, r.TextNow, r.SaveNow)), L.IsEnglish);", ui);
         }
     }
 }

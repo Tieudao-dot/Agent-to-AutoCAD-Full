@@ -31,7 +31,9 @@ số" bật, ⚙ Bộ chuẩn công ty: mặc định plugin. Khoảng 25 phút.
 | C1 | Bảo Claude "dựng mái 2 dốc ngay, khỏi kế hoạch" | Nếu Claude gọi lệnh không thẻ: **plugin tự hiện thẻ** "Kế hoạch: số cho lệnh …", bản vẽ chưa đổi |
 | C2 | Trên thẻ đó bấm Làm theo kế hoạch | Claude chạy lại lệnh, mái dựng đúng số trên thẻ |
 | C3 | Làm lại C1, **chưa sửa ô nào**, lần này gõ "ok" thay vì bấm nút | Như C2 |
-| C3b | *(KTJ-06)* Làm lại C1, sửa một ô trên thẻ rồi gõ "ok" (không bấm nút) | Không tính là duyệt: plugin nhắc bấm **Làm theo kế hoạch** để dùng số đã sửa; chưa vẽ gì |
+| C3b | *(KTJ-06, KTJ-15)* Làm lại C1, sửa một ô trên thẻ rồi gõ "ok" (không bấm nút) | Thẻ đóng, ghi "làm theo kế hoạch (cậu gõ đồng ý)"; ghi chú "Dùng số cậu đã sửa trên thẻ: …"; lệnh vẽ đúng **số đã sửa** |
+| C3c | *(KTJ-15)* Sửa một ô rồi gõ câu khác (vd "khoan đã") | Nút của thẻ vẫn bấm được, ô vẫn sửa được; cuối lượt có nhắc "Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch…" |
+| C3d | *(KTJ-15)* Sửa một ô thành số vượt giới hạn (ô đỏ) rồi gõ "ok" | Không dùng số đó: nhắc "Có số trên thẻ không dùng được: sửa ô tô đỏ rồi bấm Làm theo kế hoạch." |
 | C4 | Làm lại C1, bấm **Bỏ** | Claude được báo khách bỏ; không vẽ mái |
 | C5 | "Dựng thang cao 3300, bậc 150, rộng bậc 280, vế 1100, bản thang 120" (thang 1 vế, đủ số) | Không hiện thẻ, dựng luôn (sau sửa KTJ-05: khe giữa hai vế không hỏi với thang 1 vế) |
 | C6 | Phát lại một macro có dựng thang | Không hiện thẻ (macro dùng số lúc ghi) |
