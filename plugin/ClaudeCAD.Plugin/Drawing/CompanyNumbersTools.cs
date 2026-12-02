@@ -226,7 +226,8 @@ namespace ClaudeCAD.Plugin.Drawing
         {
             string drawing = null;
             try { drawing = ctx.Doc.IsNamedDrawing ? ctx.Doc.Name : null; } catch (Exception) { }
-            bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path));
+            bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path))
+                || TraceLogic.IsInside(path, AttachmentFolder()); // Test & sửa I5 (I5T-02): the chat's own folder (pictures pasted, network files dragged, copied here)
             string stamp = "";
             try { var fi = new FileInfo(path); stamp = DocumentAccess.Stamp(fi.LastWriteTimeUtc, fi.Length); } catch (Exception) { }
             if (DocumentAccess.Decide(path, attached, drawing, ThroughLink(path), stamp) != DocumentAccess.Reason.Ask) return true;
@@ -243,7 +244,8 @@ namespace ClaudeCAD.Plugin.Drawing
             {
                 for (var f = new FileInfo(path).FullName; !string.IsNullOrEmpty(f); f = Path.GetDirectoryName(f))
                 {
-                    if ((File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) return true;
+                    // Test & sửa I5 (I5T-01): only a junction / symbolic link moves the path; a OneDrive file is a reparse point too
+                    if (Path.GetPathRoot(f) != f && (File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0 && DocumentAccess.IsRedirectTag(ReparseTag(f))) return true;
                     if (Path.GetPathRoot(f) == f) break;
                 }
                 return false;
@@ -251,10 +253,53 @@ namespace ClaudeCAD.Plugin.Drawing
             catch (Exception) { return true; }
         }
 
+        [System.Runtime.InteropServices.StructLayout(System.Runtime.InteropServices.LayoutKind.Sequential, CharSet = System.Runtime.InteropServices.CharSet.Unicode)]
+        private struct FindData
+        {
+            public uint Attributes; public System.Runtime.InteropServices.ComTypes.FILETIME Created, Accessed, Written;
+            public uint SizeHigh, SizeLow, Reserved0, Reserved1;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+            [System.Runtime.InteropServices.MarshalAs(System.Runtime.InteropServices.UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+        }
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll", CharSet = System.Runtime.InteropServices.CharSet.Unicode, SetLastError = true)]
+        private static extern IntPtr FindFirstFileW(string name, out FindData data);
+
+        [System.Runtime.InteropServices.DllImport("kernel32.dll")]
+        private static extern bool FindClose(IntPtr handle);
+
+        /// <summary>Test & sửa I5 (I5T-01): the reparse tag of a file / folder (WIN32_FIND_DATA.dwReserved0), 0 when it cannot be read.</summary>
+        private static uint ReparseTag(string path)
+        {
+            try
+            {
+                var h = FindFirstFileW(path, out var d);
+                if (h == IntPtr.Zero || h == new IntPtr(-1)) return 0;
+                FindClose(h);
+                return d.Reserved0;
+            }
+            catch (Exception) { return 0; }
+        }
+
+        /// <summary>
+        /// Test & sửa I5 (I5T-02): a document the user dragged from a network folder is copied to this computer and the copy is
+        /// read (as trace_image does, KFG-29 / 40; the copy is the same for the same file version); the network rule still holds
+        /// for a path Claude only typed.
+        /// </summary>
+        private static string LocalCopyOfDragged(string path, string tool)
+        {
+            bool onNetworkDrive = false;
+            try { var pl = TraceLogic.PlainPath(path); onNetworkDrive = pl != null && TraceLogic.IsAbsoluteDrivePath(pl) && new DriveInfo(pl.Substring(0, 1)).DriveType == DriveType.Network; } catch (Exception) { }
+            if (!UI.ChatAttachments.IsUserFile(path) || !TraceLogic.NeedsLocalCopy(path, onNetworkDrive)) return path;
+            try { return UI.ChatAttachments.CopyForTrace(path); }
+            catch (Exception ex) { throw ToolException.Invalid($"{tool}: the document the user dragged from the network could not be copied to this computer: {ex.Message}. Tell the user, and ask them to copy it to this computer (e.g. Desktop) and drag it in again."); }
+        }
+
         private static string InputPath(ToolContext ctx, string file, string tool)
         {
             var path = (file ?? "").Trim().Trim('"');
             if (path.Length == 0) throw ToolException.Invalid($"{tool}: give the file (the path the user attached or typed).");
+            path = LocalCopyOfDragged(path, tool);
             CheckPathAllowed(ctx, path, AttachmentFolder(), tool);
             path = Path.GetFullPath(TraceLogic.PlainPath(path) ?? path);
             if (!File.Exists(path)) throw ToolException.Invalid($"{tool}: the file '{path}' does not exist.");
@@ -344,6 +389,7 @@ namespace ClaudeCAD.Plugin.Drawing
                     var file = S("file");
                     if (file.Length > 0 && !B("from_user"))
                     {
+                        file = LocalCopyOfDragged(file, tool); // I5T-02: the copy read_document read
                         try { CheckPathAllowed(ctx, file, AttachmentFolder(), tool); file = Path.GetFullPath(TraceLogic.PlainPath(file) ?? file); } catch (ToolException) { throw; } catch (Exception) { }
                     }
                     list.Add(new CompanyNumbers.Proposal { Code = S("code"), Value = val, Unit = S("unit"), Quote = S("quote"), Page = S("page"), File = file, FromImage = B("from_image"), FromUser = B("from_user") });

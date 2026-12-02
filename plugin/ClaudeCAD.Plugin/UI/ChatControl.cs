@@ -2021,6 +2021,14 @@ namespace ClaudeCAD.Plugin.UI
             Theme.Ref(headBorder, Border.BorderBrushProperty, Theme.Border);
 
             var body = new StackPanel { Margin = new Thickness(8, 6, 8, 6) };
+            // Test & sửa I5 (I5T-03): a card to read files lists them itself (the plugin's path, not only Claude's sentence), and
+            // those handles are not drawing objects (no count, no "Xem trên bản vẽ")
+            var files = (handles ?? new List<string>()).Select(Core.DocumentAccess.FileOfHandle).Where(f => f != null).Distinct().ToList();
+            if (files.Count > 0)
+            {
+                handles = handles.Where(h => Core.DocumentAccess.FileOfHandle(h) == null).ToList();
+                if (count.HasValue && handles.Count == 0) count = null;
+            }
             int affected = count ?? handles?.Count ?? 0;
             if (affected > 0)
             {
@@ -2038,6 +2046,13 @@ namespace ClaudeCAD.Plugin.UI
             var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap };
             Theme.Ref(t, TextBlock.ForegroundProperty, Theme.Fg);
             body.Children.Add(t);
+            foreach (var f in files)
+            {
+                var ft = MutedText(Tr("Đọc file: {0}", f));
+                ft.TextWrapping = TextWrapping.Wrap;
+                ft.Margin = new Thickness(0, 4, 0, 0);
+                body.Children.Add(ft);
+            }
 
             if (handles != null && handles.Count > 0)
             {

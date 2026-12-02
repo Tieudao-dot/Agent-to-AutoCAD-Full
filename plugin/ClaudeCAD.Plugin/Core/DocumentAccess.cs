@@ -100,6 +100,23 @@ namespace ClaudeCAD.Plugin.Core
             return Reason.Ask;
         }
 
+        /// <summary>
+        /// Test & sửa I5 (I5T-01): which reparse points move a path elsewhere. Only a junction / mount point (0xA0000003) and a
+        /// symbolic link (0xA000000C) do; OneDrive / cloud files (0x9000xxxx), deduplicated files and the like keep their place,
+        /// so a drawing on the Desktop kept by OneDrive still reads the files next to it. 0 = the tag could not be read: a link.
+        /// </summary>
+        public static bool IsRedirectTag(uint tag) => tag == 0 || tag == 0xA0000003u || tag == 0xA000000Cu;
+
+        // Test & sửa I5 (I5T-03): the path each card handle stands for, so the card itself shows the file (not only Claude's sentence)
+        private static readonly Dictionary<string, string> CardFiles = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>The file a read-document handle of a card stands for (null for any other handle).</summary>
+        public static string FileOfHandle(string handle)
+        {
+            if (string.IsNullOrEmpty(handle)) return null;
+            lock (CardFiles) return CardFiles.TryGetValue(handle.Trim(), out var f) ? f : null;
+        }
+
         /// <summary>The user pressed Đồng ý on the card of this file: it is read without asking again until the chat ends.</summary>
         public static void Allow(string file, string stamp = "")
         {
@@ -118,13 +135,18 @@ namespace ClaudeCAD.Plugin.Core
         public static string Stamp(DateTime lastWriteUtc, long length) => lastWriteUtc.Ticks + "|" + length;
 
         /// <summary>Chat mới / another drawing: the files allowed on cards are forgotten.</summary>
-        public static void Forget() { lock (Allowed) Allowed.Clear(); }
+        public static void Forget() { lock (Allowed) Allowed.Clear(); lock (CardFiles) CardFiles.Clear(); }
 
         /// <summary>The handle of the card (the same file however it is written).</summary>
         public static string Token(string file) => F5Confirm.FileToken("read-document:" + (Key(file) ?? file ?? ""));
 
         /// <summary>What Claude is told when the file needs the card (nothing was read).</summary>
-        public static string CardMessage(string tool, string file) => CardMessageOf(tool, Shown(file), file);
+        public static string CardMessage(string tool, string file)
+        {
+            var shown = Shown(file);
+            lock (CardFiles) CardFiles[Token(file)] = shown; // I5T-03: the card lists this path under Claude's sentence
+            return CardMessageOf(tool, shown, file);
+        }
 
         /// <summary>The path as the card shows it: no control or direction characters (a right-to-left mark could disguise "…fdp.exe"), cut at 260.</summary>
         public static string Shown(string file)
