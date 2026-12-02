@@ -133,6 +133,19 @@ namespace ClaudeCAD.Core.Tests
         }
 
         [Fact]
+        public void Every_skill_file_of_this_version_is_known_so_the_next_upgrade_replaces_it()
+        {
+            // Test tổng thể đợt I: a skill edited without its hash in KnownShipped is taken for the user's own on a machine that
+            // got this version but never opened the chat before the next upgrade (no .ban-da-cai.json): the new skill would only
+            // wait next to it. Each skill change adds its hash here (installer/skill-hashes.sh), not at release time.
+            var root = Path.GetFullPath(Path.Combine(AppContext.BaseDirectory, "..", "..", "..", "..", "..", "skills"));
+            var files = Directory.GetFiles(root, "*", SearchOption.AllDirectories).Where(f => !Path.GetFileName(f).StartsWith(".", StringComparison.Ordinal)).ToList();
+            Assert.True(files.Count >= 5);
+            var missing = files.Where(f => !SkillSync.KnownShipped.Contains(SkillSync.Hash(File.ReadAllBytes(f)))).Select(f => f.Substring(root.Length)).ToList();
+            Assert.True(missing.Count == 0, "Thêm mã của các skill này vào SkillSync.KnownShipped (installer/skill-hashes.sh):\n" + string.Join("\n", missing));
+        }
+
+        [Fact]
         public void The_installer_and_the_in_app_update_stage_the_new_skills()
         {
             var iss = Src("installer", "ClaudeCAD.iss");
