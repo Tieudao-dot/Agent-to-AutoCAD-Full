@@ -64,6 +64,7 @@
     <Compile Include="..\ClaudeCAD.Plugin\Core\Solids3.cs" Link="Core\Solids3.cs" />
     <Compile Include="..\ClaudeCAD.Plugin\Core\CompanyNumbers.cs" Link="Core\CompanyNumbers.cs" />
     <Compile Include="..\ClaudeCAD.Plugin\Core\ParamPlan.cs" Link="Core\ParamPlan.cs" />
+    <Compile Include="..\ClaudeCAD.Plugin\Core\PlanCards.cs" Link="Core\PlanCards.cs" />
     <Compile Include="..\ClaudeCAD.Plugin\Core\DocumentText.cs" Link="Core\DocumentText.cs" />
   </ItemGroup>
   <ItemGroup>

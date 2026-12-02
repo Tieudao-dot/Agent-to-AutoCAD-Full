@@ -74,6 +74,8 @@ Một thread sửa hết, thẳng trên nhánh tích hợp. Test ở `plugin/Cla
 | KTI-29 (nửa còn lại) | `NumberSource.ImportedFrom`; nguồn trên bảng Thông số / `numbers_used` (`ParamPlan.Describe`) thêm "nhập từ <file>, ngày" (cả số khách gõ ở máy khác); `show` (`Listing`) thêm "(nhập từ …)" | `KTI29_…` |
 | KTI-11 (phần còn lại) | Plugin đếm ảnh khách gửi trong đoạn chat (`NotePictures`, xóa khi Chat mới). Số "đọc từ ảnh" không kèm file chỉ được nhận khi đoạn chat có ảnh; không có thì từ chối, nhắc Claude đưa file hoặc xin ảnh. Test I1 cũ có ảnh trong chat thì gửi ảnh trước (`NotePictures(1)`), phép so không đổi | `KTI11_…` |
 
+**CI lượt 2 đỏ (run 46844690329 trên `db5291c`), lỗi của TEST, không phải code:** test KTI-36 đếm dòng `ForgetPlanCards(); // KTI-36` bằng cách tách chuỗi có `"\n"` ngay sau chú thích. Bản checkout trên CI Windows xuống dòng CRLF nên sau chú thích là `"\r\n"`, đếm ra 0 (Linux ra 2). Code KTI-36 chạy giống nhau trên hai hệ (không đọc xuống dòng). Sửa: đếm theo từng dòng đã `Trim()`; thêm test **hành vi**: phần nhớ thẻ tách ra lớp lõi `Core/PlanCards.cs` (`Shown`, `Stale`, `HasTable`, `Forget`), `ChatController` dùng lớp đó thay cho `_paramPlans` / `_latestPlanId` (không đổi luật), test chạy thẳng trên lớp. Đã soát các test đợt I khác có đọc file nguồn: đều tách theo dòng rồi `Trim()` hoặc so trong một dòng, và đã xanh trên CI Windows ở lượt 1; chỉ test này dính.
+
 Không có số mới khách gặp ở lượt 2. Nghi vấn 6 (PDF đặt chữ bằng `Tm` / `Td` tách số) chờ file PDF thật, đã có ở checklist I-0-9.
 
 ## 7. Chưa kiểm được

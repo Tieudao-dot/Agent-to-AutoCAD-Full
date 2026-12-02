@@ -19,12 +19,29 @@ namespace ClaudeCAD.Core.Tests
         [Fact]
         public void KTI36_a_card_without_a_table_and_a_restarted_assistant_never_reuse_an_old_card_s_table()
         {
+            // behaviour (Core/PlanCards.cs, what the chat controller keeps)
+            var cards = new PlanCards();
+            cards.Shown("plan-1", true);
+            Assert.True(cards.HasTable("plan-1"));
+            Assert.False(cards.Stale("plan-1"));
+            cards.Shown("plan-1", false); // same id, no table: "Làm" must not approve numbers
+            Assert.False(cards.HasTable("plan-1"));
+            cards.Shown("plan-1", true);
+            cards.Shown("plan-2", false);
+            Assert.True(cards.Stale("plan-1")); // nghi vấn 3: only the newest card's buttons count
+            Assert.False(cards.Stale("plan-2"));
+            cards.Forget(); // assistant restarted / new chat / other drawing
+            Assert.False(cards.HasTable("plan-1"));
+            Assert.False(cards.Stale("plan-1"));
+            // the controller uses it, and forgets at each point the ids may start again
             var c = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
-            // a card without a table drops the id's mark (an older card with the same id had a table)
-            Assert.Contains("if (rows.Count > 0) _paramPlans.Add(id); else _paramPlans.Remove(id);", c);
-            // the marks and the newest id are forgotten when the ids may start again: new chat, other drawing, assistant restarted
-            Assert.Contains("lock (_gate) { _paramPlans.Clear(); _latestPlanId = null; }", c);
-            Assert.Equal(2, System.Text.RegularExpressions.Regex.Matches(c, @"^\s*ForgetPlanCards\(\); // KTI-36\r?$", System.Text.RegularExpressions.RegexOptions.Multiline).Count); // CRLF on the Windows CI checkout
+            Assert.Contains("_planCards.Shown(id, rows.Count > 0);", c);
+            Assert.Contains("stale = _planCards.Stale(id); withNumbers = _planCards.HasTable(id);", c);
+            Assert.Contains("numbers = _planCards.HasTable(id);", c);
+            Assert.DoesNotContain("_paramPlans", c);
+            Assert.Contains("_planCards.Forget();", c);
+            // new chat and other drawing; counted per line so a CRLF checkout (Windows CI) reads the same
+            Assert.Equal(2, c.Split('\n').Count(l => l.Trim() == "ForgetPlanCards(); // KTI-36"));
             var ready = c.Substring(c.IndexOf("case \"ready\":", StringComparison.Ordinal), 900);
             Assert.Contains("ForgetPlanCards();", ready);
             // the assistant's ids carry the run they were made in

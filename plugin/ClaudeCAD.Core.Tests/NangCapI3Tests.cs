@@ -714,7 +714,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("var how = withNumbers ? ParamPlan.ApprovedNumbers : \"approved\";", ctl);
             Assert.Contains("ParamPlan.OnUserMessage(KeyFor(doc), plan == ParamPlan.ApprovedNumbers);", ctl);
             Assert.Contains("else ParamPlan.ForgetPlan(); // KTI-19", ctl);
-            Assert.Contains("stale = _latestPlanId != null && id != _latestPlanId;", ctl);
+            Assert.Contains("stale = _planCards.Stale(id);", ctl); // KTI-36: the rule itself is tested in NangCapISuaKtiLuot2Tests (PlanCards)
             Assert.Equal("approved_numbers", ParamPlan.ApprovedNumbers);
             // KTI-31: three buttons on a parameter plan card
             Assert.Contains("row.Children.Add(drop); // KTI-31", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs"));
