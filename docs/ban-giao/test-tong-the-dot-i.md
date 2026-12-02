@@ -89,7 +89,8 @@ schema `propose_plan` (luôn nạp). `company_numbers` / `parameter_plan` chỉ 
 
 ### Đang dở
 
-- Gộp xong (`1ca83b1`), tài liệu xong; build 3 target + CI lượt 1: xem dòng CI dưới. Kế tiếp: CI xanh → báo luồng chính; giữ nhánh cho bản sửa sau kiểm tra độc lập.
+- Gộp xong (`1ca83b1`), tài liệu xong (`51f239b`, CI lượt 1 run 46894223094). Điểm `storey_height` của người rà I4 đã sửa (mục dưới).
+- Kế tiếp: chờ thread Test & sửa F1 báo commit sửa KTJ-01 (`full/nang-cap-i-sua-ktj-b`), gộp, chạy CI lượt 2 chung, báo luồng chính.
 
 ### Đã làm
 
@@ -110,6 +111,17 @@ schema `propose_plan` (luôn nạp). `company_numbers` / `parameter_plan` chỉ 
 | Thẻ đọc file (F5, `request_confirmation`) và thẻ kế hoạch của plugin (I4) trong cùng lượt | Hai cơ chế độc lập: thẻ đọc file mở khóa bằng mã riêng `DocumentAccess.Token` (qua `confirm_handles` → `user_confirmed`), thẻ kế hoạch I4 bằng `PlanCards` / `approved_numbers`. Bấm thẻ này không duyệt thẻ kia. `company_numbers` không ghi bản vẽ nên không bị I4 chặn chờ kế hoạch |
 | Đổi ngôn ngữ | Dòng "Đọc file: …" (I5-test) và bảng "Thông số" / "số đề xuất" (I4) đều qua `Tr` + `LangEn`; test H9 (thiếu bản dịch, khóa thừa) xanh sau gộp |
 | `ChatControl.cs` dùng chung | Gộp tự động; phần kéo tài liệu (I5) và thẻ kế hoạch (I4) ở chỗ khác nhau; lõi 1866 / 1866, trợ lý 482 sau gộp |
+
+### Điểm người rà I4 để lại: `storey_height` (sửa ở lượt gộp)
+
+- Trước: `build_3d_from_plan` có `storey_height` mà không có `wall_height` thì dựng tường = tầng − sàn; số "Chiều cao tường" trên thẻ
+  đã duyệt không được dùng (chỉ báo lệch).
+- Sửa: `ParamPlan.CardWallHeight` (`Core/ParamPlanI4.cs`, ngoài `Enforce`): có thẻ đã duyệt chứa `arch.wall_height` và lệnh chỉ có
+  `storey_height` thì lệnh lấy chiều cao tường của thẻ làm `wall_height`; `storey_height` vẫn là khoảng cách sàn tới sàn; tường + sàn
+  cao hơn tầng thì lệnh từ chối (như khi Claude tự đưa cả hai). Kết quả ghi `wall_height_from_plan_card`. Không thêm mã số mới (không
+  có số mới chờ duyệt).
+- Test: `NangCapIGopI4I5Tests` (3 test); `NangCapAKt2Tests.KT2_21` đổi theo dòng code mới (câu hỏi "không có sàn" vẫn hỏi khi tường lấy từ
+  `storey_height`, không hỏi khi tường lấy từ thẻ).
 
 ### Token (ký tự ÷ 3,5; cùng cách đo mục 3)
 

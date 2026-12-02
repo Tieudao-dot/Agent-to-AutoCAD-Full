@@ -108,6 +108,19 @@ namespace ClaudeCAD.Plugin.Core
 
         public static bool HasApprovedPlan => ApprovedState() != null;
 
+        /// <summary>
+        /// Gộp I4 + I5 (điểm người rà I4 để lại): build_3d_from_plan with storey_height and no wall_height builds walls of
+        /// storey − slab, so the card's wall height (arch.wall_height, also reached through storey_height) would not be used.
+        /// With an approved card that has the wall height, the tool takes it as wall_height (the card wins; storey_height
+        /// stays the floor-to-floor height, and the tool refuses when wall + slab is more than it). Null: nothing to add.
+        /// </summary>
+        public static double? CardWallHeight(IDictionary<string, object> call)
+        {
+            var st = ApprovedState();
+            if (st == null || call == null || !call.ContainsKey("storey_height") || call.ContainsKey("wall_height")) return null;
+            return st.Rows.TryGetValue("arch.wall_height", out var w) ? w.value : (double?)null;
+        }
+
         /// <summary>The chat whose turn runs now (a card belongs to the chat it was shown in).</summary>
         public static string CurrentChat { get { lock (_lock) return _chat; } }
 
