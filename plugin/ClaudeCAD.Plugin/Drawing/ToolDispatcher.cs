@@ -192,10 +192,8 @@ namespace ClaudeCAD.Plugin.Drawing
         /// </summary>
         private void GateParamPlan(ToolDef def, string tool, Params p)
         {
-            if (_host == null || !_host.ParamPlanOn || MacroRunning) return;
-            bool writes = def.WritesFor(p) || (def.Name == "batch_execute" && BatchWrites(p));
-            if (!writes) return;
-            var calls = new List<(string tool, IDictionary<string, object> call)>();
+            if (_host == null) return;
+            var calls = new List<(string tool, IDictionary<string, object> call, bool writes)>();
             if (def.Name == "batch_execute")
             {
                 if (p.Get("calls") is List<object> list)
@@ -203,12 +201,13 @@ namespace ClaudeCAD.Plugin.Drawing
                         if (c is Dictionary<string, object> d && d.TryGetValue("tool", out var t) && t is string name && _tools.TryGetValue(name, out var cd))
                         {
                             var cp = new Params(name, d.TryGetValue("params", out var pv) ? pv as Dictionary<string, object> : null);
-                            if (cd.WritesFor(cp)) calls.Add((name, cp.Raw));
+                            calls.Add((name, cp.Raw, cd.WritesFor(cp))); // a call that only reads never asks
                         }
             }
-            else calls.Add((tool, p.Raw));
-            if (!calls.Any(c => ParamPlan.Uncovered(c.tool, c.call).Count > 0)) return;
-            var rows = ParamPlan.GateRows(calls, _host.Plan, L.IsEnglish);
+            else calls.Add((tool, p.Raw, def.WritesFor(p)));
+            // KTJ-11: the decision is ParamPlan.GateCalls (⚙ off, macro replay, read only, numbers given / approved: no card)
+            var rows = ParamPlan.GateCalls(_host.ParamPlanOn, MacroRunning, calls, _host.Plan, L.IsEnglish);
+            if (rows == null) return;
             _host.ShowParamPlan(tool, rows);
             throw ToolException.Invalid(ParamPlan.GateRefusal);
         }

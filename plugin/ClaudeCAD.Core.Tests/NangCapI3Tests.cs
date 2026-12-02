@@ -404,7 +404,7 @@ namespace ClaudeCAD.Core.Tests
             var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
             Assert.Contains("if (row.Code.Length > 0 && list.Any(x => x.Code == row.Code)) continue;", ctl); // one row per number
             Assert.Contains("rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps", ctl); // only the table when the step plan is off
-            Assert.Contains("ParamPlan.NotePlan(rows)", ctl);
+            Assert.Contains("ParamPlan.NotePlan(shownRows)", ctl); // KTJ-07: only the rows shown
             Assert.Contains("ParamPlan.ForgetPlan(KeyFor(_transcriptDoc)); // nâng cấp đợt I3 / Test & sửa I3: a new chat", ctl);
             var tools = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "CompanyNumbersTools.cs");
             Assert.Contains("if (!PlanLogic.Allowed(plan, tool)) throw new ToolException(ErrorCodes.NotInPlan", tools);

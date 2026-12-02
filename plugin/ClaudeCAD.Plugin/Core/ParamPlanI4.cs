@@ -282,10 +282,54 @@ namespace ClaudeCAD.Plugin.Core
                 // A bare small number ("nhà 3 tầng", "trục 12") is not the user giving 3000 mm or 120 mm: then the card asks.
                 var forms = new List<(double v, string unit)> { (x, item.Unit) };
                 if (item.Unit == "mm") { forms.Add((x / 1000, "m")); forms.Add((x / 10, "cm")); }
-                return texts.Any(t => forms.Any(f => CompanyNumbers.UnitsAfterNumber(t, f.v).Any(u => WrittenWith(u, f.unit, f.v, f.unit == item.Unit))));
+                // KTJ-02: a file path / name is not the user giving a number ("QD-180.pdf"); a number counts only for the item the user
+                // names right before it in the same clause ("bậc cao 150 mm" is the riser, never the tread)
+                foreach (var t in texts)
+                    foreach (var clause in Clauses(StripPaths(t)))
+                        foreach (System.Text.RegularExpressions.Match m in NumberInText.Matches(clause))
+                        {
+                            if (!double.TryParse(m.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
+                            var after = System.Text.RegularExpressions.Regex.Match(clause.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
+                            var unit = after.Success ? after.Groups[1].Value.ToLowerInvariant() : "";
+                            if (!forms.Any(f => Math.Abs(f.v - n) < 1e-9 && WrittenWith(unit, f.unit, f.v, f.unit == item.Unit))) continue;
+                            if (NamedBefore(item, clause.Substring(0, m.Index))) return true;
+                        }
+                return false;
             }
             var s = System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
             return s.Trim().Length >= 4 && CompanyNumbers.UserTyped(s);
+        }
+
+        private static readonly System.Text.RegularExpressions.Regex NumberInText = new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\d.,])\d+(?:[.,]\d+)?(?![\d])");
+
+        /// <summary>KTJ-02: a message without its file paths and file names (a dropped "D:\DuAn\QD-180.pdf" gives no number).</summary>
+        public static string StripPaths(string text)
+        {
+            var t = text ?? "";
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"""[^""]*[\\/][^""]*""", " ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"(?:[A-Za-z]:)?[^\s""]*[\\/][^\s""]*", " ");
+            t = System.Text.RegularExpressions.Regex.Replace(t, @"[^\s""]+\.(?:pdf|docx?|xlsx?|xls|csv|txt|dwg|dxf|dwt|png|jpe?g|tiff?|json|zip)\b", " ", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
+            return t;
+        }
+
+        /// <summary>The clauses of a message: a number belongs to the words of its own clause ("3,3 m" keeps its decimal comma).</summary>
+        private static IEnumerable<string> Clauses(string text) =>
+            System.Text.RegularExpressions.Regex.Split(text ?? "", @",\s|;|\.\s|\.$|\n|\r").Where(c => c.Trim().Length > 0);
+
+        private static readonly HashSet<string> NameStopWords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "chiều", "của", "mặc", "định", "khi", "không", "cho", "có", "thì", "quá", "và", "một", "mẫu", "lớn", "nhất", "nhỏ", "các", "từ", "trong", "ghi",
+        };
+
+        /// <summary>KTJ-02: the user names this item before the number: every word of its name (but the filler words) is in the clause before it.</summary>
+        public static bool NamedBefore(NumberItem item, string before)
+        {
+            var words = System.Text.RegularExpressions.Regex.Replace(item.NameVi ?? "", @"\([^)]*\)", " ").ToLowerInvariant()
+                .Split(new[] { ' ', ',', ':', '/', '-', '×', '·' }, StringSplitOptions.RemoveEmptyEntries)
+                .Where(w => w.Any(char.IsLetter) && !NameStopWords.Contains(w)).Distinct().ToList();
+            if (words.Count == 0) return false;
+            var said = System.Text.RegularExpressions.Regex.Split((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+").Where(w => w.Length > 0).ToList();
+            return words.All(w => said.Contains(w));
         }
 
         /// <summary>
@@ -331,6 +375,19 @@ namespace ClaudeCAD.Plugin.Core
                         rows.Add(new CardRow { Code = r.Code, Name = r.Name, Value = r.Value, Kind = r.Kind, Source = r.Source, Number = r.Number });
                 }
             return rows;
+        }
+
+        /// <summary>
+        /// KTJ-11: the decision of the tool gate (ToolDispatcher.GateParamPlan), testable without AutoCAD. The card's rows when the call(s)
+        /// must wait for the user, else null: ⚙ off, a macro replay, nothing that writes, or every default number given by the user / approved.
+        /// calls: each call with whether it changes the drawing (a batch: every call of it; read-only ones never ask).
+        /// </summary>
+        public static List<CardRow> GateCalls(bool paramPlanOn, bool replaying, IEnumerable<(string tool, IDictionary<string, object> call, bool writes)> calls, string plan, bool english)
+        {
+            if (!paramPlanOn || replaying || calls == null) return null;
+            var writing = calls.Where(c => c.writes).Select(c => (c.tool, c.call)).ToList();
+            if (writing.Count == 0 || !writing.Any(c => Uncovered(c.tool, c.call).Count > 0)) return null;
+            return GateRows(writing, plan, english);
         }
 
         /// <summary>The refusal a stopped call returns to Claude (starts like the other confirmations, so a typed yes answers it).</summary>

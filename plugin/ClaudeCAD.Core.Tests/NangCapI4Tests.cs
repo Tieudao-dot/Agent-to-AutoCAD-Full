@@ -202,7 +202,9 @@ namespace ClaudeCAD.Core.Tests
                 var all = names.Select(n => (n, (object)(values.TryGetValue(n, out var v) ? v : 1234.0))).ToArray();
                 Assert.NotEmpty(ParamPlan.Uncovered("build_stair", Call(all)));
                 ParamPlan.ForgetTexts();
-                ParamPlan.NoteText("dựng thang bậc 150, rộng bậc 280, vế 1100, bản thang 120, khe 100, và 1234");
+                // KTJ-02: each number with the name of its item right before it (as the user would write it)
+                ParamPlan.NoteText(string.Join("; ", names.Select(n => NumberCatalog.Items.First(i => i.Params.Contains("build_stair:" + n)))
+                    .Select(i => i.NameVi + " " + (values.TryGetValue(i.Params.First(x => x.StartsWith("build_stair:")).Substring("build_stair:".Length), out var v) ? v : 1234.0) + " mm")));
                 try { Assert.Empty(ParamPlan.Uncovered("build_stair", Call(all))); }
                 finally { ParamPlan.ForgetTexts(); }
                 Assert.NotEmpty(ParamPlan.Uncovered("build_stair", Call(all))); // another chat (texts forgotten): not the user's
@@ -216,15 +218,30 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Empty(ParamPlan.Uncovered("build_stair", Call(("riser", 170.0))));
                 Assert.NotEmpty(ParamPlan.Uncovered("build_roof", Call(("type", "gable"))));
             }
-            var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
-            // skipped: ⚙ off, a macro replay, a read-only call (and batch calls that only read)
-            Assert.Contains("if (_host == null || !_host.ParamPlanOn || MacroRunning) return;", disp);
-            Assert.Contains("bool writes = def.WritesFor(p) || (def.Name == \"batch_execute\" && BatchWrites(p));", disp);
-            Assert.Contains("if (!writes) return;", disp);
-            Assert.Contains("if (cd.WritesFor(cp)) calls.Add((name, cp.Raw));", disp);
-            Assert.Contains("_host.ShowParamPlan(tool, rows);", disp);
-            Assert.Contains("throw ToolException.Invalid(ParamPlan.GateRefusal);", disp);
+            // KTJ-11: the gate's decision itself (ParamPlan.GateCalls), not lines of code
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.OnUserMessage("B", false);
+                var stair = (tool: "build_stair", call: (IDictionary<string, object>)Call(), writes: true);
+                Assert.NotNull(ParamPlan.GateCalls(true, false, new[] { stair }, PlanLogic.PlanFull, false));
+                Assert.Null(ParamPlan.GateCalls(false, false, new[] { stair }, PlanLogic.PlanFull, false)); // ⚙ off
+                Assert.Null(ParamPlan.GateCalls(true, true, new[] { stair }, PlanLogic.PlanFull, false));  // a macro replay
+                Assert.Null(ParamPlan.GateCalls(true, false, new[] { (stair.tool, stair.call, false) }, PlanLogic.PlanFull, false)); // read only
+                // a batch: a read-only call never asks; the writing ones make ONE card, one row per number
+                var rows = ParamPlan.GateCalls(true, false, new[]
+                {
+                    ("get_drawing_info", (IDictionary<string, object>)Call(), false),
+                    ("build_stair", (IDictionary<string, object>)Call(), true),
+                    ("build_stair", (IDictionary<string, object>)Call(("type", "u")), true),
+                    ("build_roof", (IDictionary<string, object>)Call(("type", "gable")), true),
+                }, PlanLogic.PlanFull, false);
+                Assert.Equal(rows.Count, rows.Select(r => r.Code).Distinct().Count());
+                Assert.Contains(rows, r => r.Code == "arch.stair_gap"); // the U stair's
+                Assert.Contains(rows, r => r.Code == "arch.roof_slope");
+                Assert.Null(ParamPlan.GateCalls(true, false, new[] { ("draw_line", (IDictionary<string, object>)Call(), true) }, PlanLogic.PlanFull, false));
+            }
             Assert.StartsWith("Confirmation required (parameter plan)", ParamPlan.GateRefusal);
+            Assert.Contains("var rows = ParamPlan.GateCalls(_host.ParamPlanOn, MacroRunning, calls, _host.Plan, L.IsEnglish);", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs"));
         }
 
         [Fact]
@@ -293,7 +310,7 @@ namespace ClaudeCAD.Core.Tests
             var wall = NumberCatalog.Get("arch.wall_height");
             ParamPlan.ForgetTexts();
             Assert.False(ParamPlan.UserGave(riser, 170.0));
-            ParamPlan.NoteText("tầng cao 3,3 m, bậc 170 nhé");
+            ParamPlan.NoteText("mỗi tầng tường cao 3,3 m, bậc cao 170 nhé"); // KTJ-02: each number after the name of its item
             try
             {
                 Assert.True(ParamPlan.UserGave(riser, 170.0));
@@ -384,6 +401,84 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false)", disp);
             Assert.Contains("var (enforced, forcedHere) = ParamPlan.Enforce(tool, pobj, false);", disp);
             Assert.Contains("BatchNumbers.Forced(forcedHere);", disp);
+        }
+
+        // ------------------------------------------------------------ Sửa KTJ-02 … 07
+
+        [Fact]
+        public void KTJ02_a_number_counts_only_for_the_item_named_before_it_and_never_from_a_file_path()
+        {
+            var riser = NumberCatalog.Get("arch.stair_riser");
+            var tread = NumberCatalog.Get("arch.stair_tread");
+            ParamPlan.ForgetTexts();
+            ParamPlan.NoteText("bậc cao 150 mm nhé");
+            ParamPlan.NoteText("theo file \"D:\\DuAn\\QD-180.pdf\" và D:/DuAn/TC-280.docx");
+            try
+            {
+                Assert.True(ParamPlan.UserGave(riser, 150.0));
+                Assert.False(ParamPlan.UserGave(tread, 150.0)); // (a) the riser's number is not the tread's
+                Assert.False(ParamPlan.UserGave(riser, 180.0)); // (b) a number in a path / file name
+                Assert.False(ParamPlan.UserGave(tread, 280.0));
+            }
+            finally { ParamPlan.ForgetTexts(); }
+            Assert.DoesNotContain("180", ParamPlan.StripPaths("xem D:\\DuAn\\QD-180.pdf"));
+            Assert.DoesNotContain("280", ParamPlan.StripPaths("xem QD-280.pdf giúp"));
+            Assert.True(ParamPlan.NamedBefore(riser, "cầu thang có bậc cao "));
+            Assert.False(ParamPlan.NamedBefore(tread, "cầu thang có bậc cao "));
+        }
+
+        [Fact]
+        public void KTJ04_05_a_roof_without_type_is_the_tools_hip_and_a_straight_stair_has_no_gap()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                var roof = ParamPlan.UsedCodes("build_roof", Call());
+                Assert.Contains("arch.roof_sloped_thickness", roof);
+                Assert.DoesNotContain("arch.roof_flat_thickness", roof);
+                Assert.Contains("arch.roof_flat_thickness", ParamPlan.UsedCodes("build_roof", Call(("type", "mái bằng"))));
+                // the card's sloped thickness is enforced on a roof without type
+                ParamPlan.OnUserMessage("C", false);
+                ParamPlan.NotePlan(new[] { Row("arch.roof_sloped_thickness", "100 mm", ParamPlan.Claude) });
+                ParamPlan.OnUserMessage("C", true);
+                Assert.Equal(100.0, ParamPlan.Enforce("build_roof", Call(("thickness", 150.0)), false).call["thickness"]);
+                Assert.DoesNotContain("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call()));
+                Assert.DoesNotContain("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call(("type", "l"))));
+                Assert.Contains("arch.stair_gap", ParamPlan.UsedCodes("build_stair", Call(("type", "u"))));
+                Assert.DoesNotContain("arch.stair_gap", ParamPlan.Uncovered("build_stair", Call()));
+            }
+        }
+
+        [Fact]
+        public void KTJ06_07_a_typed_yes_never_approves_changed_boxes_and_only_shown_rows_are_approved()
+        {
+            var ctl = Src("plugin", "ClaudeCAD.Plugin", "ChatController.cs");
+            Assert.Contains("if (Ui.PlanCardEdited(_planCards.Latest))", ctl);
+            Assert.Contains("ParamPlan.NotePlan(shownRows)", ctl);
+            var ui = Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs");
+            Assert.Contains("foreach (var x in editRows) { x.Box.IsReadOnly = true; x.Save.IsEnabled = false; }\n                lock (_openPlanEdits) _openPlanEdits.Remove(id);", ui.Replace("\r\n", "\n"));
+            var cards = new PlanCards();
+            cards.Shown("p1", true);
+            cards.Shown("p2", false);
+            Assert.Equal("p2", cards.Latest);
+            // KTJ-07: 45 rows, 40 shown: only those 40 are the plan
+            using (CompanyNumbers.Use(null))
+            {
+                var many = NumberCatalog.Items.Where(i => i.Tools.Contains("draw_rebar") || i.Tools.Contains("build_stair") || i.Tools.Contains("draw_mep"))
+                    .Select(i => Row(i.Code, CompanyNumbers.Show(i.Default, i.Unit), ParamPlan.Claude)).ToList();
+                Assert.True(many.Count > ParamPlan.MaxRows);
+                ParamPlan.OnUserMessage("D", false);
+                ParamPlan.NotePlan(ParamPlan.Cap(many, out _));
+                ParamPlan.OnUserMessage("D", true);
+                var hidden = many.Skip(ParamPlan.MaxRows).Select(r => r.Code).ToList();
+                // a hidden row is not part of the approved plan: never forced (the gate asks for it on a later card)
+                var h = hidden.First(c => c != "arch.stair_gap" && NumberCatalog.Get(c).Params.Any(p => p.StartsWith("build_stair:")));
+                var param = NumberCatalog.Get(h).Params.First(p => p.StartsWith("build_stair:")).Substring("build_stair:".Length);
+                Assert.Empty(ParamPlan.Enforce("build_stair", Call((param, 9.0)), false).forced);
+                Assert.Contains(h, ParamPlan.Uncovered("build_stair", Call()));
+                // a shown row is forced
+                var shown = many.Take(ParamPlan.MaxRows).First(r => NumberCatalog.Get(r.Code).Params.Any(p => p.StartsWith("draw_rebar:anchor")));
+                Assert.NotEmpty(ParamPlan.Enforce("draw_rebar", Call(("element", "beam"), ("anchor", 9.0)), false).forced);
+            }
         }
     }
 }

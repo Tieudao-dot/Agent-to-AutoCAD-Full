@@ -1854,7 +1854,8 @@ namespace ClaudeCAD.Plugin
             _turnAsked = true;
             lock (_gate) { _planSteps[id] = steps; _planChat[id] = ParamPlan.CurrentChat; }
             _planCards.Shown(id, rows.Count > 0); // KTI-36: a card without a table never keeps an old card's mark; nghi vấn 3: only the newest card's buttons count
-            if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
+            // KTJ-07: only the rows the card shows can be approved; a hidden row is asked by the gate on a later card
+            if (rows.Count > 0) ParamPlan.NotePlan(shownRows); // the tools' results compare their numbers with it
             else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
             // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its buttons
             Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
@@ -2872,7 +2873,13 @@ namespace ClaudeCAD.Plugin
                         break;
                     }
                 case "param_plan_approved":
-                    // nâng cấp đợt I4: the assistant found the user's typed answer a yes to the parameter plan card (its typed-confirmation rules)
+                    // nâng cấp đợt I4: the assistant found the user's typed answer a yes to the parameter plan card (its typed-confirmation rules).
+                    // KTJ-06: a card whose boxes the user changed is approved only by its button (a typed yes would run the old numbers)
+                    if (Ui.PlanCardEdited(_planCards.Latest))
+                    {
+                        Ui.AddNote(Tr("Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa."));
+                        break;
+                    }
                     ParamPlan.ApproveTyped();
                     break;
                 case "progress":

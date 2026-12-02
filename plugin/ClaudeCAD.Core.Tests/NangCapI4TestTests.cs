@@ -17,7 +17,7 @@ namespace ClaudeCAD.Core.Tests
             var wall = NumberCatalog.Get("arch.wall_height");
             var slab = NumberCatalog.Get("arch.slab_thickness");
             ParamPlan.ForgetTexts();
-            ParamPlan.NoteText("dựng nhà 3 tầng, trục 12 nhé, tường dày 220");
+            ParamPlan.NoteText("dựng nhà 3 tầng, trục 12 nhé, tường dày nhất nhận ra trên mặt bằng 220"); // KTJ-02: the item named before its number
             try
             {
                 Assert.False(ParamPlan.UserGave(wall, 3000.0)); // "3 tầng" is not 3 m
@@ -26,7 +26,7 @@ namespace ClaudeCAD.Core.Tests
             }
             finally { ParamPlan.ForgetTexts(); }
 
-            ParamPlan.NoteText("tầng cao 3,3 m, sàn 12 cm, bậc 170 nhé, cao 3.5 mét");
+            ParamPlan.NoteText("mỗi tầng tường cao 3,3 m, sàn dày 12 cm, bậc 170 nhé; tầng tường cao 3.5 mét"); // KTJ-02: named before the number
             try
             {
                 Assert.True(ParamPlan.UserGave(wall, 3300.0));  // "3,3 m"

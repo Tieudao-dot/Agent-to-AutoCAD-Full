@@ -566,6 +566,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Đã lưu {0} số vào bộ chuẩn \"{1}\": lần sau dùng số này."] = "Saved {0} number(s) into the standard \"{1}\": used from now on.",
             ["Không lưu: "] = "Not saved: ",
             ["Không lưu được số cho lần sau: "] = "Could not save the numbers for later: ",
+            ["Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa."] = "You changed numbers on the card: press Follow the plan to use them.",
             ["Thẻ này thuộc bản vẽ khác: mở lại bản vẽ đó rồi bấm."] = "This card belongs to another drawing: open that drawing, then press it.",
             ["Đã có kế hoạch mới hơn: bấm nút trên thẻ kế hoạch mới nhất."] = "There is a newer plan: use the buttons on the newest plan card.",
             ["Làm theo kế hoạch"] = "Follow the plan",

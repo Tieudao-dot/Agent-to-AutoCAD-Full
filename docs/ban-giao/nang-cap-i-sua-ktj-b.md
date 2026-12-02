@@ -5,14 +5,21 @@
 
 ## Đang dở
 
-- KTJ-01 đã sửa, có test. Lõi 1867 / 1867, trợ lý 482, build 3 target 0 lỗi.
-- Chờ báo cáo đầy đủ của kiểm tra độc lập (có thể thêm lỗi). Không chạy CI riêng: thread đợt F1 gộp và chạy CI.
+- KTJ-01, 02, 04, 05, 06, 07, 11 đã sửa, có test. Lõi 1870 / 1870, trợ lý 482 `# fail 0`, build 3 target 0 lỗi.
+- Không chạy CI riêng: thread đợt F1 gộp và chạy CI.
 
 ## Lỗi đã sửa
 
 | Mã | Lỗi | Cách sửa | Test |
 | --- | --- | --- | --- |
 | KTJ-01 (nặng) | Sau "Làm theo kế hoạch" (vd bậc 170), Claude gửi `"riser": "190"` (chuỗi) trong `batch_execute`: cổng cho qua, `Enforce` chỉ ép kiểu double / int / long, `Params.Num` đọc 190 → thang 190, khác thẻ | `ParamPlan.Enforce` ép **theo tên tham số** của số có trên thẻ đã duyệt, mọi kiểu giá trị (`WithCardNumber`). Số thì đặt số của thẻ. Chuỗi số ("190", "190mm", "1,9 m", "19 cm") hoặc chữ không đọc được thì đặt số của thẻ. Danh sách ([B, L] của móng) thì mọi phần tử theo thẻ. Kiểu "Ø6a190" giữ thanh, đổi bước theo thẻ ("Ø6a150"). Giá trị đã bằng số thẻ (viết kiểu khác) thì không đổi | `KTJ01_the_card_number_wins_whatever_the_type_Claude_writes_it_in` |
+
+| KTJ-02 (vừa) | `UserGave` chỉ xem số có trong tin khách: "bậc cao 150 mm" làm rộng bậc 150 thành "khách đưa"; số trong đường dẫn file ("QD-180.pdf") cũng tính | Bỏ đường dẫn / tên file trước khi so (`StripPaths`). Tách tin thành từng vế (dấu phẩy + cách, chấm phẩy, chấm, xuống dòng); một số chỉ tính cho mục mà **mọi từ trong tên mục** (bỏ từ đệm) đứng trước số trong cùng vế (`NamedBefore`). Số không kèm đơn vị vẫn theo luật I4T-01 | `KTJ02_…`; sửa câu thử trong `I4T01_…`, `Reviewer_4_…`, `D_a_call…` cho có tên mục |
+| KTJ-04 (vừa) | `build_roof` không có `type` → bỏ cả hai mã chiều dày mái → không ép | Thiếu `type` thì theo kiểu mặc định của lệnh (`RoofLogic.NormalizeType` → hip): dùng bản mái dốc, độ dốc, mái chìa. Kiểu lạ thì lệnh từ chối, mã để mơ hồ. Đã rà `draw_mep` (thiếu `use` ống thoát → mơ hồ, không so), `terrain` (theo `action`), `insert_library_block` (theo tên block) | `KTJ04_05_…` |
+| KTJ-05 (vừa) | `UsedCodes` không có nhánh `build_stair`: thang 1 vế vẫn hỏi `arch.stair_gap` | Nhánh `build_stair`: khe giữa hai vế chỉ cho thang chữ U (thiếu `type` = 1 vế) | `KTJ04_05_…` |
+| KTJ-06 (vừa) | Khách sửa ô trên thẻ rồi gõ "ok": duyệt số cũ | Thẻ còn ô đã sửa thì câu gõ đồng ý **không** duyệt; hiện "Cậu đã sửa số trên thẻ: bấm Làm theo kế hoạch để dùng số đã sửa." (có bản Anh). Thẻ đã trả lời (bất kỳ nút nào) thì khóa ô (`IsReadOnly`). Cờ đã sửa đọc không cần chạm ô (an toàn khác luồng) | `KTJ06_07_…` (kiểm code: phần thẻ cần WPF) |
+| KTJ-07 (nhẹ) | `NotePlan` ghi mọi dòng, thẻ chỉ hiện 40 | Chỉ các dòng đã hiện là kế hoạch; dòng ẩn không duyệt, không ép, cổng hỏi ở thẻ sau | `KTJ06_07_…` (hành vi: dòng ẩn không bị ép, cổng vẫn hỏi) |
+| KTJ-11 (nhẹ) | Nhiều chỗ chỉ kiểm dòng code | Quyết định của cổng tách thành `ParamPlan.GateCalls` (lõi). Test hành vi: ô ⚙ tắt, phát lại macro, lệnh chỉ đọc, batch có lệnh chỉ đọc + nhiều lệnh ghi (một thẻ, mỗi số một dòng), lệnh không có số | `D_a_call…` |
 
 **Soát các đường vào lệnh:**
 
@@ -27,13 +34,21 @@
 Test hành vi chạy ở lõi (`Enforce`, `BatchCollector`, `Params.Num` sau khi ép). Đường dispatcher (gọi thẳng / batch) kiểm bằng dòng
 code, vì dispatcher cần AutoCAD.
 
+## Quyết định tự chọn (theo cách chọn của luồng chính, 02/12)
+
+- KTJ-02: bỏ đường dẫn / tên file; số chỉ tính cho mục được gọi tên ngay trước nó trong cùng vế. Tên mục phải đủ các từ chính (vd
+  "bậc cao 150" là chiều cao bậc, không phải rộng bậc). Khách viết khác tên mục thì thẻ hỏi (an toàn hơn đoán).
+- KTJ-04: thiếu `type` mái thì theo kiểu mặc định của lệnh (4 dốc).
+- KTJ-06: thẻ có ô đã sửa thì chỉ nút "Làm theo kế hoạch" mới duyệt; gõ đồng ý thì nhắc bấm nút.
+- KTJ-07: chỉ duyệt / ép các dòng đã hiện; dòng ẩn để cổng hỏi ở thẻ sau.
+
 ## Con số chờ chủ dự án duyệt
 
 Không có số mới.
 
 ## Đã kiểm
 
-- Lõi **1867 / 1867** (thêm 1 test KTJ-01 nhiều trường hợp; sửa 2 dòng kiểm code cũ theo dòng batch mới).
+- Lõi **1870 / 1870**: thêm test KTJ-01, 02, 04 / 05, 06 / 07; test D đổi từ kiểm dòng code sang hành vi `GateCalls`; sửa câu thử của các test số khách đưa theo luật KTJ-02.
 - Trợ lý **482 / 482**, `# fail 0`. Build `net48`, `net8.0-windows`, `net10.0-windows`: 0 lỗi.
 
 ## Chưa kiểm
