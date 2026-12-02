@@ -28,7 +28,7 @@ namespace ClaudeCAD.Plugin.Core
                 case SampleDrawing: return english ? "company standard from a sample drawing" : "chuẩn công ty học từ bản vẽ mẫu";
                 case OpenDrawing: return english ? "read from the open drawing" : "đọc từ bản vẽ đang mở";
                 case PluginDefault: return english ? "plugin default" : "mặc định plugin";
-                default: return english ? "chosen by Claude, check it" : "Claude chọn / suy ra, cần kiểm";
+                default: return english ? "Claude's own choice, no source" : "Claude tự chọn, chưa có nguồn";
             }
         }
 
@@ -193,10 +193,30 @@ namespace ClaudeCAD.Plugin.Core
             lock (_lock) return _plans.TryGetValue(_chat, out var st) ? st.Rows : new Dictionary<string, (double, string)>(StringComparer.Ordinal);
         }
 
-        private static double? FirstNumber(string s)
+        /// <summary>
+        /// Sửa KTI (I3): a number as the card or a call writes it, in the item's own unit: "1:1000" of a scale is 1000; "3,6 m" of a
+        /// mm item is 3600; "Ø6a150" of a spacing is 150; a slope "1:2" of a degree item is 26,57°. Null when it has no number.
+        /// </summary>
+        public static double? Normalize(NumberItem item, string text)
         {
-            var m = System.Text.RegularExpressions.Regex.Match(s ?? "", @"-?\d+(?:[.,]\d+)?");
-            return m.Success ? double.Parse(m.Value.Replace(',', '.'), CultureInfo.InvariantCulture) : (double?)null;
+            var t = (text ?? "").Trim();
+            var ratio = System.Text.RegularExpressions.Regex.Match(t, @"^1\s*[:/]\s*(\d+(?:[.,]\d+)?)");
+            if (ratio.Success)
+            {
+                double n = double.Parse(ratio.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+                if (item.Unit == "scale") return n;
+                var (ok, v, _) = CompanyNumbers.Convert(item, n, "1:n");
+                return ok ? v : (double?)null;
+            }
+            var spaced = System.Text.RegularExpressions.Regex.Match(t, @"[ØøΦφ]\s*\d+\s*[aA@]\s*(\d+(?:[.,]\d+)?)");
+            if (spaced.Success) return double.Parse(spaced.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var m = System.Text.RegularExpressions.Regex.Match(t, @"(-?\d+(?:[.,]\d+)?)\s*([^\d\s(]*)");
+            if (!m.Success) return null;
+            double x = double.Parse(m.Groups[1].Value.Replace(',', '.'), CultureInfo.InvariantCulture);
+            var unit = m.Groups[2].Value.Trim();
+            if (unit.Length == 0) return x;
+            var c = CompanyNumbers.Convert(item, x, unit);
+            return c.ok ? c.value : x;
         }
 
         /// <summary>The parameter plan the card shows (its catalog numbers, as the card shows them): the next tool calls are compared with it.</summary>
@@ -205,8 +225,9 @@ namespace ClaudeCAD.Plugin.Core
             var d = new Dictionary<string, (double, string)>(StringComparer.Ordinal);
             foreach (var r in rows ?? Enumerable.Empty<CardRow>())
             {
-                var n = FirstNumber(r.Value);
-                if (r.Code.Length > 0 && n.HasValue && !d.ContainsKey(r.Code)) d[r.Code] = (n.Value, r.Value);
+                var item = r.Code.Length > 0 ? NumberCatalog.Find(r.Code) : null;
+                var n = item == null ? null : Normalize(item, r.Value);
+                if (item != null && n.HasValue && !d.ContainsKey(item.Code)) d[item.Code] = (n.Value, r.Value);
             }
             lock (_lock) _plans[_chat] = new PlanState { Rows = d, Fresh = true };
         }
@@ -214,21 +235,120 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>Forgets the plan of the chat of this turn (or of the chat <paramref name="key"/>).</summary>
         public static void ForgetPlan(string key = null) { lock (_lock) _plans.Remove(key ?? _chat); }
 
+        private static string Str(IDictionary<string, object> call, string k) =>
+            call != null && call.TryGetValue(k, out var v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture).Trim().ToLowerInvariant() : null;
+
+        /// <summary>
+        /// Sửa KTI (I3): the catalog numbers this call really uses, for the comparison with the plan card. A parameter shared by several
+        /// numbers (draw_mep diameter = five pipe sizes, insert_library_block width = four kinds of opening, terrain interval = three
+        /// scales…) counts only for the number the call picks (system + use, block name, element, kind, action…); when the call does
+        /// not tell which, none of them is compared.
+        /// </summary>
+        public static HashSet<string> UsedCodes(string tool, IDictionary<string, object> call)
+        {
+            var codes = new HashSet<string>(NumberCatalog.Items.Where(i => i.Tools.Contains(tool)).Select(i => i.Code), StringComparer.Ordinal);
+            void Keep(params string[] only) { foreach (var c in codes.Where(c => !only.Contains(c)).ToList()) codes.Remove(c); }
+            void Drop(params string[] these) { foreach (var c in these) codes.Remove(c); }
+            switch (tool)
+            {
+                case "draw_mep":
+                {
+                    var sys = Str(call, "system") ?? "";
+                    var use = Str(call, "use");
+                    string size = null;
+                    if (sys == "supply" || sys == "hot") size = (use ?? "branch") == "main" ? "m.size_supply_main" : "m.size_supply_branch";
+                    else if (sys == "drain") size = use == "floor" ? "m.size_drain_floor" : use == "wc" || use == "stack" ? "m.size_drain_wc" : null;
+                    else if (sys == "vent") size = "m.size_vent";
+                    Drop("m.size_supply_branch", "m.size_supply_main", "m.size_drain_floor", "m.size_drain_wc", "m.size_vent");
+                    if (size != null) codes.Add(size);
+                    Drop(sys.StartsWith("duct", StringComparison.Ordinal) ? "m.pipe_bend" : "m.duct_bend");
+                    if (sys != "drain") Drop(codes.Where(c => c.StartsWith("m.min_slope_", StringComparison.Ordinal) || c == "m.drain_slope").ToArray());
+                    Drop("m.top_below_beam", "m.top_below_slab"); // which one depends on the beams over the route
+                    break;
+                }
+                case "build_footing":
+                {
+                    bool strip = Str(call, "kind") == "strip";
+                    Drop(strip ? new[] { "s.pad_size", "s.pad_height" } : new[] { "s.strip_width", "s.strip_height" });
+                    Drop(Str(call, "lean") == "false" ? "s.cover_footing_lean" : "s.cover_footing_nolean");
+                    break;
+                }
+                case "draw_rebar":
+                {
+                    var el = Str(call, "element") ?? "";
+                    var beam = new[] { "s.cover_beam", "s.anchor", "s.stirrup_end_spacing", "s.stirrup_mid_spacing", "s.first_stirrup", "s.clear_bottom", "s.clear_top" };
+                    var column = new[] { "s.cover_column", "s.lap_column", "s.tie_spacing", "s.clear_column" };
+                    var slab = new[] { "s.cover_slab", "s.slab_bar_spacing" };
+                    Drop("s.cover_footing_lean", "s.cover_footing_nolean");
+                    if (el != "beam") Drop(beam);
+                    if (el != "column") Drop(column);
+                    if (el != "slab") Drop(slab);
+                    break;
+                }
+                case "terrain":
+                {
+                    var action = Str(call, "action") ?? "";
+                    var byAction = new Dictionary<string, string[]>
+                    {
+                        ["contours"] = new[] { "t.contour_500", "t.contour_1000", "t.contour_2000", "t.major_every", "t.plan_scale" },
+                        ["profile"] = new[] { "t.profile_scale_h", "t.profile_scale_v", "t.datum_margin", "t.stake_detail" },
+                        ["cross_sections"] = new[] { "t.cross_scale", "t.cross_half_width", "t.stake_detail" },
+                        ["stations"] = new[] { "t.stake_detail", "t.plan_tick" },
+                    };
+                    var all = byAction.Values.SelectMany(x => x).Distinct().ToList();
+                    Drop(all.Where(c => !(byAction.TryGetValue(action, out var mine) && mine.Contains(c))).ToArray());
+                    if (action == "contours")
+                    {
+                        // the interval of the scale nearest the plan's (TerrainLogic.ContourIntervals)
+                        double sc = call != null && call.TryGetValue("scale", out var sv) && sv != null ? Convert.ToDouble(sv, CultureInfo.InvariantCulture) : CompanyNumbers.Value("t.plan_scale");
+                        var near = new[] { 500, 1000, 2000 }.OrderBy(x => Math.Abs(Math.Log(x / sc))).First();
+                        Drop(new[] { "t.contour_500", "t.contour_1000", "t.contour_2000" }.Where(c => c != "t.contour_" + near).ToArray());
+                    }
+                    break;
+                }
+                case "insert_library_block":
+                {
+                    var it = LibraryBlocks.Find(Str(call, "name") ?? "");
+                    Drop("arch.door_width", "arch.double_door_width", "arch.sliding_door_width", "arch.window_width", "arch.opening_wall_depth");
+                    if (it?.WidthCode != null) codes.Add(it.WidthCode);
+                    if (it?.DepthCode != null) codes.Add(it.DepthCode);
+                    break;
+                }
+            }
+            // what is still ambiguous: a parameter of this tool shared by several of the numbers left
+            foreach (var g in NumberCatalog.Items.Where(i => codes.Contains(i.Code))
+                         .SelectMany(i => ParamsFor(i, tool).Take(1).Select(p => (p, i.Code))).GroupBy(x => x.p).Where(g => g.Count() > 1))
+                foreach (var x in g) codes.Remove(x.Code);
+            return codes;
+        }
+
         /// <summary>
         /// The numbers this call uses that differ from the plan card (the user changed the standard meanwhile, or the call passes another
-        /// value): "Chiều cao bậc: kế hoạch 170 mm, lệnh dùng 160 mm". Empty when no plan has the tool's numbers.
+        /// value): "Chiều cao bậc: kế hoạch 170 mm, lệnh dùng 160 mm". Compared in the item's unit (Normalize); only the numbers the call
+        /// really uses (UsedCodes); a number given through another parameter (storey_height for the wall height) is not compared.
         /// </summary>
         public static List<string> Mismatch(string tool, IDictionary<string, object> call, bool english)
         {
-            Dictionary<string, (double value, string shown)> plan;
-            plan = CurrentPlan();
+            var plan = CurrentPlan();
             var list = new List<string>();
             if (plan.Count == 0) return list;
+            var used = UsedCodes(tool, call);
             foreach (var r in For(tool, call, english))
             {
-                if (!plan.TryGetValue(r.Code, out var p)) continue;
-                var used = r.Given ? FirstNumber(r.Value) : r.Number;
-                if (!used.HasValue || Math.Abs(used.Value - p.value) < 1e-6) continue;
+                if (!used.Contains(r.Code) || !plan.TryGetValue(r.Code, out var p)) continue;
+                var item = NumberCatalog.Get(r.Code);
+                double? n;
+                if (r.Given)
+                {
+                    var direct = ParamsFor(item, tool).FirstOrDefault();
+                    if (direct == null || !Has(call, direct)) continue; // given through a derived parameter
+                    var v = call[direct];
+                    n = v is double d ? d : v is int k ? k : v is long l ? l : v is IEnumerable<object> seq && !(v is string)
+                        ? seq.Select(o => Normalize(item, Convert.ToString(o, CultureInfo.InvariantCulture))).FirstOrDefault()
+                        : Normalize(item, Convert.ToString(v, CultureInfo.InvariantCulture));
+                }
+                else n = r.Number;
+                if (!n.HasValue || Math.Abs(n.Value - p.value) < 1e-6 * Math.Max(1, Math.Abs(p.value))) continue;
                 list.Add(english ? $"{r.Name}: plan {p.shown}, the call used {r.Value}" : $"{r.Name}: kế hoạch {p.shown}, lệnh dùng {r.Value}");
             }
             return list;
@@ -236,46 +356,87 @@ namespace ClaudeCAD.Plugin.Core
 
         // ------------------------------------------------------------ the plan card
 
-        /// <summary>One row of the plan card as Claude sent it (propose_plan parameters).</summary>
+        /// <summary>One row of the plan card as Claude sent it (propose_plan parameters); after Resolve, the row the card shows.</summary>
         public sealed class CardRow
         {
             public string Code = "", Name = "", Value = "", Source = "";
             public int Kind;
+            /// <summary>Sửa KTI (I3): Claude's own words, shown apart from the source ("ghi chú của Claude: …"), never as a source.</summary>
+            public string Note = "";
+        }
+
+        /// <summary>Words that make a text look like a document source (a standard, a file, a page): never shown as a source Claude wrote.</summary>
+        private static readonly System.Text.RegularExpressions.Regex DocLike = new System.Text.RegularExpressions.Regex(
+            @"\.(pdf|docx?|xlsx?|xls|csv|dwg|dxf|dwt|png|jpe?g|tiff?|txt|json)\b|\btr\s*\.|\btrang\b|\bpages?\b|\bsheet\b|\bbộ\b|\bbo chuan\b|\bchuẩn\b|\btiêu\s*chuẩn\b|\bstandard\b|\btcvn\b|\btcxd\b|\biso\b|\bquy\s*(định|chuẩn|phạm)\b|\bnghị định\b|\bthông tư\b|\bfile\b|\btài liệu\b|\bdocument\b|“|”|""",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.CultureInvariant);
+
+        /// <summary>The fixed label a row's source starts with, so the kind is read at a glance (not only by its number).</summary>
+        public static string Label(int kind, bool english) => KindName(kind, english);
+
+        /// <summary>Claude's note, cut; dropped (with a fixed note) when it looks like a document source.</summary>
+        private static string NoteOf(string words, bool english)
+        {
+            var t = Clean(words, 120);
+            if (t.Length == 0) return "";
+            return DocLike.IsMatch(t) ? (english ? "(Claude's note left out: it looked like a document source)" : "(bỏ ghi chú của Claude: giống nguồn tài liệu)") : t;
         }
 
         /// <summary>
-        /// The row the card shows. A number of the catalog with a document / default source (kinds 2, 3, 5) gets its value and source from
-        /// the plugin, whatever Claude wrote. A kind 2 / 3 / 5 without a catalog code becomes
-        /// kind 6 ("Claude chọn / suy ra") with Claude's words kept as a note: the card never shows a file or a page the plugin did not save.
+        /// Sửa KTI (I3): the row the card shows. EVERY source is made from data, never from Claude's free text:
+        /// 2 / 3 / 5 from the plugin (Describe) for a catalog code of this plan; 1 from the user's own words, checked against the chat;
+        /// 4 a fixed pattern with the object / layer name only (cut, one line, nothing that looks like a document);
+        /// 6 the fixed label "Claude tự chọn, chưa có nguồn". Claude's words go to Note, shown apart and without document-like words.
         /// </summary>
         public static CardRow Resolve(CardRow r, bool english, string plan = null)
         {
             var item = string.IsNullOrWhiteSpace(r.Code) ? null : NumberCatalog.Find(r.Code.Trim());
             // Test & sửa I3: a number of a tool outside this machine's plan / work mode is not looked up (no value, no source of it)
             if (item != null && plan != null && !NumberCatalog.Visible(item, plan)) item = null;
-            var outRow = new CardRow { Code = item?.Code ?? "", Name = Clean(r.Name, 120), Value = Clean(r.Value, 80), Kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind, Source = Clean(r.Source, 300) };
+            int kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind;
+            var outRow = new CardRow { Code = item?.Code ?? "", Name = Clean(r.Name, 120), Value = Clean(r.Value, 80) };
             if (outRow.Name.Length == 0 && item != null) outRow.Name = english ? item.NameEn : item.NameVi;
-            if (outRow.Kind == CustomerStandard || outRow.Kind == SampleDrawing || outRow.Kind == PluginDefault)
+            var words = Clean(r.Source, 300);
+            void AsClaude(string why)
             {
-                if (item != null)
+                outRow.Kind = Claude;
+                outRow.Source = english ? "Claude's own choice, no source" : "Claude tự chọn, chưa có nguồn";
+                outRow.Note = why;
+            }
+            switch (kind)
+            {
+                case CustomerStandard:
+                case SampleDrawing:
+                case PluginDefault:
+                    if (item != null)
+                    {
+                        // the plugin's source wins (the standard in use may set a number Claude called a default, or the other way round)
+                        (outRow.Kind, outRow.Source) = Describe(item.Code, english);
+                        outRow.Value = CompanyNumbers.Show(CompanyNumbers.Value(item.Code), item.Unit);
+                        return outRow;
+                    }
+                    AsClaude(english ? "Claude named a document / default the plugin has no saved source for" : "Claude ghi là có nguồn tài liệu / mặc định nhưng plugin không có nguồn đã lưu");
+                    return outRow;
+                case User:
+                    if (SaidByUser(words, outRow.Value))
+                    {
+                        outRow.Kind = User;
+                        outRow.Source = Label(User, english) + ": “" + Clean(words, 120) + "”"; // the user's own words, checked
+                        return outRow;
+                    }
+                    AsClaude(english ? "not found in your messages" : "không thấy trong tin khách gõ");
+                    return outRow;
+                case OpenDrawing:
                 {
-                    // the plugin's source wins (the standard in use may set a number Claude called a default, or the other way round)
-                    (outRow.Kind, outRow.Source) = Describe(item.Code, english);
-                    outRow.Value = CompanyNumbers.Show(CompanyNumbers.Value(item.Code), item.Unit);
+                    var what = Clean(words, 60);
+                    if (what.Length == 0 || DocLike.IsMatch(what)) { AsClaude(english ? "the object / layer named looked like a document" : "tên đối tượng / layer giống nguồn tài liệu"); return outRow; }
+                    outRow.Kind = OpenDrawing;
+                    outRow.Source = english ? $"read from the open drawing (by Claude, not checked): {what}" : $"đọc từ bản vẽ đang mở (Claude đọc, chưa soát): {what}";
                     return outRow;
                 }
-                outRow.Source = (english ? "the plugin has no saved source for this; Claude wrote: " : "plugin không có nguồn đã lưu cho số này; Claude ghi: ") + Cut(outRow.Source, 160);
-                outRow.Kind = Claude;
+                default:
+                    AsClaude(NoteOf(words, english));
+                    return outRow;
             }
-            else if (outRow.Kind == User && !SaidByUser(outRow.Source, outRow.Value))
-            {
-                // "the user said it" only when the user's own messages in this chat have those words with that number
-                outRow.Source = (english ? "not found in your messages; Claude wrote: " : "không thấy trong tin khách gõ; Claude ghi: ") + Cut(outRow.Source, 160);
-                outRow.Kind = Claude;
-            }
-            else if (outRow.Kind == OpenDrawing)
-                outRow.Source = (english ? "read by Claude, not checked: " : "Claude đọc, chưa soát: ") + outRow.Source;
-            return outRow;
         }
     }
 }

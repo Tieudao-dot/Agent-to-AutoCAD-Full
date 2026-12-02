@@ -13,7 +13,7 @@ const planParameter = z.object({
   value: z.string().min(1).max(80).describe('The value as used, e.g. "160".'),
   unit: z.string().max(20).optional(),
   source_kind: z.number().int().min(1).max(6).describe('1 user said it, 2 customer standard, 3 company standard from a sample drawing, 4 read from the open drawing, 5 plugin default, 6 your choice / inference / "gợi ý của skill <name>".'),
-  source_note: z.string().min(1).max(300).describe('Where it comes from, e.g. the user\'s words, the object / layer read, "gợi ý của skill ve-3d-kien-truc".'),
+  source_note: z.string().min(1).max(300).describe('1: the user\'s words copied exactly from their message; 4: only the object / layer read (e.g. "polyline layer A-WALL"); 6: a short reason (e.g. "gợi ý của skill ve-3d-kien-truc"), shown as your note. Never a standard, file or page: those come from the plugin by code.'),
 });
 
 export const LOCAL_TOOL_NAMES = ['request_confirmation', 'propose_plan', 'report_progress', 'suggest_next_steps', 'propose_skill'];

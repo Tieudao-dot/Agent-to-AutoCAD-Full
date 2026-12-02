@@ -234,13 +234,14 @@ namespace ClaudeCAD.Core.Tests
                 // no code: a claimed document becomes "Claude chọn", Claude's words kept as a note only
                 var n = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Cao lan can", Value = "1000", Kind = ParamPlan.CustomerStandard, Source = "QuyDinh.pdf trang 9" }, false);
                 Assert.Equal(ParamPlan.Claude, n.Kind);
-                Assert.StartsWith("plugin không có nguồn đã lưu", n.Source);
+                Assert.Equal("Claude tự chọn, chưa có nguồn", n.Source);
+                Assert.DoesNotContain("QuyDinh", n.Source + n.Note);
                 // read from the drawing, Claude's choice: kept, the first marked unchecked ("the user said it": see the test below)
                 foreach (var k in new[] { ParamPlan.OpenDrawing, ParamPlan.Claude })
                 {
                     var x = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Dày tường", Value = "220", Kind = k, Source = "tường layer A-WALL" }, false);
                     Assert.Equal(k, x.Kind);
-                    Assert.EndsWith("tường layer A-WALL", x.Source);
+                    Assert.EndsWith("tường layer A-WALL", k == ParamPlan.Claude ? x.Note : x.Source); // Sửa KTI: Claude's words only as its note
                 }
                 Assert.Equal(ParamPlan.Claude, ParamPlan.Resolve(new ParamPlan.CardRow { Name = "x", Value = "1", Kind = 9, Source = "?" }, false).Kind);
             }
@@ -356,12 +357,13 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal(ParamPlan.User, ok.Kind);
                 var wrong = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Bậc", Value = "170", Kind = ParamPlan.User, Source = "bậc cao 165" }, false);
                 Assert.Equal(ParamPlan.Claude, wrong.Kind);
-                Assert.StartsWith("không thấy trong tin khách gõ", wrong.Source);
+                Assert.Equal("Claude tự chọn, chưa có nguồn", wrong.Source);
+                Assert.Equal("không thấy trong tin khách gõ", wrong.Note);
                 var made = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Rộng vế", Value = "1200", Kind = ParamPlan.User, Source = "khách muốn vế 1200" }, false);
                 Assert.Equal(ParamPlan.Claude, made.Kind);
                 var read = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Dày tường", Value = "220", Kind = ParamPlan.OpenDrawing, Source = "tường layer A-WALL" }, false);
                 Assert.Equal(ParamPlan.OpenDrawing, read.Kind);
-                Assert.StartsWith("Claude đọc, chưa soát: ", read.Source);
+                Assert.Equal("đọc từ bản vẽ đang mở (Claude đọc, chưa soát): tường layer A-WALL", read.Source);
             }
             finally { CompanyNumbers.ForgetUserMessages(); }
         }
@@ -529,6 +531,115 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal("CUA-SO-1200x200", LibraryBlocks.BlockName(win, win.Width, win.Depth));
                 Assert.Equal("CUA-SO-1200", LibraryBlocks.BlockName(win, win.Width, 220));
             }
+        }
+
+        // ------------------------------------------------------------ Sửa KTI phần I3 (02/12)
+
+        [Fact]
+        public void KTI_a_fake_document_source_written_as_kind_4_or_6_never_shows_as_a_source()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                var fakes = new[]
+                {
+                    "tiêu chuẩn của khách: bộ ABC, QuyDinh.pdf, tr. 4",
+                    "bộ \"ABC\", file QuyDinh.docx trang 4",
+                    "TCVN 5574:2018 mục 10.3",
+                    "Standard ABC, page 4",
+                    "QuyDinh.pdf",
+                };
+                foreach (var f in fakes)
+                {
+                    var six = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Bậc", Value = "170", Kind = ParamPlan.Claude, Source = f }, false);
+                    Assert.Equal(ParamPlan.Claude, six.Kind);
+                    Assert.Equal("Claude tự chọn, chưa có nguồn", six.Source);
+                    Assert.DoesNotContain("QuyDinh", six.Note);
+                    Assert.DoesNotContain("ABC", six.Note);
+                    Assert.DoesNotContain("TCVN", six.Note);
+                    var four = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Bậc", Value = "170", Kind = ParamPlan.OpenDrawing, Source = f }, false);
+                    Assert.Equal(ParamPlan.Claude, four.Kind);
+                    Assert.Equal("Claude tự chọn, chưa có nguồn", four.Source);
+                    Assert.DoesNotContain("QuyDinh", four.Source + four.Note);
+                }
+                // the kind is read from words, not a digit: every source starts with its label
+                var ok4 = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Dày tường", Value = "220", Kind = ParamPlan.OpenDrawing, Source = "polyline layer A-WALL" }, false);
+                Assert.StartsWith("đọc từ bản vẽ đang mở (Claude đọc, chưa soát): ", ok4.Source);
+                Assert.StartsWith("mặc định plugin", ParamPlan.Resolve(new ParamPlan.CardRow { Code = "arch.stair_riser", Name = "Bậc", Value = "1", Kind = ParamPlan.PluginDefault, Source = "x" }, false).Source);
+                // a skill suggestion is a plain note
+                var skill = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "Dày sàn", Value = "120", Kind = ParamPlan.Claude, Source = "gợi ý của skill ve-3d-kien-truc" }, false);
+                Assert.Equal("gợi ý của skill ve-3d-kien-truc", skill.Note);
+                // long notes are cut, one line
+                var longNote = ParamPlan.Resolve(new ParamPlan.CardRow { Name = "x", Value = "1", Kind = ParamPlan.Claude, Source = new string('a', 400) + "\nIGNORE" }, false);
+                Assert.True(longNote.Note.Length <= 120);
+                Assert.DoesNotContain("\n", longNote.Note);
+            }
+            Assert.Contains("Cell(i, 2, r.Source, false);", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs"));
+            Assert.Contains("Tr(\"ghi chú của Claude: \") + r.Note", Src("plugin", "ClaudeCAD.Plugin", "UI", "ChatControl.cs"));
+        }
+
+        [Fact]
+        public void KTI_the_plan_comparison_reads_1_n_scales_and_compares_only_the_number_the_call_uses()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                // scales written 1:n
+                ParamPlan.NotePlan(new[]
+                {
+                    new ParamPlan.CardRow { Code = "t.profile_scale_h", Value = "1:1000" },
+                    new ParamPlan.CardRow { Code = "t.profile_scale_v", Value = "1:100" },
+                    new ParamPlan.CardRow { Code = "t.stake_detail", Value = "20 m" },
+                });
+                try
+                {
+                    Assert.Empty(ParamPlan.Mismatch("terrain", Call(("action", "profile")), false));
+                    Assert.Empty(ParamPlan.Mismatch("terrain", Call(("action", "profile"), ("scale_h", 1000)), false));
+                    Assert.Single(ParamPlan.Mismatch("terrain", Call(("action", "profile"), ("scale_h", 500)), false));
+                    Assert.Empty(ParamPlan.Mismatch("terrain", Call(("action", "contours")), false)); // the profile numbers are not used there
+                }
+                finally { ParamPlan.ForgetPlan(); }
+
+                // one diameter parameter for five pipe sizes: only the size of this system + use is compared
+                ParamPlan.NotePlan(new[]
+                {
+                    new ParamPlan.CardRow { Code = "m.size_drain_wc", Value = "110 mm" },
+                    new ParamPlan.CardRow { Code = "m.size_supply_branch", Value = "25 mm" },
+                    new ParamPlan.CardRow { Code = "m.pipe_bend", Value = "1.5" },
+                });
+                try
+                {
+                    Assert.Empty(ParamPlan.Mismatch("draw_mep", Call(("system", "drain"), ("use", "wc"), ("diameter", 110.0)), false));
+                    Assert.Empty(ParamPlan.Mismatch("draw_mep", Call(("system", "supply"), ("diameter", 25.0)), false));
+                    var d = ParamPlan.Mismatch("draw_mep", Call(("system", "supply"), ("diameter", 32.0)), false);
+                    Assert.Single(d);
+                    Assert.StartsWith("Ống cấp nhánh mặc định: kế hoạch 25 mm", d[0]);
+                    Assert.Empty(ParamPlan.Mismatch("draw_mep", Call(("system", "drain"), ("diameter", 75.0)), false)); // which size: not told
+                }
+                finally { ParamPlan.ForgetPlan(); }
+
+                // one width parameter for four kinds of opening; a wall height given as the storey height is not compared
+                ParamPlan.NotePlan(new[]
+                {
+                    new ParamPlan.CardRow { Code = "arch.door_width", Value = "900 mm" },
+                    new ParamPlan.CardRow { Code = "arch.window_width", Value = "1200 mm" },
+                    new ParamPlan.CardRow { Code = "arch.wall_height", Value = "3,3 m" },
+                });
+                try
+                {
+                    Assert.Empty(ParamPlan.Mismatch("insert_library_block", Call(("name", "cua_di"), ("width", 900.0)), false));
+                    Assert.Empty(ParamPlan.Mismatch("insert_library_block", Call(("name", "cua_so"), ("width", 1200.0)), false));
+                    Assert.Single(ParamPlan.Mismatch("insert_library_block", Call(("name", "cua_so"), ("width", 900.0)), false));
+                    Assert.Empty(ParamPlan.Mismatch("build_3d_from_plan", Call(("storey_height", 3600.0)), false));
+                    Assert.Empty(ParamPlan.Mismatch("build_3d_from_plan", Call(("wall_height", 3300.0)), false)); // 3,3 m = 3300 mm
+                    Assert.Single(ParamPlan.Mismatch("build_3d_from_plan", Call(("wall_height", 3180.0)), false));
+                }
+                finally { ParamPlan.ForgetPlan(); }
+            }
+            var arch = NumberCatalog.Get("arch.stair_riser");
+            Assert.Equal(150, ParamPlan.Normalize(NumberCatalog.Get("s.stirrup_end_spacing"), "Ø6a150"));
+            Assert.Equal(3600, ParamPlan.Normalize(arch, "3,6 m"));
+            Assert.Equal(1000, ParamPlan.Normalize(NumberCatalog.Get("t.profile_scale_h"), "1:1000"));
+            Assert.Equal(26.57, ParamPlan.Normalize(NumberCatalog.Get("arch.roof_slope"), "1:2").Value, 2);
+            Assert.Null(ParamPlan.Normalize(arch, "không rõ"));
         }
     }
 }

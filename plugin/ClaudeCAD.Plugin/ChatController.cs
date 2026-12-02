@@ -2761,7 +2761,7 @@ namespace ClaudeCAD.Plugin
                         // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its two buttons
                         Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
-                        var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}").ToList();
+                        var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}" + (r.Note.Length > 0 ? " (" + Tr("ghi chú của Claude: ") + r.Note + ")" : "")).ToList();
                         if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") + (table.Count > 0 ? "\n" + Tr("Thông số") + ":\n" + string.Join("\n", table) : "") }));
                         break;

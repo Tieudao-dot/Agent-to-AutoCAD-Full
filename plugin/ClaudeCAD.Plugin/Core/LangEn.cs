@@ -538,6 +538,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Số"] = "Number",
             ["Giá trị"] = "Value",
             ["Nguồn"] = "Source",
+            ["ghi chú của Claude: "] = "Claude's note: ",
             ["Làm theo kế hoạch"] = "Follow the plan",
             ["Sửa"] = "Change",
             ["Gõ số cần đổi, Claude sửa bảng và hỏi lại"] = "Type the numbers to change; Claude updates the table and asks again",

@@ -3465,7 +3465,17 @@ namespace ClaudeCAD.Plugin.UI
                 g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
                 Cell(++i, 0, r.Name, false);
                 Cell(i, 1, r.Value, false);
-                Cell(i, 2, r.Kind + ". " + r.Source, false);
+                Cell(i, 2, r.Source, false); // Sửa KTI (I3): the label of the kind is the start of the source, made by the plugin
+                if (!string.IsNullOrEmpty(r.Note))
+                {
+                    // Claude's own words: apart from the source, marked as such
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    var n = new TextBlock { Text = Tr("ghi chú của Claude: ") + r.Note, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 8, 2) };
+                    Theme.Ref(n, TextBlock.ForegroundProperty, Theme.MutedFg);
+                    Grid.SetRow(n, ++i);
+                    Grid.SetColumn(n, 2);
+                    g.Children.Add(n);
+                }
             }
             var box = new StackPanel();
             var title = new TextBlock { Text = Tr("Thông số"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
