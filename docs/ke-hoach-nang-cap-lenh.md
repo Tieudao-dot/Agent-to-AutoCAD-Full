@@ -344,9 +344,9 @@ của mình; luồng chính có lịch kiểm mỗi giờ (`trig_01G1bdZMSfWkwVV
 
 | Bước | Thread | Nhánh | Trạng thái |
 | --- | --- | --- | --- |
-| I4 viết (thẻ kế hoạch: số đề xuất nổi rõ, sửa trên thẻ, lưu cho lần sau, plugin tự hiện thẻ, sàn 120) | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i4` (từ `full/nang-cap-i-tong-the` @ `2d1a6c3`) | Giao 02/12 17h25 |
-| I5 viết (hỏi trước khi đọc tài liệu ở thư mục khác) | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i5` (từ `2d1a6c3`) | Giao 02/12 17h25 |
-| I5 rà, I4 rà | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i5-test`, `full/nang-cap-i4-test` | Bước 0 (đọc trước) từ 17h25; rà khi từng đợt viết xong |
-| Gộp + CI | Thread đợt F1 | `full/nang-cap-i-tong-the` | Chờ |
-| Kiểm tra độc lập (agent mới) → sửa / soát | Thread mới | | Chờ |
+| I4 viết (thẻ kế hoạch: số đề xuất nổi rõ, sửa trên thẻ, lưu cho lần sau, plugin tự hiện thẻ, sàn 120) | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i4` (từ `full/nang-cap-i-tong-the` @ `2d1a6c3`) | **Xong:** code `c13c88f`, CI 46862767933 (`1976cea`) + 46887257846 (`ba8591e`) xanh (`# fail 0`, lõi 1844, trợ lý 479; 3 test trợ lý cũ thay bằng 2 test mới + test lõi). Đủ 11 điểm bước 0 của người rà. Chờ duyệt: sàn 120, tên bộ "Số riêng dd-MM-yyyy". Bàn giao: `docs/ban-giao/nang-cap-i4.md` |
+| I5 viết (hỏi trước khi đọc tài liệu ở thư mục khác) | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i5` (từ `2d1a6c3`) | **Xong:** code `aee3529`, CI 46861488496 + 46863698054 xanh (`# fail 0`, lõi 1849, trợ lý 483). Đủ 9 điểm bước 0. Không số mới. Bàn giao: `docs/ban-giao/nang-cap-i5.md` |
+| I5 rà, I4 rà | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i5-test`, `full/nang-cap-i4-test` | **Xong 02/12 20h25** (từ 20h, sau khi hạn mức mở lại). I5: 3 lỗi (OneDrive, file kéo từ thư mục mạng, thẻ thêm dòng đường dẫn do plugin ghi), code `f533c29`, CI 46888542360 xanh (lõi 1852, trợ lý 483). I4: 2 lỗi (số không kèm đơn vị bị tính là khách đã đưa; lưu lại số không đổi), code `b99eae5`, CI 46890148394 xanh (lõi 1846, trợ lý 479). Để lại: `storey_height` không bị ép theo thẻ (giao xử lý ở bước gộp). Bàn giao: `docs/ban-giao/nang-cap-i{4,5}-test.md` |
+| Gộp + CI | Thread đợt F1 | `full/nang-cap-i-tong-the` | Gộp `1ca83b1` 20h33 (không xung đột; lõi 1866, trợ lý 482 tại máy). Đang: tài liệu, rà chéo I4 × I5, `storey_height`, CI |
+| Kiểm tra độc lập (agent mới) → sửa / soát | Thread mới `session_01D56HmJMzasyU3qsUWh7kei` | đọc `full/nang-cap-i-tong-the` @ `1ca83b1` | Mở 02/12 20h34; lỗi đánh số KTJ-xx |
 | Bộ cài thử bản 9 → báo cáo | Thread Bộ cài thử nội bộ, luồng chính | `full/ban-thu-noi-bo` | Chờ (chỉ giao build sau khi CI commit nguồn xanh) |
