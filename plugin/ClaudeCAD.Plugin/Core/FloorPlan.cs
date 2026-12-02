@@ -328,6 +328,21 @@ namespace ClaudeCAD.Plugin.Core
         /// given: it must fit (wall + slab ≤ storey). storeyHeight missing: wall + slab (wall default 3300).
         /// A roof slab (top at baseZ + n × storeyHeight) is added when roof is true.
         /// </summary>
+        /// <summary>
+        /// KTJ-19: the storey / wall heights a call builds with. Given in the call: those. Left out: the company standard in use (or the
+        /// approved plan card, read through the same numbers) may hold the floor-to-floor height (arch.storey_height): then walls are
+        /// storey − slab, unless the standard also holds its own wall height (then both, and Storeys refuses numbers that cannot build
+        /// together). A plugin default never counts here (walls keep their default, storeys are wall + slab as before).
+        /// </summary>
+        public static (double? storey, double? wall, bool fromStandard) HeightsFor(double? callStorey, double? callWall)
+        {
+            bool Std(string code) => CompanyNumbers.Source(code).Kind == "company_standard";
+            double? storey = callStorey ?? (Std("arch.storey_height") ? CompanyNumbers.Value("arch.storey_height") : (double?)null);
+            bool fromStd = callStorey == null && storey != null;
+            double? wall = callWall ?? (fromStd && Std("arch.wall_height") ? CompanyNumbers.Value("arch.wall_height") : (double?)null);
+            return (storey, wall, fromStd);
+        }
+
         public static List<Storey> Storeys(int count, double? storeyHeight, double? wallHeight, double slab, double baseZ, bool roof, string tool = "build_3d_from_plan")
         {
             if (count < 1 || count > MaxStoreys) throw ToolException.Invalid($"{tool}: storeys must be 1–{MaxStoreys} (got {count}).");

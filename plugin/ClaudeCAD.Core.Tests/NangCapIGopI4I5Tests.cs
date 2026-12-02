@@ -122,7 +122,8 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Contains("show the card again (propose_plan)", ParamPlan.ContradictionHint(false));
             }
             var t = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs");
-            Assert.Contains("catch (ToolException ex) when (ParamPlan.HasApprovedPlan) { throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false)); }", t);
+            Assert.Contains("catch (ToolException ex) when (ParamPlan.HasApprovedPlan || heights.fromStandard)", t);
+            Assert.Contains("throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false) +", t);
         }
 
         [Fact]
@@ -193,6 +194,68 @@ namespace ClaudeCAD.Core.Tests
                 Assert.Equal(ParamPlan.Claude, riser.Kind); // still a suggestion to check, highlighted
                 var en = ParamPlan.GateRows(new[] { ("build_stair", (IDictionary<string, object>)Call(("riser", 170.0))) }, PlanLogic.PlanFull, true);
                 Assert.Equal("passed by Claude in the call (you may have said it)", en.Single(r => r.Code == "arch.stair_riser").Source);
+            }
+        }
+
+        private static CompanyStandard Std(params (string code, double v)[] numbers)
+        {
+            var s = new CompanyStandard { Name = "ABC" };
+            foreach (var (c, v) in numbers) s.Numbers[c] = new NumberValue { Value = v, File = "QD.pdf", Page = "tr. 1", Quote = "chiều cao tầng " + v };
+            return s;
+        }
+
+        [Fact]
+        public void KTJ19_the_standards_storey_height_spaces_the_storeys_when_the_call_gives_none()
+        {
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600))))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Equal((3600.0, (double?)null, true), (h.storey.Value, h.wall, h.fromStandard));
+                var levels = FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false);
+                Assert.Equal(3600, levels[1].BaseZ - levels[0].BaseZ);
+                Assert.All(levels, l => Assert.Equal(3480, l.WallHeight)); // walls = storey − slab
+                // the card shows the storey height (the tool uses it), not the wall height
+                Assert.Contains("arch.storey_height", ParamPlan.UsedCodes("build_3d_from_plan", Call(("storeys", 2.0))));
+                Assert.DoesNotContain("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", Call(("storeys", 2.0))));
+                // the call's numbers win over the standard
+                Assert.Equal(3300.0, FloorPlanLogic.HeightsFor(3300, null).storey);
+                Assert.False(FloorPlanLogic.HeightsFor(3300, null).fromStandard);
+            }
+        }
+
+        [Fact]
+        public void KTJ19_both_heights_in_the_standard_are_used_together_and_a_contradiction_is_reported_not_looped()
+        {
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3600), ("arch.wall_height", 3000))))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Equal((3600.0, 3000.0), (h.storey.Value, h.wall.Value));
+                Assert.All(FloorPlanLogic.Storeys(1, h.storey, h.wall, 120, 0, false), l => Assert.Equal(3000, l.WallHeight));
+                Assert.Contains("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", Call()));
+            }
+            using (CompanyNumbers.Use(Std(("arch.storey_height", 3000), ("arch.wall_height", 3300))))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Throws<ToolException>(() => FloorPlanLogic.Storeys(1, h.storey, h.wall, 120, 0, false));
+            }
+            Assert.Contains("The storey / wall heights come from the company standard in use", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs"));
+        }
+
+        [Fact]
+        public void KTJ19_without_the_storey_height_in_the_standard_nothing_changes()
+        {
+            using (CompanyNumbers.Use(Std(("arch.wall_height", 3000))))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Null(h.storey); Assert.Null(h.wall); Assert.False(h.fromStandard); // the tool's own defaults: wall 3000 from the standard
+                Assert.All(FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false), l => Assert.Equal(3000, l.WallHeight));
+            }
+            using (CompanyNumbers.Use(null))
+            {
+                var h = FloorPlanLogic.HeightsFor(null, null);
+                Assert.Null(h.storey); // plugin default: storeys are wall + slab as before
+                var levels = FloorPlanLogic.Storeys(2, h.storey, h.wall, 120, 0, false);
+                Assert.Equal(3420, levels[1].BaseZ - levels[0].BaseZ);
             }
         }
     }

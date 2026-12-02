@@ -398,9 +398,10 @@ namespace ClaudeCAD.Plugin.Core
                 {
                     // KTJ-12: storey_height (floor to floor) is its own number; given without wall_height, the walls are storey − slab
                     // (not the wall height number); the storey number counts only when the call gives it
-                    bool storey = call != null && call.ContainsKey("storey_height");
-                    if (!storey) Drop("arch.storey_height");
-                    else if (!call.ContainsKey("wall_height")) Drop("arch.wall_height");
+                    // KTJ-19: or the standard in use holds the storey height (the tool then builds with it)
+                    var h = FloorPlanLogic.HeightsFor(call != null && call.ContainsKey("storey_height") ? 1.0 : (double?)null, call != null && call.ContainsKey("wall_height") ? 1.0 : (double?)null);
+                    if (h.storey == null) Drop("arch.storey_height");
+                    else if (h.wall == null) Drop("arch.wall_height");
                     break;
                 }
                 case "build_footing":

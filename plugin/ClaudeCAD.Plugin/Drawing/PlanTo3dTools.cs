@@ -499,13 +499,19 @@ namespace ClaudeCAD.Plugin.Drawing
             // nâng cấp đợt A: several storeys at once ("dựng 3 tầng, mỗi tầng cao 3,3 m"), walls = storey − slab (L24)
             int storeyCount = p.Int("storeys", 1, 1, FloorPlanLogic.MaxStoreys);
             bool roof = p.Bool("roof_slab", false);
+            var heights = FloorPlanLogic.HeightsFor(p.NumOpt("storey_height"), p.NumOpt("wall_height")); // KTJ-19: the standard's storey height too
             List<FloorPlanLogic.Storey> levels;
             try
             {
-                levels = FloorPlanLogic.Storeys(storeyCount, p.NumOpt("storey_height"), p.NumOpt("wall_height"),
+                levels = FloorPlanLogic.Storeys(storeyCount, heights.storey, heights.wall,
                     slabMode == "none" ? 0 : Math.Max(0, slabMm), baseZmm, roof, tool);
             }
-            catch (ToolException ex) when (ParamPlan.HasApprovedPlan) { throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false)); } // KTJ-12: never a loop
+            catch (ToolException ex) when (ParamPlan.HasApprovedPlan || heights.fromStandard)
+            {
+                // KTJ-12 / KTJ-19: numbers of the card / the standard that cannot build together: say where, never a loop
+                throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false) +
+                    (heights.fromStandard && !ParamPlan.HasApprovedPlan ? " The storey / wall heights come from the company standard in use: ask the user which one to change (company_numbers), or pass storey_height / wall_height the user gives." : ""));
+            }
             var hmm = new FloorPlanLogic.Heights
             {
                 Wall = levels[0].WallHeight,
@@ -610,7 +616,7 @@ namespace ClaudeCAD.Plugin.Drawing
             // several storeys with walls of storey − slab but no slab outline: the storeys would stand slab_thickness apart
             string noSlab = FloorPlanLogic.StoreysWithoutSlab(levels.Count, slabMode, input.Slabs.Count, hmm.Slab, tool)
                 // one storey whose walls come from storey_height is the same question (KT2-21); wall_height given stays as before
-                ?? FloorPlanLogic.StoreyWithoutSlab(p.Has("storey_height") && !p.Has("wall_height"), slabMode, input.Slabs.Count, hmm.Slab, tool);
+                ?? FloorPlanLogic.StoreyWithoutSlab(heights.storey != null && heights.wall == null, slabMode, input.Slabs.Count, hmm.Slab, tool);
             if (noSlab != null)
             {
                 if (!dryRun) throw ToolException.Invalid(noSlab + " Nothing was built.");

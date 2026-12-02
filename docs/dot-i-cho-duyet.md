@@ -58,7 +58,7 @@ Số kỹ thuật bên trong (không cần duyệt): thẻ duyệt nhớ 24 gi�
 
 ## 3. 98 mục của bộ chuẩn công ty (dựng từ code)
 
-Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 41 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
+Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 42 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
 
 | Nhóm | Mã | Mục | Mặc định | Khoảng hợp lý | Giới hạn cứng |
 | --- | --- | --- | --- | --- | --- |
@@ -203,6 +203,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 - Trường `source` đổi tên thành `source_note`.
 - `parameter_plan` nạp khi cần.
 - Không chặn cứng *(đã thay ở I4 theo chốt 02/12 ~17h20, mục 1 điểm 3)*: Claude quên kế hoạch thì plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ; sau khi duyệt, lệnh chạy đúng số trên thẻ (chiều cao tầng sàn-tới-sàn là mục riêng `arch.storey_height`: lệnh dùng `storey_height` thì thẻ hiện và ép chiều cao tầng, tường = tầng − sàn; số trên thẻ không dựng được cùng nhau thì lệnh báo để khách sửa trên thẻ, không ép vòng: KTJ-03, KTJ-12).
+- *(KTJ-19)* Chiều cao tầng học / lưu vào bộ chuẩn (`arch.storey_height`) được lệnh dựng 3D dùng khi khách không nói chiều cao tầng: tầng cách nhau đúng số đó, tường = tầng − sàn; bộ có cả chiều cao tường thì dùng cả hai, không dựng được cùng nhau thì lệnh báo khách sửa (không ép vòng). Bộ chuẩn lưu trước KTJ-12, "chiều cao tầng" đã nằm ở `arch.wall_height`: giữ cách hiểu cũ (là chiều cao tường).
 
 **Test & sửa I3:**
 
