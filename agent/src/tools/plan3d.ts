@@ -20,7 +20,7 @@ export const PLAN3D_LIMITS = {
   DefaultDoorHeight: 2200,
   DefaultSill: 900,
   DefaultWindowHeight: 1500,
-  DefaultSlabThickness: 150,
+  DefaultSlabThickness: 120, // nâng cấp đợt I4: 150 → 120 (ArchNumbers.Defaults.SlabThickness)
   DefaultMinThickness: 50,
   DefaultMaxThickness: 600,
   MaxSectionSolids: 500,

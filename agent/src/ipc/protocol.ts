@@ -125,6 +125,11 @@ export interface PlanParameter {
   source_note: string;
 }
 
+/** Nâng cấp đợt I4: the user's typed answer is a yes to the parameter plan card (the plugin then runs the card's numbers). */
+export interface ParamPlanApprovedMessage {
+  type: 'param_plan_approved';
+}
+
 /** Plan card ("Làm" / "Sửa kế hoạch" / "Bỏ") before a big task. */
 export interface PlanRequestMessage {
   type: 'plan_request';
@@ -191,6 +196,7 @@ export type SidecarToPlugin =
   | SkillsReloadedMessage
   | SuggestionsMessage
   | PlanRequestMessage
+  | ParamPlanApprovedMessage
   | ProgressMessage
   | SkillDraftMessage;
 

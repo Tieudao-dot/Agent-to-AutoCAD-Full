@@ -87,10 +87,11 @@ const ERROR_TEXT: Record<string, string> = {
  * One continuous Agent SDK conversation per chat window (spec §5): streaming
  * input keeps multi-turn context; New chat closes it and starts a fresh one.
  */
-/** Nâng cấp đợt I3: added to a result that used default numbers without an approved parameter plan (see remindParameterPlan). */
-export const PARAMETER_PLAN_REMINDER =
-  'PARAMETER PLAN: this call used default numbers (numbers_used) and no parameter plan was approved in this turn. In your answer list those numbers ' +
-  'with their sources as numbers_used gives them, and ask the user whether to change any. Next time show propose_plan with parameters before such a call.';
+/**
+ * Nâng cấp đợt I4: the start of the plugin's refusal when it stops a call with default numbers nobody approved (ParamPlan.GateRefusal).
+ * Nâng cấp đợt I3's reminder in the results is gone: with ⚙ "Luôn hỏi kế hoạch thông số" on, such a call never runs without a plan.
+ */
+export const PARAMETER_PLAN_GATE = 'Confirmation required (parameter plan)';
 
 export class AgentSession {
   private q?: Query;
@@ -142,8 +143,6 @@ export class AgentSession {
   /** KTI-19: the last card of the turn was a parameter plan (a typed yes in the next message approves it); per turn and kept for the next. */
   private paramCardThisTurn = false;
   private paramCardAsked = false;
-  /** Nâng cấp đợt I3: ⚙ "Luôn hỏi kế hoạch thông số" (on unless the message says off). */
-  private paramPlanOn = true;
   /** The turn's assistant.error code (already shown in Vietnamese, with its own card). */
   private turnErrorCode?: string;
   // next-step buttons: Claude called suggest_next_steps this turn → the SDK's predicted prompt is not shown too
@@ -273,33 +272,12 @@ export class AgentSession {
   noteResult(tool: string, params: Record<string, unknown>, resp: { ok: boolean; result?: unknown; error?: { message?: string } }): void {
     // the plugin refused until the user says yes (explode of existing 3D solids): the user's next "đồng ý" answers it
     if (refusedForConfirmation(resp)) this.turnAsked = true;
+    // nâng cấp đợt I4: the plugin stopped the call and showed its parameter plan card: a typed yes in the next message answers that card
+    if (!resp.ok && typeof resp.error?.message === 'string' && resp.error.message.startsWith(PARAMETER_PLAN_GATE)) this.paramCardThisTurn = true;
     if (!resp.ok) return;
-    this.remindParameterPlan(resp);
     for (const h of createdHandles(tool, params, resp.result)) this.createdThisTurn.add(h);
     // NB-1: objects a crossing window changed are existing objects of this turn's 20-object count
     for (const h of windowChanged(tool, params, resp.result)) if (!this.createdThisTurn.has(h)) this.touchedThisTurn.add(h);
-  }
-
-  /**
-   * Nâng cấp đợt I3: the safety net of the parameter plan (a reminder, never a refusal). The plugin marks a result
-   * "defaults_left_out" when the call left out a parameter of a default number; with ⚙ "Luôn hỏi kế hoạch thông số" on and no plan
-   * approved in this turn (the "Làm theo kế hoạch" button, or a typed yes to what Claude asked), the result tells Claude to list those
-   * numbers with their sources and ask whether to change them.
-   */
-  private remindParameterPlan(resp: { result?: unknown }): void {
-    const r = resp.result;
-    if (typeof r !== 'object' || r === null) return;
-    const d = r as Record<string, unknown>;
-    // KTI-19: only a parameter plan approves the numbers: its button, or a typed yes answering it (not the yes of a confirmation
-    // card, not "Làm" on a card with steps only, not "ok" to another question)
-    const approved = this.lastPlan === 'approved_numbers'
-      || (this.paramCardAsked && this.lastConfirm === undefined && this.lastPlan === undefined && isConfirmation(this.lastUser) && this.answersQuestion);
-    // Test & sửa I3: plan_mismatch compares with the last plan card; without an approval in this turn that card is an older,
-    // unapproved or finished plan (a later request): the comparison would only mislead Claude
-    if (!approved && 'plan_mismatch' in d) delete d.plan_mismatch;
-    if (!this.paramPlanOn || d.defaults_left_out !== true || 'parameter_plan_reminder' in d) return;
-    if (approved) return;
-    d.parameter_plan_reminder = PARAMETER_PLAN_REMINDER;
   }
 
   /** Options handed to query(); exported for tests and documentation. */
@@ -508,9 +486,12 @@ export class AgentSession {
     this.turnErrorCode = undefined;
     this.toolSuggested = false;
     this.suggestionsOn = msg.context?.suggestions !== false;
-    this.paramPlanOn = msg.context?.param_plan !== false; // nâng cấp đợt I3
     this.lastUser = msg.text;
     this.lastConfirm = msg.confirm;
+    // nâng cấp đợt I4: a typed yes answering a parameter plan card (the typed-confirmation rules) approves it in the plugin too: the
+    // tools then run the card's numbers, as after the "Làm theo kế hoạch" button
+    if (this.paramCardAsked && msg.confirm === undefined && msg.plan === undefined && this.answersQuestion && isConfirmation(msg.text))
+      this.cfg.emit({ type: 'param_plan_approved' });
     // the Đồng ý button of a card: exactly its handles are approved (an older plugin sends no id: the last card shown)
     const cardId = msg.confirm === 'yes' ? (msg.confirm_id ?? this.lastCardId) : undefined;
     this.cardConfirmed = cardId && this.cards.has(cardId) ? new Set(this.cards.get(cardId)) : undefined;
