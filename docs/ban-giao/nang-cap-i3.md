@@ -150,7 +150,10 @@ Thêm theo ghi chú I1-test mục 6: dốc mái tài liệu ghi `%`, tỉ lệ h
 
 - Lõi **1777 / 1777** (thêm 19 test I3); trợ lý **478 / 478**, `# fail 0` (thêm 6 test `nangcapi3.test.ts`).
 - Build 3 target (`net48`, `net8.0-windows`, `net10.0-windows`): 0 lỗi.
-- CI: gộp **46816138428** xanh; I3 lượt 1 **46821328451** (trên `9f08d08`, trước các sửa theo danh sách người rà); lượt 2: xem báo cáo cuối.
+- CI (`release: false`):
+  - gộp **46816138428** xanh;
+  - I3 lượt 1 **46821328451** xanh, trên `9f08d08`: trợ lý 477 `# fail 0`, lõi 1772 / 1772;
+  - I3 lượt 2 **46822804921** xanh, trên `ad12bcc` (code cuối, đã sửa theo người rà): trợ lý **478** `# fail 0`, lõi **1777 / 1777** Failed 0.
 - Test có sẵn ứng với yêu cầu:
   - tắt ô;
   - 3 trường hợp bỏ qua;
