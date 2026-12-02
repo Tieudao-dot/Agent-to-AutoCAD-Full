@@ -127,7 +127,7 @@ namespace ClaudeCAD.Core.Tests
             var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
             Assert.Contains("var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null;", disp);
             Assert.Contains("ParamPlan.Enforce(tool, p.Raw, false)", disp);
-            Assert.Contains("if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call;", disp);
+            Assert.Contains("var (enforced, forcedHere) = ParamPlan.Enforce(tool, pobj, false);", disp); // KTJ-01: the batch path
         }
 
         [Fact]
@@ -281,7 +281,7 @@ namespace ClaudeCAD.Core.Tests
             var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
             Assert.Contains("var overlay = macroNumbers == null && !MacroRunning ? ParamPlan.Overlay() : null;", disp);
             Assert.Contains("macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false)", disp);
-            Assert.Contains("if (!MacroRunning) pobj = ParamPlan.Enforce(tool, pobj, false).call;", disp);
+            Assert.Contains("var (enforced, forcedHere) = ParamPlan.Enforce(tool, pobj, false);", disp); // KTJ-01: the batch path
             // the pin of a call is released when it ends, also on an error (using)
             Assert.Contains("using (macroNumbers != null ? CompanyNumbers.PinWith(macroNumbers) : overlay != null ? CompanyNumbers.PinWith(overlay) : CompanyNumbers.Pin())", disp);
         }
@@ -334,6 +334,56 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("if (withNumbers && cardChat != null && cardChat != KeyFor(AcApp.DocumentManager.MdiActiveDocument))", ctl);
             ParamPlan.SetChat("drawing-A");
             Assert.Equal("drawing-A", ParamPlan.CurrentChat);
+        }
+
+        // ------------------------------------------------------------ Sửa KTJ-01 (kiểm tra độc lập đợt I4)
+
+        [Fact]
+        public void KTJ01_the_card_number_wins_whatever_the_type_Claude_writes_it_in()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(new[]
+                {
+                    Row("arch.stair_riser", "170 mm", ParamPlan.Claude), Row("s.pad_size", "1200 mm", ParamPlan.Claude), Row("s.stirrup_end_spacing", "150 mm", ParamPlan.Claude),
+                });
+                ParamPlan.OnUserMessage("A", true); // "Làm theo kế hoạch"
+                foreach (var v in new object[] { "190", "190mm", "190 mm", "1,9 m", "19 cm", 190, 190L, 190.0, "cao vừa" })
+                {
+                    var (run, forced) = ParamPlan.Enforce("build_stair", Call(("riser", v)), false);
+                    Assert.Equal(170.0, run["riser"]);
+                    Assert.Single(forced);
+                    Assert.Equal(170, new Params("build_stair", run).Num("riser")); // what the tool reads
+                }
+                // the card's number written another way: nothing to force
+                foreach (var v in new object[] { "170", "170 mm", "17 cm", 170, 170.0 })
+                    Assert.Empty(ParamPlan.Enforce("build_stair", Call(("riser", v)), false).forced);
+                // a list ([B, L] of a pad): every place takes the card's number
+                var (pad, padForced) = ParamPlan.Enforce("build_footing", Call(("kind", "pad"), ("size", new List<object> { 1500.0, "1500" })), false);
+                Assert.Equal(new List<object> { 1200.0, 1200.0 }, pad["size"]);
+                Assert.Single(padForced);
+                Assert.Empty(ParamPlan.Enforce("build_footing", Call(("kind", "pad"), ("size", new List<object> { 1200.0, 1200.0 })), false).forced);
+                // a spacing written with its bar: the bar kept, the spacing from the card
+                var (beam, beamForced) = ParamPlan.Enforce("draw_rebar", Call(("element", "beam"), ("stirrup", "Ø6a190")), false);
+                Assert.Equal("Ø6a150", beam["stirrup"]);
+                Assert.Single(beamForced);
+                Assert.Empty(ParamPlan.Enforce("draw_rebar", Call(("element", "beam"), ("stirrup", "Ø6a150")), false).forced);
+                // the batch path writes what it replaced into the batch result
+                var c = new ParamPlan.BatchCollector();
+                c.Forced(ParamPlan.Enforce("build_stair", Call(("riser", "190")), false).forced);
+                var r = new Dictionary<string, object>();
+                c.Fill(r);
+                Assert.Single((List<string>)r["plan_numbers_applied"]);
+                // not approved: nothing forced (the gate asks first)
+                ParamPlan.OnUserMessage("A", false);
+                Assert.Empty(ParamPlan.Enforce("build_stair", Call(("riser", "190")), false).forced);
+            }
+            var disp = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs");
+            // every way into a tool: a single call and every call of a batch_execute go through Enforce (a macro replay keeps its recorded numbers)
+            Assert.Contains("macroNumbers == null && !MacroRunning ? ParamPlan.Enforce(tool, p.Raw, false)", disp);
+            Assert.Contains("var (enforced, forcedHere) = ParamPlan.Enforce(tool, pobj, false);", disp);
+            Assert.Contains("BatchNumbers.Forced(forcedHere);", disp);
         }
     }
 }
