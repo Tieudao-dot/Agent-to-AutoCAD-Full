@@ -314,19 +314,44 @@ namespace ClaudeCAD.Plugin.Core
                 // names right before it in the same clause ("bậc cao 150 mm" is the riser, never the tread)
                 foreach (var t in texts)
                     foreach (var clause in Clauses(StripPaths(t)))
+                    {
+                        // KTJ-20: "dầm 220x400" (beam B × H): the first is the width, the second the height
+                        if (item.Code == "arch.beam_width" || item.Code == "arch.beam_height")
+                            foreach (System.Text.RegularExpressions.Match bh in BeamSize.Matches(clause))
+                            {
+                                var g = bh.Groups[item.Code == "arch.beam_width" ? 1 : 2].Value.Replace(',', '.');
+                                if (double.TryParse(g, NumberStyles.Float, CultureInfo.InvariantCulture, out var bv) && Math.Abs(bv - x) < 1e-9) return true;
+                            }
+                        // KTJ-20: a number belongs to the words since the previous size in the clause ("cửa sổ rộng 1200 cao 1500": 1500
+                        // is "cao" of the same "cửa sổ", not "rộng"); a bare small count ("tầng 1 cao 3600") does not cut the words
+                        var cut = 0;
                         foreach (System.Text.RegularExpressions.Match m in NumberInText.Matches(clause))
                         {
                             if (!double.TryParse(m.Value.Replace(',', '.'), NumberStyles.Float, CultureInfo.InvariantCulture, out var n)) continue;
                             var after = System.Text.RegularExpressions.Regex.Match(clause.Substring(m.Index + m.Length), @"^\s*([\p{L}%‰°]+)");
                             var unit = after.Success ? after.Groups[1].Value.ToLowerInvariant() : "";
-                            if (!forms.Any(f => Math.Abs(f.v - n) < 1e-9 && WrittenWith(unit, f.unit, f.v, f.unit == item.Unit))) continue;
-                            if (NamedBefore(item, clause.Substring(0, m.Index))) return true;
+                            if (forms.Any(f => Math.Abs(f.v - n) < 1e-9 && WrittenWith(unit, f.unit, f.v, f.unit == item.Unit))
+                                && NamedBefore(item, Subject(clause.Substring(0, cut)) + " " + clause.Substring(cut, m.Index - cut))) return true;
+                            var isUnit = Units.Contains(unit);
+                            if (isUnit || Math.Abs(n) >= 10) cut = m.Index + m.Length + (isUnit ? after.Length : 0);
                         }
+                    }
                 return false;
             }
             var s = System.Convert.ToString(value, CultureInfo.InvariantCulture) ?? "";
             return s.Trim().Length >= 4 && CompanyNumbers.UserTyped(s);
         }
+
+        /// <summary>KTJ-20: the words of a clause before the previous size, without the measure words ("cửa sổ rộng" → "cửa sổ"): the thing the next size is of.</summary>
+        private static string Subject(string earlier) => string.Join(" ",
+            System.Text.RegularExpressions.Regex.Split((earlier ?? "").ToLowerInvariant(), @"[^\p{L}]+").Where(w => w.Length > 0 && !MeasureWords.Contains(w) && !Units.Contains(w)));
+
+        private static readonly HashSet<string> MeasureWords = new HashSet<string>(StringComparer.Ordinal)
+        {
+            "cao", "rộng", "dày", "dài", "sâu", "cách", "độ", "height", "high", "width", "wide", "thick", "thickness", "depth", "deep", "length", "long",
+        };
+
+        private static readonly System.Text.RegularExpressions.Regex BeamSize = new System.Text.RegularExpressions.Regex(@"(?:dầm|beam)[^\d]{0,12}?(\d+(?:[.,]\d+)?)\s*[x×*]\s*(\d+(?:[.,]\d+)?)", System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
         private static readonly System.Text.RegularExpressions.Regex NumberInText = new System.Text.RegularExpressions.Regex(@"(?<![\p{L}\d.,])\d+(?:[.,]\d+)?(?![\d])");
 
@@ -347,55 +372,96 @@ namespace ClaudeCAD.Plugin.Core
 
         private static readonly HashSet<string> NameStopWords = new HashSet<string>(StringComparer.Ordinal)
         {
-            "chiều", "của", "mặc", "định", "khi", "không", "cho", "có", "thì", "quá", "và", "một", "mẫu", "lớn", "nhất", "nhỏ", "các", "từ", "trong", "ghi",
+            "chiều", "bề", "của", "mặc", "định", "khi", "không", "cho", "có", "thì", "quá", "và", "một", "mẫu", "lớn", "nhất", "nhỏ", "các", "từ", "trong", "ghi",
+            // KTJ-20: English names count whatever the interface language
+            "of", "the", "a", "an", "when", "to", "this", "many", "in", "on", "it", "not", "from", "above", "below", "between", "max", "min",
         };
 
-        /// <summary>KTJ-02: the user names this item before the number: every word of its name (but the filler words) is in the clause before it.</summary>
+        /// <summary>
+        /// KTJ-02 / 13 / 20: the user names this item in the words right before the number (since the previous size of the clause): one name
+        /// of the item (its catalog name in Vietnamese or English, or a short name below; never the document-search keywords) with all its
+        /// words there and no word that names a neighbour. Another item of the same group that the same words name just as well (a different
+        /// tool parameter, not a more specific name of this one) makes it ambiguous: then it does not count (the card asks).
+        /// </summary>
         public static bool NamedBefore(NumberItem item, string before)
         {
-            // KTJ-13: one name of the item is enough (its catalog name, a keyword of its document search, or a short name below), all its
-            // words in the clause before the number; a word that names a neighbour item ("rộng bậc" is the tread) rules a short name out
             var said = System.Text.RegularExpressions.Regex.Split((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+").Where(w => w.Length > 0).ToList();
             if (said.Count == 0) return false;
+            var mine = BestName(item, said);
+            if (mine == null) return false;
+            var myParams = new HashSet<string>(item.Params ?? new string[0]);
+            foreach (var other in NumberCatalog.Items)
+            {
+                if (other.Code == item.Code || other.Group != item.Group || other.Params == null || other.Params.Length == 0) continue;
+                if (other.Params.Any(myParams.Contains)) continue; // the same parameter (flat / sloped roof thickness, door / window width)
+                var theirs = BestName(other, said);
+                if (theirs == null) continue;
+                if (!(mine.Count > theirs.Count && theirs.All(mine.Contains))) return false; // ambiguous
+            }
+            return true;
+        }
+
+        /// <summary>The longest name of the item whose words are all said (no "not" word said), without filler words; null when none.</summary>
+        private static List<string> BestName(NumberItem item, List<string> said)
+        {
+            List<string> best = null;
             foreach (var name in NamesOf(item))
             {
                 var words = name.words.Where(w => !NameStopWords.Contains(w)).ToList();
                 if (words.Count == 0 || !words.All(w => said.Contains(w))) continue;
                 if (name.not.Any(w => said.Contains(w))) continue;
-                return true;
+                if (best == null || words.Count > best.Count) best = words;
             }
-            return false;
+            return best;
         }
 
-        /// <summary>KTJ-13: short names people write (words all present, none of "not" present), by catalog code.</summary>
+        /// <summary>KTJ-13 / 20: short names people write (words all present, none of "not" present), Vietnamese and English, by catalog code.</summary>
         private static readonly Dictionary<string, (string say, string not)[]> ShortNames = new Dictionary<string, (string, string)[]>(StringComparer.Ordinal)
         {
-            ["arch.stair_riser"] = new[] { ("bậc cao", ""), ("cổ bậc", ""), ("bậc", "rộng mặt vế bản tầng") },
-            ["arch.stair_tread"] = new[] { ("rộng bậc", ""), ("mặt bậc", ""), ("bước thang", "") },
-            ["arch.stair_width"] = new[] { ("vế", "bản"), ("rộng thang", "bậc"), ("bề rộng thang", "bậc") },
-            ["arch.stair_waist"] = new[] { ("bản thang", "") },
-            ["arch.slab_thickness"] = new[] { ("sàn", "tầng mái") },
-            ["arch.wall_height"] = new[] { ("tường cao", "dày"), ("cao tường", "dày") },
-            ["arch.storey_height"] = new[] { ("tầng cao", "tường"), ("cao tầng", "tường") },
-            ["arch.railing_height"] = new[] { ("lan can cao", ""), ("cao lan can", "") },
-            ["arch.beam_width"] = new[] { ("dầm rộng", "cao"), ("rộng dầm", "") },
-            ["arch.beam_height"] = new[] { ("dầm cao", "rộng"), ("cao dầm", "") },
-            ["arch.door_height"] = new[] { ("cửa đi cao", ""), ("cửa cao", "sổ") },
-            ["arch.roof_slope"] = new[] { ("dốc mái", ""), ("mái dốc", "") },
+            ["arch.stair_riser"] = new[] { ("bậc cao", ""), ("cổ bậc", ""), ("bậc", "rộng mặt vế bản tầng số khe"), ("riser", ""), ("step height", "") },
+            ["arch.stair_tread"] = new[] { ("rộng bậc", ""), ("mặt bậc", ""), ("bước thang", ""), ("tread", ""), ("going", "") },
+            ["arch.stair_width"] = new[] { ("vế", "bản khe giữa hở giếng số"), ("rộng thang", "bậc"), ("stair width", ""), ("flight width", ""), ("stair wide", "") },
+            ["arch.stair_waist"] = new[] { ("bản thang", ""), ("chiếu nghỉ dày", ""), ("dày chiếu nghỉ", ""), ("waist", ""), ("landing thickness", "") },
+            ["arch.stair_gap"] = new[] { ("khe", "dưới chân lan can"), ("giếng thang", ""), ("khoảng hở", "lan can"), ("stair gap", ""), ("flight gap", ""), ("stairwell", "") },
+            ["arch.slab_thickness"] = new[] { ("sàn", "mái tới cách bậu bệ cửa cao"), ("slab", "roof sill"), ("floor thickness", "") },
+            ["arch.wall_height"] = new[] { ("tường cao", "dày"), ("cao tường", "dày"), ("wall height", "thick thickness"), ("walls high", ""), ("wall high", "") },
+            ["arch.storey_height"] = new[] { ("tầng cao", "tường"), ("cao tầng", "tường"), ("tầng", "tường sàn bậc cửa mái dầm lan"), ("sàn tới sàn", ""),
+                ("storey height", ""), ("story height", ""), ("floor height", ""), ("floor to floor", ""), ("storey", "wall slab"), ("story", "wall slab") },
+            ["arch.railing_height"] = new[] { ("lan can cao", "trụ"), ("cao lan can", "trụ"), ("railing height", ""), ("railing high", "") },
+            ["arch.beam_width"] = new[] { ("dầm rộng", "cao"), ("rộng dầm", ""), ("beam width", ""), ("beam wide", "") },
+            ["arch.beam_height"] = new[] { ("dầm cao", "rộng"), ("cao dầm", ""), ("beam height", ""), ("beam depth", ""), ("beam deep", "") },
+            ["arch.door_height"] = new[] { ("cửa đi cao", ""), ("cửa cao", "sổ bậu bệ"), ("door height", ""), ("door high", "") },
+            ["arch.door_width"] = new[] { ("cửa đi rộng", ""), ("cửa rộng", "sổ trượt lùa"), ("rộng cửa", "sổ trượt lùa"), ("door width", "double sliding"), ("door wide", "double sliding") },
+            ["arch.double_door_width"] = new[] { ("cửa hai cánh rộng", ""), ("cửa cánh rộng", "một trượt lùa"), ("double door", "") },
+            ["arch.sliding_door_width"] = new[] { ("cửa trượt rộng", ""), ("cửa lùa", ""), ("sliding door", "") },
+            ["arch.window_width"] = new[] { ("cửa sổ rộng", ""), ("window width", ""), ("window wide", "") },
+            ["arch.window_height"] = new[] { ("cửa sổ cao", "bậu bệ cách độ"), ("window height", "sill"), ("window high", "sill") },
+            ["arch.window_sill"] = new[] { ("bậu", ""), ("bệ cửa", ""), ("cửa sổ cách sàn", ""), ("cách sàn", ""), ("sill", "") },
+            ["arch.roof_flat_thickness"] = new[] { ("mái bằng dày", ""), ("mái dày", "dốc"), ("sàn mái", ""), ("roof thickness", ""), ("roof slab", ""), ("flat roof", "") },
+            ["arch.roof_sloped_thickness"] = new[] { ("mái dốc dày", ""), ("bản mái", ""), ("mái dày", "bằng"), ("roof thickness", ""), ("roof slab", "") },
+            ["arch.roof_slope"] = new[] { ("dốc mái", "dày"), ("mái dốc", "dày bản"), ("pitch", ""), ("roof slope", "thick thickness") },
+            ["arch.roof_overhang"] = new[] { ("mái chìa", ""), ("mái đua", ""), ("chìa", ""), ("overhang", ""), ("eaves", "") },
+        };
+
+        /// <summary>KTJ-20: words that rule out every name of the item (its catalog names included): they name a neighbour.</summary>
+        private static readonly Dictionary<string, string> NameNot = new Dictionary<string, string>(StringComparer.Ordinal)
+        {
+            ["arch.storey_height"] = "tường wall",
+            ["arch.wall_height"] = "dày thick thickness",
+            ["arch.window_height"] = "bậu bệ cách độ sill",
+            ["arch.stair_width"] = "khe giữa hở giếng gap",
         };
 
         private static IEnumerable<(List<string> words, List<string> not)> NamesOf(NumberItem item)
         {
             List<string> Words(string s) => System.Text.RegularExpressions.Regex.Replace(s ?? "", @"\([^)]*\)", " ").ToLowerInvariant()
                 .Split(new[] { ' ', ',', ':', '/', '-', '×', '·' }, StringSplitOptions.RemoveEmptyEntries).Where(w => w.Any(char.IsLetter)).Distinct().ToList();
-            yield return (Words(item.NameVi), new List<string>());
-            // the keywords the document search uses (ArchNumbers / catalog description), each a name of its own
-            var hint = item.Hint ?? "";
-            if (item.Group == NumberCatalog.Arch && hint.IndexOf(':') >= 0) hint = hint.Substring(hint.IndexOf(':') + 1); // "Tầng, tường, sàn: …": the group is not a name
-            foreach (var k in hint.Split(','))
-                if (Words(k).Count > 0) yield return (Words(k), new List<string>());
+            var never = NameNot.TryGetValue(item.Code, out var nn) ? Words(nn) : new List<string>();
+            // KTJ-20: no document-search keywords (Hint): their common words ("cửa sổ", "sàn", "chiếu nghỉ", "tường") named neighbours
+            yield return (Words(item.NameVi), never);
+            if (!string.IsNullOrWhiteSpace(item.NameEn)) yield return (Words(item.NameEn), never);
             if (ShortNames.TryGetValue(item.Code, out var shorts))
-                foreach (var (say, not) in shorts) yield return (Words(say), Words(not));
+                foreach (var (say, not) in shorts) yield return (Words(say), Words(not).Concat(never).ToList());
         }
 
         /// <summary>

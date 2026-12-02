@@ -5,7 +5,7 @@
 
 ## Đang dở
 
-- KTJ-01, 02, 04, 05, 06, 07, 11, 14, 15 đã sửa, có test (14, 15 sau khi gộp `full/nang-cap-i-tong-the` @ `207841b`). Lõi 1879 / 1879.
+- KTJ-01, 02, 04, 05, 06, 07, 11, 14, 15, 20 đã sửa, có test (14, 15 sau khi gộp `207841b`; 20 sau khi gộp `307b5ac`). Lõi 1913 / 1913.
 - Không chạy CI riêng: thread đợt F1 gộp và chạy CI.
 
 ## Lỗi đã sửa
@@ -21,6 +21,7 @@
 | KTJ-07 (nhẹ) | `NotePlan` ghi mọi dòng, thẻ chỉ hiện 40 | Chỉ các dòng đã hiện là kế hoạch; dòng ẩn không duyệt, không ép, cổng hỏi ở thẻ sau | `KTJ06_07_…` (hành vi: dòng ẩn không bị ép, cổng vẫn hỏi) |
 | KTJ-14 (nhẹ) | Nhánh `build_stair` của `UsedCodes` chỉ so `type == "u"`: "chữ U", "U shape", "dogleg" (lệnh hiểu là thang chữ U) bị bỏ khe giữa hai vế | Đọc kiểu bằng `StairLogic.NormalizeType` (như nhánh mái); kiểu lạ thì lệnh từ chối, mã để mơ hồ | `KTJ14_…` |
 | KTJ-15 (vừa, KTJ-06 chưa đúng) | Khách sửa ô rồi gõ "ok": `AddUserCore` tắt nút thẻ, trợ lý vẫn coi "ok" là đồng ý → Claude chạy lại → thẻ mới số cũ, mất số đã sửa | Thẻ có ô đã sửa mà câu gõ là đồng ý: **lấy luôn số đã sửa** như bấm Làm theo kế hoạch (`EditsFromCard` ở lõi, `TakeTypedEdits` ở thẻ: áp số, lưu số đã tích, đóng thẻ "làm theo kế hoạch (cậu gõ đồng ý)", ghi chú "Dùng số cậu đã sửa trên thẻ: …"). Có ô không dùng được (ô đỏ chặn) thì không duyệt, nhắc sửa ô rồi bấm nút. Câu gõ không phải đồng ý: thẻ có ô đã sửa **giữ nút + ô mở**, cuối lượt nhắc bấm Làm theo kế hoạch. Phía trợ lý không đổi (vẫn gửi `param_plan_approved` khi gõ đồng ý); plugin quyết lấy số nào | `KTJ15_…`; checklist C3b, C3c, C3d |
+| KTJ-20 (vừa) | `NamedBefore` lấy mỗi cụm trong `Hint` (từ khóa tra tài liệu) làm một tên: từ chung ("cửa sổ", "sàn", "chiếu nghỉ", "tường") bắt nhầm mục bên cạnh ("cửa sổ cao 1500" thành cả bề rộng cửa sổ; "khe giữa hai vế 100" thành bề rộng vế…); sót "cửa rộng 900", "tầng 3600", "mái dày 120", "dầm 220x400", "bệ cửa 900", "khe 100" và mọi câu tiếng Anh | Bỏ `Hint`. Tên của mục: tên danh mục tiếng Việt, tên tiếng Anh (`NameEn`) và tên ngắn (`ShortNames`, Việt + Anh) có từ loại trừ; thêm `NameNot` (từ loại trừ mọi tên của mục). Số chỉ thuộc các từ từ cỡ trước đó trong vế tới số (số đếm nhỏ không cắt), cộng chủ ngữ của vế bỏ từ đo ("cửa sổ rộng 1200 cao 1500": 1500 là cao cửa sổ). "dầm / beam BxH": số đầu là rộng, số sau là cao. Mơ hồ: một mục khác cùng nhóm (khác tham số lệnh) cũng được gọi tên bằng các từ đó, mà tên của mục này không cụ thể hơn, thì không tính là khách đưa (thẻ hỏi). Nhận cả hai ngôn ngữ, giao diện nào cũng vậy | `KTJ20_…` (bảng 27 câu: câu nhận đúng mục, mục bên cạnh không nhận) + câu mơ hồ; test KTJ-02 / 12 / 13 / C5 giữ nguyên, vẫn qua |
 | KTJ-11 (nhẹ) | Nhiều chỗ chỉ kiểm dòng code | Quyết định của cổng tách thành `ParamPlan.GateCalls` (lõi). Test hành vi: ô ⚙ tắt, phát lại macro, lệnh chỉ đọc, batch có lệnh chỉ đọc + nhiều lệnh ghi (một thẻ, mỗi số một dòng), lệnh không có số | `D_a_call…` |
 
 **Soát các đường vào lệnh:**
@@ -42,6 +43,7 @@ code, vì dispatcher cần AutoCAD.
   "bậc cao 150" là chiều cao bậc, không phải rộng bậc). Khách viết khác tên mục thì thẻ hỏi (an toàn hơn đoán).
 - KTJ-04: thiếu `type` mái thì theo kiểu mặc định của lệnh (4 dốc).
 - KTJ-06 → KTJ-15 (theo cách luồng chính chọn): thẻ có ô đã sửa mà khách gõ đồng ý thì dùng số đã sửa; gõ câu khác thì giữ thẻ mở và nhắc.
+- KTJ-20: mơ hồ thì không tính là khách đưa (hỏi thừa còn hơn lọt). "mái dày 120" tính cho cả mái bằng lẫn bản mái dốc (cùng tham số `thickness`); "cửa rộng 900" là cửa đi (không phải cửa sổ / cửa trượt). Các nhóm số khác (thép, ống, hạ tầng) mất từ khóa `Hint`, chỉ còn tên danh mục Việt / Anh: khách viết khác tên thì thẻ hỏi.
 - KTJ-07: chỉ duyệt / ép các dòng đã hiện; dòng ẩn để cổng hỏi ở thẻ sau.
 
 ## Con số chờ chủ dự án duyệt
@@ -50,7 +52,7 @@ Không có số mới.
 
 ## Đã kiểm
 
-- Lõi **1879 / 1879** sau KTJ-14, 15 (trước đó 1870): thêm test KTJ-01, 02, 04 / 05, 06 / 07; test D đổi từ kiểm dòng code sang hành vi `GateCalls`; sửa câu thử của các test số khách đưa theo luật KTJ-02.
+- Lõi **1913 / 1913** sau KTJ-20 (1879 sau KTJ-14, 15; 1870 trước đó): thêm test KTJ-01, 02, 04 / 05, 06 / 07; test D đổi từ kiểm dòng code sang hành vi `GateCalls`; sửa câu thử của các test số khách đưa theo luật KTJ-02.
 - Trợ lý **482 / 482**, `# fail 0`. Build `net48`, `net8.0-windows`, `net10.0-windows`: 0 lỗi.
 
 ## Chưa kiểm
