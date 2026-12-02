@@ -8,8 +8,8 @@
 
 - Đã soát: 9 điểm bước 0 trên code thật, cộng kéo file vào chat, tên 8.3 / `.lnk`, một thẻ cho nhiều file.
 - Đã sửa (có test): I5T-01, I5T-02, I5T-03 (mục 1). Lõi 1852/1852; build 3 target không lỗi.
-- Trợ lý 483 `# fail 0`. CI lượt 1: run 46888542360 trên `f533c29` (đang chờ).
-- Kế tiếp: CI xanh thì ghi vào mục 4 và báo luồng chính. Đỏ thì đọc log, sửa, chạy lượt 2.
+- Trợ lý 483 `# fail 0`. CI lượt 1: run 46888542360 trên `f533c29` **xanh** (trợ lý `# fail 0`, lõi `Failed: 0`).
+- Xong. Sau `f533c29` chỉ đổi tài liệu.
 
 **Kết luận:** người viết làm đủ 9 điểm người rà gửi trước. Luật "kéo vào chat hoặc cạnh bản vẽ thì đọc ngay, chỗ khác thì hỏi"
 đúng trên code. Lượt rà sửa thêm 3 lỗi: hai lỗi làm khách bị hỏi hoặc bị chặn sai, một lỗi để thẻ không cho khách thấy chắc
@@ -59,7 +59,7 @@ Không có con số mới chờ chủ dự án duyệt.
 ## 4. Test
 
 - Lõi: 1852/1852 (thêm 3 test). Build net48 / net8.0-windows / net10.0-windows: 0 lỗi.
-- Trợ lý: 483, `# fail 0`. CI: run 46888542360 trên `f533c29` (code cuối).
+- Trợ lý: 483, `# fail 0`. CI: run 46888542360 trên `f533c29` (code cuối) **xanh**: trợ lý 483 `# fail 0`, lõi 1852 `Failed: 0`. Commit sau chỉ là tài liệu.
 
 ## 5. Chưa kiểm
 
