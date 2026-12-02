@@ -104,6 +104,31 @@ nguyên. Căn cứ: thông lệ nhà ở / văn phòng Việt Nam, giới hạn 
   thường thấp hơn lan can ban công), nhưng nên để chủ dự án xem lại cùng lúc khi duyệt khoảng.
 - Ngưỡng cảnh báo bước chân là 550 / 700 trong khi câu cảnh báo nói "thoải mái 600 – 650": cố ý (chỉ cảnh báo khi lệch nhiều), giữ.
 
+## 5a. Chỗ còn ghi cứng số kích thước 3D (cho I3; I2 không đổi chữ khách thấy)
+
+Theo ghi chú của người rà I1 (luồng chính chuyển 02/12):
+
+- **Kiểu dữ liệu:** `ArchNumbers` là `const` (số mặc định cố định) kèm danh mục `Items` (mã, tên, đơn vị, khoảng). Không có biến
+  tĩnh để sửa lúc chạy. I3 truyền bộ chuẩn đang chọn vào từng lần gọi lệnh (vd tham số mặc định đọc từ bộ chuẩn rồi mới tới
+  `ArchNumbers`), không sửa hằng.
+- **Bảng số của trợ lý** (chép tay từ C#, test buộc khớp): `agent/src/tools/plan3d.ts` (`PLAN3D_LIMITS`: DefaultWallHeight,
+  DefaultDoorHeight, DefaultSill, DefaultWindowHeight, DefaultSlabThickness, DefaultMin / MaxThickness; `RAILING`),
+  `agent/src/tools/solids3.ts` (`STAIR_ROOF`, `SOLID3`). Mô tả lệnh đọc từ các bảng này.
+- **Số ví dụ trong mô tả lệnh:** `plan3d.ts` dòng `base_z` ("e.g. 3300 for storey 2"), `solids3.ts` mô tả `build_stair` ("e.g. the
+  storey height 3300"), `standards2d.ts` mô tả `insert_library_block` ("block CUA-DI-900").
+- **Skill `skills/ve-3d-kien-truc/SKILL.md`:**
+  - §1 bảng thông số tầng: cao tầng 3300, dày sàn "120 (nhà ở), 150 (khung BTCT nhịp lớn)", tường = 3300 − 120 = 3180, cửa đi 2200
+    (cửa chính 2400), bậu 900 (WC 1500), cửa sổ 1500 (WC 600), tường nhận diện "dày 100–330 / `min_thickness` 80, `max_thickness`
+    400";
+  - đoạn lan can (1100, 50 × 50, trụ ≤ 1500, song 20 × 20 khe ≤ 100, kính 20), dầm, cầu thang (160, 280, 1000), mái (30°, bản mái
+    120, đua 600), bảng tổng hợp ("Lan can … mặc định 1100") và các ví dụ (phòng 4 × 6 m, tường 220, cửa 900, tầng 3300, sàn 120).
+- **Skill `skills/ve-kien-truc/SKILL.md`** (2D, nhóm bản vẽ 2D): tường 220 / 110, cột mặc định 220 × 220, cửa đi 900.
+- **Lời dặn Claude** (`agent/src/agent/systemPrompt.ts`): không có số kích thước 3D viết cứng (chỉ đổi m → mm).
+
+**Quan sát cho I3 (không sửa):** skill `ve-3d-kien-truc` gợi ý **sàn 120** cho nhà ở và `min_thickness` **80** / `max_thickness`
+**400** khi gọi lệnh, trong khi số mặc định của lệnh là **150** và **50 / 600**. Không sai (skill bảo Claude truyền số), nhưng khi nối
+bộ chuẩn nên thống nhất một nguồn.
+
 ## 5b. Quyết định tự chọn
 
 - **Bốn test cũ của trợ lý đổi cách đọc file C#, không đổi phép so sánh** (cần người rà xem kỹ, vì tin giao việc dặn "không sửa
