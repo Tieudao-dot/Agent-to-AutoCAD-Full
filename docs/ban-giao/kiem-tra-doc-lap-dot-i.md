@@ -573,3 +573,34 @@ AutoCAD xem thẻ cũ có còn hiện không.
   chốt).
 - Chưa kiểm được: AutoCAD thật, Claude thật, file Word / PDF / Excel thật.
 - Chi phí thread kiểm tra: `get_session` của thread không trả số; luồng chính đọc được $19,5 sau lượt 1.
+
+# SAU TỔNG KẾT: CI ĐỎ VÌ MỘT TEST, VÀ SOÁT LẠI LƯỢT 3 (02/12/2026 15h52 → 16h10)
+
+- CI 46844690329 trên `db5291c` **đỏ**: trợ lý `# fail 0`, lõi `Failed: 1, Passed: 1831`. Test trượt:
+  `NangCapISuaKtiLuot2Tests.KTI36_a_card_without_a_table_and_a_restarted_assistant_never_reuse_an_old_card_s_table`, dòng 27,
+  `Expected: 2, Actual: 0`.
+- Nguyên nhân (thread đợt F1 tìm): lỗi của **test**, không phải code. Dòng 27 tách `ChatController.cs` bằng chuỗi có "\n";
+  checkout trên Windows CI là CRLF nên đếm ra 0. Trên Linux (máy các thread) test xanh nên hai lượt soát không thấy.
+- `c4c7b5e`: sửa 1 dòng test (đếm theo dòng đã Trim). Luồng chính đối chiếu `db5291c...c4c7b5e`: 1 commit, 1 file test.
+- `cfea555`: **đụng code**. Tách phần nhớ thẻ kế hoạch ra `plugin/ClaudeCAD.Plugin/Core/PlanCards.cs` (35 dòng: Shown /
+  Stale / HasTable / Forget); `ChatController.cs` (+6 / −7) dùng lớp đó thay `_paramPlans` / `_latestPlanId`; thêm test hành
+  vi cho KTI-36. Thread đợt F1 làm theo gợi ý của luồng chính (gửi trước khi biết nguyên nhân).
+- Dò các test đợt I khác đọc file nguồn: đều tách theo dòng + Trim hoặc so trong một dòng; các khẳng định "không có"
+  (`DoesNotContain("\n", …)`) chạy trên dữ liệu, không trên file nguồn. Không có test xanh giả.
+
+Soát lại lượt 3 (thread kiểm tra độc lập, diff `db5291c..cfea555`, 6 file; lõi tại máy 1832 / 1832): **4 / 4 điểm ĐÚNG,
+không có lỗi mới, không có gì chặn việc build bộ cài.**
+
+| Điểm | Kết luận | Căn cứ |
+| --- | --- | --- |
+| (1) Hành vi KTI-19 / KTI-36 / nghi vấn 3 | ĐÚNG | `PlanCards.Shown(id, hasTable)`: có bảng thì đánh dấu, không bảng thì gỡ dấu, và đặt thẻ mới nhất. `Stale` = có thẻ mới nhất và mã khác nó. `HasTable` quyết định `approved_numbers` hay `approved`. `Forget` xóa cả hai. Từng luật trùng với code cũ ở `db5291c` |
+| (2) `ChatController` còn trạng thái cũ / thiếu chỗ `Forget` | ĐÚNG | Không còn `_paramPlans` / `_latestPlanId`. `ForgetPlanCards()` vẫn gọi đủ 3 chỗ: đổi bản vẽ, Chat mới, trợ lý sẵn sàng lại |
+| (3) Dòng đổi trong `NangCapI3Tests.cs` | ĐÚNG | Chỉ đổi chuỗi soi theo tên mới; luật "thẻ cũ" nay có test hành vi riêng |
+| (4) Test mới soi hành vi thật | ĐÚNG | `KTI36_…` dựng `PlanCards` và kiểm: cùng mã không bảng thì mất dấu; thẻ mới làm thẻ cũ thành cũ; `Forget` xóa hết. Phần còn soi chữ chỉ là chỗ `ChatController` gọi lớp này |
+
+CI 46846218025 trên `cfea555` (luồng chính tự đọc log): trợ lý `# pass 480 / # fail 0`; lõi `Failed: 0, Passed: 1832`; có
+artifact build. **Commit nguồn chốt của bộ cài bản 8: `full/nang-cap-i-tong-the` @ `cfea555`.**
+
+Bài học ghi lại: test tại máy thread (Linux) xanh chưa đủ; chỉ coi là xong khi luồng chính đọc được `# fail 0` và lõi
+`Failed: 0` trong log CI Windows của đúng commit. Lần này luồng chính đã giao build bộ cài trước khi lượt CI đó xong, rồi phải
+cho dừng; lần sau chờ CI của commit nguồn xong mới giao build.
