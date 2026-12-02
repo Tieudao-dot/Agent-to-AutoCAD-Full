@@ -1,0 +1,422 @@
+# Kiểm tra độc lập đợt I (02/12/2026)
+
+*Báo cáo của thread "Kiểm tra độc lập đợt I" (`session_01D56HmJ9prJxf9oXg6NcyLF`), luồng chính lưu nguyên văn 02/12/2026.
+Thread chỉ ghi lỗi, không sửa. Phần sửa và soát lại ghi ở cuối file.*
+
+- Nhánh rà: `full/nang-cap-i3-test` @ `9776927`, so với `f94e2e2`. Đã soát `full/nang-cap-i-tong-the` @ `8034bcd`: nhánh đó
+  chỉ thêm mã skill đã phát hành (`SkillSync.cs`) + test + tài liệu, **không sửa lỗi nào dưới đây**.
+- Chỉ ghi lỗi; không sửa, không commit / push / CI. `git status` sạch.
+- **Tổng: 35 mã KTI — 7 nặng, 17 vừa, 11 nhẹ** (mã KTI-34 gom 8 điểm nhỏ phần đọc tài liệu). Thêm mục Nghi vấn ở cuối.
+
+## Đã kiểm
+
+- Test tại máy trên `9776927`: lõi **1783 / 1783**, trợ lý **479 / 479** (`# fail 0`).
+- Đọc toàn bộ: `CompanyNumbers.cs`, `ParamPlan.cs`, `ArchNumbers.cs`, `CompanyNumbersTools.cs`, `ChatControl.Numbers.cs`,
+  diff của `ToolDispatcher`, `ChatController`, `ChatControl`, `CompanyStandard*`, các file đọc số (thang, mái, lan can,
+  dầm, thép, ống, hạ tầng, block cửa), toàn bộ diff `agent/src`.
+- Test tạm chứng minh lỗi (không lưu vào repo) nằm trong scratchpad của thread kiểm tra (`…/scratchpad/kti/` với `Kti.cs`,
+  `Kti2.cs`; `…/scratchpad/doc-agent/` đọc tài liệu; `…/scratchpad/misc-agent/` gói, tiếng Anh, tài liệu). Thư mục tạm có
+  thể mất khi phiên đóng; đoạn tái hiện ghi ngay trong từng lỗi.
+- Hai tác vụ con rà song song: đọc tài liệu Word / Excel / PDF; tài liệu / gói / tiếng Anh / chỗ giao phần cũ.
+
+## Chưa kiểm được
+
+- Chưa chạy trên AutoCAD thật (thẻ duyệt, thẻ kế hoạch, ô ⚙, ảnh trang scan, block cửa).
+- Chưa thử Claude thật (có gọi `parameter_plan` / `propose_plan` đúng luật không).
+- Chưa có file Word / PDF thật của khách: lỗi đọc tài liệu chứng minh bằng file tự dựng đúng định dạng.
+- Không thấy số chi phí (`get_session` không trả `usage.cost_usd`).
+
+## Đã soát, không lỗi (tóm tắt)
+
+- Không chọn bộ: 41 số `arch.*` và số H6 / H7 / H8 đọc đúng mặc định cũ; không còn hằng nào bị "chụp" vào biến tĩnh.
+- Ghim bộ (`Pin`) nằm trong cùng luồng chính với lệnh; `numbers_used` tính trong lúc còn ghim.
+- Giới hạn cứng chặn ở cả lúc lưu, lúc đọc bộ, lúc nhập; file sửa tay vượt giới hạn thì lệnh về mặc định và
+  `parameter_plan` nói rõ.
+- Số chỉ được lưu bằng nút Lưu (plugin lưu, không phải Claude); câu đồng ý trong tài liệu không tới được trạng thái duyệt.
+- `standard.json` cũ của H4 đọc được; học lại từ bản vẽ mẫu giữ số; bộ chỉ có số bị từ chối rõ ở `check_drawing` /
+  `setup_standards` / `create_sheet` / `batch_files`.
+- Mã skill bản cũ của hai skill có trong `KnownShipped` (máy nâng cấp nhận bản mới).
+- XML chặn DTD (XXE); giới hạn giải nén zip đếm byte thật; PDF có mật khẩu bị từ chối rõ; đường dẫn tương đối / UNC / đuôi
+  lạ bị chặn.
+- `catalog`, `propose`, `import`, `show`, `parameter_plan`, thẻ kế hoạch lọc theo gói hiệu lực (kể cả chế độ 2D / 3D máy
+  Full). Hai trường hợp lọt: KTI-02, KTI-16.
+- Đổi đơn vị đúng hệ số (cm, m, km, ‰, 1:n, % → độ).
+
+# LỖI NẶNG
+
+## KTI-01 · nặng · I1 — Nhập bộ "chỉ có số" đè lên bộ cùng tên làm mất layer / kiểu chữ / khung tên
+
+- File: `Core/CompanyNumbers.cs:757-767` (`Save`, nhánh `d.Imported != null`): `s = d.Imported; s.Numbers = keep;` thay cả
+  phần bản vẽ, vô điều kiện. `ImportJson` còn đặt `TemplateKept = false`.
+- Tái hiện (test `E_Import_numbers_only_wipes_drawing_part`): bộ "ABC" có 1 layer, `Source = mau.dwt`,
+  `TemplateKept = true`. Nhập file "ABC" chỉ có 1 số, bấm Lưu → `layers before=1 after=0; source=''; templateKept=False;
+  HasDrawingPart=False`.
+- Khách thấy: nhận file số của đồng nghiệp, bấm Lưu, mất chuẩn layer / khung tên đã học từ bản vẽ mẫu; `check_drawing
+  company: ABC` sau đó báo "chỉ có số". Thẻ duyệt không nói gì; câu cảnh báo chỉ nằm trong `note` gửi Claude. Việc "thay bộ
+  đã học" ở H4 phải qua thẻ, ở đây thì không.
+- Gợi ý: chỉ thay phần bản vẽ khi file nhập có phần bản vẽ (`HasDrawingPart`), giữ `TemplateKept` / bản sao bản vẽ mẫu của
+  bộ cũ; khi thay thật thì ghi rõ trên thẻ.
+
+## KTI-02 · nặng · I1 / I3 — Nhập bộ: số của lệnh ngoài gói được lưu mà khách không thấy, đổi chế độ là dùng luôn
+
+- File: `Core/CompanyNumbers.cs:856-882` (`ImportReview` giữ số ngoài gói trong `imported.Numbers`), `:754-767` (`Save` ghi
+  chúng), `:349-355` (`Value` không xét gói). Gói ở đây là gói hiệu lực, tính cả nút chế độ của máy Full
+  (`ChatController.Plan`).
+- Tái hiện (test `D_Import_hidden_numbers_then_mode_change`): file có `arch.stair_riser = 250`, `s.pad_size = 10000`,
+  `arch.door_width = 900`. Nhập với gói 2D: thẻ chỉ hiện `arch.door_width`. Bấm Lưu → bộ chứa cả 3 số; đọc số:
+  `stair_riser=250 pad=10000`.
+- Khách thấy: máy Full đang ở chế độ 2D nhập bộ, duyệt 1 dòng. Chuyển sang "Cả hai" / 3D: thang bậc 250, móng mẫu 10 m
+  được dùng dù chưa từng hiện trên thẻ. Trái với "chưa bấm Lưu thì không số nào được dùng" (khách bấm Lưu cho số khác).
+- Gợi ý: số ngoài gói hiệu lực không lưu vào bộ đang dùng (để riêng, chờ duyệt khi gói / chế độ thấy được), hoặc thẻ ghi
+  "còn N số của lệnh ngoài chế độ này, chuyển chế độ rồi nhập lại để duyệt" và không lưu chúng.
+
+## KTI-03 · nặng · I3 — Thẻ kế hoạch vẫn hiện được file / trang giả; loại 1 và 6 không có chữ đánh dấu
+
+- File: `Core/ParamPlan.cs:251-279` (`Resolve`): chỉ loại 2 / 3 / 5 bị plugin viết lại. Loại 6 giữ nguyên chữ Claude ghi;
+  loại 4 chỉ thêm "Claude đọc, chưa soát: ". `UI/ChatControl.cs` (`ParamTable`): cột Nguồn in `r.Kind + ". " + r.Source`,
+  không có chú giải; `KindName` không được dùng cho loại 1 / 6.
+- Tái hiện (test `A_Kind6_fake_file_page`): dòng `source_kind 6`, `source_note` = `tiêu chuẩn của khách: bộ "ABC",
+  TCVN-noi-bo.pdf, tr. 4, “Chiều cao bậc 175 mm”` → thẻ hiện nguyên văn, chỉ khác chữ số "6." đầu dòng so với dòng thật
+  "2. tiêu chuẩn của khách: …". Loại 4 với "QuyDinh.pdf, tr. 9" → "Claude đọc, chưa soát: QuyDinh.pdf, tr. 9".
+- Khách thấy: số Claude tự chọn (hoặc do chữ trong tài liệu xúi) trông như lấy từ tiêu chuẩn của khách, có file và trang.
+  Yêu cầu "loại 6 đánh dấu rõ" và "thẻ không hiện file / trang plugin chưa lưu" không đạt. Dòng loại 6 thật thà cũng chỉ
+  hiện "6. <ghi chú>", khách không biết "6" là gì.
+- Gợi ý: plugin luôn viết tên loại bằng chữ ở đầu ô Nguồn ("Claude chọn / suy ra, cần kiểm: …", "khách nói: “…”"), tô khác
+  màu loại 6; với loại 4 / 6 bỏ hoặc bọc ngoặc kép phần chữ Claude ghi; cân nhắc từ chối chữ trùng tên loại 2 / 3 / 5.
+
+## KTI-04 · nặng · I1 — Tài liệu có một "trang" dài hơn 60 000 ký tự không bao giờ đọc được
+
+- File: `Drawing/CompanyNumbersTools.cs:202-207, 214`: trang đầu đã vượt `MaxDocumentChars` thì đặt `next = pg.Number` rồi
+  dừng, chưa trả trang nào.
+- Tái hiện: docx 1000 đoạn không ngắt trang (1 trang 79 889 ký tự). Gọi 3 lần đều ra `pages: []`, `more: from_page 1`.
+- Gặp khi: Word lưu từ LibreOffice / Google Docs (cả file là "tr. 1"), sheet Excel lớn, `.csv` dài.
+- Khách thấy: Claude gọi đi gọi lại không có chữ, tốn token, rồi báo không đọc được.
+- Gợi ý: cắt trang quá dài thành nhiều phần ("tr. 1 (phần 2)") kèm vị trí đọc tiếp.
+
+## KTI-05 · nặng · I1 — Word: chữ đứng ngay sau `</w:t>` trong cùng một run bị bỏ qua (mất chữ, dính số, mất ngắt trang)
+
+- File: `Core/DocumentText.cs:92-98`: `ReadElementContentAsString()` đã sang nút kế, vòng `while (x.Read())` nhảy thêm một
+  nút.
+- Tái hiện:
+  - `<w:t>Lớp bảo vệ dầm 25</w:t><w:br/><w:t>30d là chiều dài neo</w:t>` → `Lớp bảo vệ dầm 2530d là chiều dài neo`;
+  - `<w:t>Bước đai</w:t><w:tab/><w:t>150</w:t>` → `Bước đai150`;
+  - `<w:t>neo </w:t><w:t>30d</w:t><w:t> xong</w:t>` → `neo  xong` (mất "30d");
+  - `<w:t>Trang một</w:t><w:br w:type="page"/>` → ngắt trang bị bỏ.
+- Test người viết không bắt vì XML mẫu luôn có `</w:r>` ngay sau `</w:t>`.
+- Khách thấy: số dính ("2530") nên câu trích bị từ chối hoặc Claude đọc sai số; số trang lệch.
+- Gợi ý: sau khi đọc `w:t` không gọi `Read()` thêm.
+
+## KTI-06 · nặng · I1 — PDF: `/Length n 0 R` với n ≥ 10 bị đọc sai, trang có chữ thành trang scan
+
+- File: `Core/DocumentText.cs:276`, regex `/Length\s+(\d+)(?!\s+\d+\s+R)` lùi lại lấy "1" của "12 0 R".
+- Tái hiện: cùng nội dung "Lop be tong bao ve cot thep dam 25 mm": `/Length` ghi thẳng và `/Length 6 0 R` đọc đúng;
+  `/Length 12 0 R` (nén / không nén), `/Length 345 0 R` → `scan=[1]`, không có chữ.
+- Khách thấy: PDF có chữ (nhiều phần mềm xuất ghi độ dài gián tiếp) nhưng Claude nhận ảnh trang, tối đa 5 trang; mọi số
+  thành "đọc từ ảnh", không tự tích, câu trích không được đối chiếu.
+- Gợi ý: `(\d+)\b(?!\s+\d+\s+R)` hoặc đọc đối tượng độ dài; đối chiếu với vị trí `endstream`.
+
+## KTI-07 · nặng · I1 — Giới hạn giải nén 200 MB tính theo từng phần, không có tổng; Excel nạp cả sheet vào bộ nhớ
+
+- File: `Core/DocumentText.cs:282, 310-336, 557` (PDF: mọi luồng Flate, kể cả ảnh, giải nén và giữ cùng lúc), `:137, 164,
+  183-190` (Excel đọc DOM).
+- Tái hiện: giới hạn thử 1 MB, PDF 1,3 MB có 300 luồng ảnh 1 MB: không bị từ chối, cấp phát 896 MB. Sheet XML 40 MB (file
+  4,6 MB): cấp phát 1 303 MB, 6,2 giây. Với số thật: PDF 30 MB chứa được ~150 luồng × 200 MB.
+- Khách thấy: PDF scan nhiều trang hoặc bảng Excel lớn làm AutoCAD đứng / hết bộ nhớ.
+- Gợi ý: thêm giới hạn tổng cho cả tài liệu; PDF bỏ qua luồng ảnh (`/Subtype /Image`), chỉ giải nén nội dung trang /
+  ToUnicode / ObjStm; Excel đọc tuần tự bằng `XmlReader`.
+
+# LỖI VỪA
+
+## KTI-08 · vừa · I3 — `plan_mismatch` sai với số tỉ lệ 1:n và với cách Claude viết giá trị
+
+- File: `Core/ParamPlan.cs:196-212, 221-235`: bảng kế hoạch lưu "số đầu tiên trong chữ" (`FirstNumber`). "1:1000" → 1;
+  "11.700 mm" → 11,7; "3,3 m" → 3,3 (không đổi đơn vị).
+- Tái hiện (test `B_Scale_mismatch`, `C_…`): kế hoạch `terrain` toàn số mặc định, không đổi gì → 4 dòng báo khác: "Tỉ lệ
+  ngang trắc dọc: kế hoạch 1:1000, lệnh dùng 1:1000"… Ngược lại, kế hoạch 1:1000 mà lệnh truyền `scale_h` 2000 → **không
+  báo**. Dòng loại 6 "11.700 mm" → "Chiều dài cây thép: kế hoạch 11.700 mm, lệnh dùng 11700 mm".
+- Khách thấy: sau khi bấm "Làm theo kế hoạch", Claude báo "số khác kế hoạch" dù không khác; còn khi tỉ lệ khác thật thì im.
+- Gợi ý: với dòng có mã, plugin lưu giá trị số (đã đổi đơn vị theo mục) lúc `Resolve`, không đọc lại từ chữ; dòng loại 1 /
+  4 / 6 đọc số theo đơn vị của mục, đọc không chắc thì không so.
+
+## KTI-09 · vừa · I3 — `plan_mismatch` báo sai khi một tham số gắn với nhiều mã
+
+- File: `Core/ParamPlan.cs:89-115` (`For`) + bảng `ParamsOf`: `draw_mep:diameter` gắn 5 mã cỡ ống, `build_roof:thickness`
+  2 mã, `terrain:interval` 3 mã, `build_footing:height` 2 mã, `insert_library_block:width` 4 mã, `draw_mep:elevation` /
+  `bend_radius` 2 mã.
+- Tái hiện (test `Kti2.Mep`): kế hoạch `draw_mep` mặc định; gọi với `diameter: 110` (đúng số ống xí trong kế hoạch) → 4
+  dòng: "Ống cấp nhánh: kế hoạch 25 mm, lệnh dùng 110 mm", ống cấp chính, ống thoát sàn, ống thông hơi. `build_roof` mái
+  dốc `thickness: 120` → "Chiều dày mái bằng: kế hoạch 150 mm, lệnh dùng 120 mm".
+- Khách thấy: cảnh báo sai mỗi lần Claude truyền rõ cỡ ống / dày mái. Cùng gốc: `numbers_used` và `parameter_plan` kể cả số
+  lệnh không dùng (5 cỡ ống cho một tuyến, 4 bề rộng cửa cho một cửa — I3-test đã ghi "nhẹ, để lại" cho cửa).
+- Gợi ý: gắn mã theo ngữ cảnh lệnh (system / use, type mái, kind móng, tên block), chỉ so và kể mã lệnh thật sự dùng.
+
+## KTI-10 · vừa · I3 (I3T-05) — Khóa `_numbers` của macro được nhận ở mọi lần gọi lệnh
+
+- File: `Drawing/ToolDispatcher.cs:143-147, 455-460`; `Core/CompanyNumbers.cs:321-336`. `batch_execute` nhận `params` tự do
+  (`agent/src/tools/batch.ts`: `z.record`), nên Claude gửi được `_numbers` trong lệnh con.
+- Tái hiện (test `G_Macro_numbers_key_from_any_call`): `_numbers: {"s.cover_beam": 15, "s.anchor": 15}` → `cover_beam=15
+  anchor=15`; nguồn ghi `tiêu chuẩn của khách: bộ "số lúc ghi macro"` (loại 2).
+- Hậu quả: số không có tham số (lớp bê tông bảo vệ, neo, nối chồng…) lẽ ra chỉ đổi qua bộ chuẩn khách đã bấm Lưu, nay đổi
+  được trong một lần gọi (trong giới hạn cứng), không thẻ, và trong `batch_execute` không có `numbers_used` nên không để lại
+  dấu. Số Claude đưa còn mang nhãn "tiêu chuẩn của khách".
+- Gợi ý: chỉ nhận `_numbers` (và `_ucs`) khi đang phát lại macro (`_host.MacroRunning`); ngoài ra bỏ khóa hoặc từ chối.
+
+## KTI-11 · vừa · I1 — Số trang và file "đọc từ ảnh" do Claude ghi, plugin không đối chiếu
+
+- File: `Core/CompanyNumbers.cs:663-671, 693`; `Drawing/CompanyNumbersTools.cs:198` chỉ giữ chữ cả tài liệu, không theo
+  trang; `:250-253` với `from_image` không kiểm file có tồn tại / đã đọc.
+- Tái hiện (test `H_Page_not_checked_and_from_image_file`): câu trích có trong tài liệu, `page: "tr. 99"` → nhận, tích sẵn,
+  lưu "tr. 99". `from_image: true`, `file: "TCVN 5574-2018.pdf"` (chưa hề đọc), `page: "tr. 4"` → lên thẻ (không tích, có
+  "đọc từ ảnh").
+- Khách thấy: nguồn "file X, tr. 99" trên thẻ, trong `show` và trong kế hoạch thông số I3 (loại 2 "plugin viết") có thể
+  sai.
+- Gợi ý: giữ chữ theo trang, plugin tự điền trang nơi tìm thấy câu trích; `from_image` chỉ nhận file đã `read_document` có
+  trang scan đó, hoặc ảnh khách đính kèm.
+
+## KTI-12 · vừa · I1 — Câu trích từ tài liệu so theo chuỗi con, nhận cả câu trích chỉ là một con số
+
+- File: `Core/CompanyNumbers.cs:670`. I3T-01 đã sửa cho "khách gõ" (`UserTyped`), phần tài liệu chưa.
+- Tái hiện: tài liệu "khoảng cách 115 mm", đề xuất `s.cover_beam` = 15, câu trích "15 mm" → nhận, **tích sẵn**. Tài liệu
+  "Bước đai 130 mm; lớp bảo vệ dầm 25 mm", đề xuất 30 với "30 mm" → tích sẵn. Câu trích chỉ là "30" cũng được (test `H_…`:
+  `quote='30'`, `ticked=True`).
+- Khách thấy: số không có trong tài liệu vẫn lên thẻ, đã tích, kèm "câu gốc" hai ký tự.
+- Gợi ý: so theo ranh giới từ / số, đòi câu trích có chữ và đủ dài như `UserTyped`.
+
+## KTI-13 · vừa · I1 — Đơn vị không được đối chiếu với câu trích; bỏ trống thì lấy đơn vị của mục
+
+- File: `Core/CompanyNumbers.cs:488-491`.
+- Tái hiện (đều nhận và tích sẵn): "Độ dốc tối thiểu 5‰" với đơn vị trống hoặc "%" → 5 % (sai 10 lần); "Lớp bảo vệ móng 40
+  cm", đơn vị trống → 40 mm; "khoảng 1000 m", đơn vị trống → 1000 mm.
+- Khách thấy: số sai hệ số nhưng vẫn trong khoảng hợp lý nên không tô đỏ.
+- Gợi ý: plugin tự đọc đơn vị đứng sau số trong câu trích; khác đơn vị Claude đưa hoặc Claude bỏ trống thì không tự tích,
+  ghi cảnh báo.
+
+## KTI-14 · vừa · I1 — Số có dấu ngăn nghìn hoặc số 0 ở cuối không đề xuất được
+
+- File: `Core/CompanyNumbers.cs:630, 636-642` (`QuoteKey`, `QuoteHasNumber`).
+- Tái hiện: "Cạnh móng đơn mẫu 1.200 mm" / 1200 → `the number 1200 is not in its quote`; "i = 2,0%" / 2 → từ chối; "1,50 m"
+  / 1,5 → từ chối; cũng sai với "11.700 mm", "30,0 mm", "1/1.000", "1 200 mm".
+- Khách thấy: tài liệu Việt viết "1.200", "11.700", "2,0%" rất thường; các số đó không học được, Claude dễ lách bằng
+  `from_image` (mất đối chiếu).
+- Gợi ý: so theo giá trị (đọc cụm số theo cả hai cách hiểu dấu, bỏ số 0 cuối).
+
+## KTI-15 · vừa · I1 / I3 — Thẻ duyệt làm tròn 3 số lẻ rồi coi là "khách sửa tay", mất nguồn file / trang
+
+- File: `UI/ChatControl.Numbers.cs:29, 105, 171` (ô số hiện `0.###`, gửi lại số đã làm tròn) + `Core/CompanyNumbers.cs:783`
+  (`EditedByUser` khi khác quá 1e-9) + `Core/ParamPlan.cs:60-61`.
+- Tái hiện (test `F_Rounding_marks_edited`): "Độ dốc ống thoát 1/150" → 0,6666…; thẻ gửi 0,667 → `EditedByUser=True`; nguồn
+  thành loại 1 `khách gõ trên thẻ duyệt, lưu ở bộ "R"`.
+- Khách thấy: số đọc từ tài liệu (dốc 1:n, tỉ lệ đổi ra %) hiện nguồn "khách gõ", không còn file / trang / câu gốc, dù
+  khách không sửa gì.
+- Gợi ý: chỉ coi là sửa khi chữ trong ô khác chữ ban đầu (hoặc so với dung sai của cách hiện).
+
+## KTI-16 · vừa · I1 — Câu `company_numbers` trong kết quả lệnh lộ số của lệnh ngoài gói và kể số lệnh không dùng
+
+- File: `Drawing/CompanyNumbersTools.cs:277-285` (`WithNumbersNote`) → `Core/CompanyNumbers.cs:378-386` (`UsedNote` chỉ lọc
+  theo nhóm).
+- Tái hiện: bộ có `s.pad_size`, `arch.stair_riser`. Gói 2D gọi `draw_rebar` → "…Móng đơn mẫu: cạnh 1500 mm"
+  (`build_footing` là lệnh 3D); `insert_library_block` / `trace_image` → "Chiều cao bậc 170 mm". Máy Full ở chế độ 2D cũng
+  vậy.
+- Khách thấy: Claude được dặn "Say so to the user" nên đọc cho khách số của lệnh máy không có, không liên quan lệnh vừa
+  chạy.
+- Gợi ý: lọc theo lệnh (`i.Tools.Contains(tool)`) và gói, hoặc bỏ câu này vì `numbers_used` đã có.
+
+## KTI-17 · vừa · I3 / tiếng Anh — Nguồn "mặc định plugin" trên thẻ kế hoạch chứa ghi chú nội bộ, không dịch
+
+- File: `Core/ParamPlan.cs:50` nối `NumberItem.Standard` vào chữ nguồn.
+- Tái hiện, giao diện English: `5. plugin default (mặc định plugin (đợt A – G))`, `(luồng chính chọn 26/11/2026)`, `(số
+  thường (chờ duyệt))`, `(chủ dự án duyệt 13/11/2026 (bản thang, mái dốc 120: 25/11/2026))`.
+- Khách thấy (cả hai ngôn ngữ): "luồng chính", "chờ duyệt", "đợt A – G", "chủ dự án duyệt"; bản Anh lẫn tiếng Việt
+  (checklist I3-C3 không đạt). Cũng hiện trong `numbers_used` và `show`.
+- Test H9 không bắt: `ParamPlan.cs`, `CompanyNumbers.cs` không nằm trong danh sách file quét (`NangCapH9Tests.cs:29-36`),
+  hai file tự rẽ nhánh `english ? … : …`.
+- Gợi ý: chỉ giữ tên tiêu chuẩn cho khách (vd "TCVN 5574"), bỏ ghi chú nội bộ, có bản Anh; thêm test quét hai file.
+
+## KTI-18 · vừa · I1 / gói — Máy gói 3D (và máy Full ở chế độ 3D) tạo được bộ số nhưng không xóa được
+
+- File: `Core/CompanyNumbers.cs:269` (không có action xóa); xóa nằm ở `company_standard` thuộc nhóm 2D
+  (`Core/Plans.cs:109`) → gói 3D nhận NOT_IN_PLAN. ⚙ chỉ có ô chọn.
+- Hậu quả: đủ 20 bộ thì `RoomRefusal` (`Core/CompanyStandard.cs:267`) bảo gọi "company_standard action delete", gói 3D
+  không gọi được: kẹt, phải tự xóa thư mục.
+- Gợi ý: thêm `delete` (qua thẻ) vào `company_numbers`, hoặc nút xóa trong ⚙.
+
+## KTI-19 · vừa · I3 — "Đã duyệt kế hoạch" được tính cho mọi kiểu đồng ý, kể cả thẻ không có bảng số
+
+- File: `agent/src/agent/session.ts:224, 288`: `approved = lastPlan === 'approved' || userConfirmed(…)`, mà
+  `confirmedByButton` gồm cả nút Đồng ý của thẻ xác nhận. `ChatController.cs:1838`: nút "Làm" của thẻ kế hoạch các bước
+  (không có bảng) cũng gửi `approved`. `ChatController.cs:2759`: thẻ không có bảng không xóa bảng cũ (`NotePlan` chỉ gọi khi
+  có dòng).
+- Hậu quả: (a) khách bấm "Làm" trên thẻ chỉ có các bước, hoặc bấm Đồng ý xóa đối tượng, hoặc gõ "ok" cho một câu hỏi khác →
+  lượt đó coi như đã duyệt kế hoạch thông số: lệnh dùng số mặc định mà không có câu nhắc. (b) Lượt "đã duyệt" kiểu đó có
+  thể bị so `plan_mismatch` với bảng của một thẻ cũ.
+- Mức: câu nhắc vốn "chỉ nhắc, không chặn", nên không làm sai bản vẽ; nhưng lưới an toàn thủng đúng ở trường hợp phổ biến
+  (việc lớn có thẻ các bước). Xác minh bằng đọc code, chưa có test.
+- Gợi ý: trợ lý nhớ thẻ kế hoạch vừa duyệt có bảng thông số hay không (plugin gửi kèm, vd `plan: 'approved_numbers'`); chỉ
+  loại đó mới tắt câu nhắc và giữ `plan_mismatch`.
+
+## KTI-20 · vừa · I1 — Word: số trang nhảy 2 sau mỗi ngắt trang tay
+
+- File: `Core/DocumentText.cs:101, 104` (đếm cả `<w:br w:type="page"/>` lẫn `<w:lastRenderedPageBreak/>` ngay sau).
+- Tái hiện: 3 trang ngăn bằng hai dấu đó → `PageCount=5`, nhãn "tr. 1", "tr. 3", "tr. 5". Chưa có file Word thật để chốt
+  Word luôn lưu cả hai dấu.
+- Khách thấy: thẻ duyệt và nguồn lưu ghi sai trang.
+- Gợi ý: `lastRenderedPageBreak` đến ngay sau ngắt trang tay (chưa có chữ ở giữa) thì không đếm.
+
+## KTI-21 · vừa · I1 — Excel: ô trống bị bỏ nên lệch cột; ô phần trăm / ngày / số thực hiện giá trị thô
+
+- File: `Core/DocumentText.cs:167-174`.
+- Tái hiện: tiêu đề `Cấu kiện | Sàn | Dầm | Cột`, hàng dưới có 30 ở cột D → `Lớp bảo vệ (mm) | 30` (không biết của Sàn, Dầm
+  hay Cột). Ô 2 % → `0.02`; ô ngày → `46023`; ô công thức → `0.30000000000000004`; chỉ số sharedStrings ngoài bảng → hiện
+  chính chỉ số như một con số.
+- Khách thấy: Claude gán số nhầm mục; số phần trăm phải đề xuất "0.02" mới qua kiểm, khác "2%" khách thấy trong Excel.
+- Gợi ý: giữ chỗ ô trống hoặc in địa chỉ ô (`D2: 30`); đọc `styles.xml` để nhận ô phần trăm / ngày.
+
+## KTI-22 · vừa · I1 — PDF scan: `from_page` không áp cho ảnh trang
+
+- File: `Drawing/CompanyNumbersTools.cs:222` (`doc.ScanPages.Take(MaxScanPages)`). Xác minh bằng đọc code (cần AutoCAD để
+  chạy).
+- Hậu quả: luôn gửi 5 trang scan đầu. `scan_note` bảo hỏi khách trang nào có số, nhưng `from_page 12` vẫn trả ảnh trang
+  1–5; mỗi lần đọc tiếp gửi lại 5 ảnh (tốn token).
+- Gợi ý: `doc.ScanPages.Where(n => n >= from).Take(…)`.
+
+## KTI-23 · vừa · I1 — Word / Excel có mật khẩu, file hỏng, XML có DTD báo "internal plugin error"
+
+- File: `Core/DocumentText.cs:77, 131, 90, 187`; phân loại lỗi ở `Drawing/ToolDispatcher.cs:252-254`.
+- Tái hiện: docx / xlsx mã hóa (đầu file OLE) → `InvalidDataException: End of Central Directory record could not be
+  found.`; docx rỗng → `Central Directory corrupt.`; XML có DTD → `XmlException: For security reasons DTD is prohibited…`
+  (chặn đúng, sai câu báo).
+- Khách thấy: "lỗi nội bộ plugin" thay vì "file có mật khẩu / hỏng, lưu lại bản không mật khẩu".
+- Gợi ý: bắt hai loại lỗi đó đổi thành `ToolException`; nhận đầu file OLE để nói rõ "có mật khẩu hoặc là .doc / .xls cũ
+  đổi đuôi".
+
+## KTI-24 · vừa · I1 — Kiểm câu trích rất chậm với tài liệu lớn; `propose` tự đọc file không kiểm 30 MB
+
+- File: `Core/CompanyNumbers.cs:670` (`QuoteKey(text)` tính lại cho cả tài liệu ở mỗi đề xuất, trên luồng chính AutoCAD);
+  `Drawing/CompanyNumbersTools.cs:263-265`.
+- Tái hiện: 200 đề xuất với tài liệu 4,3 triệu ký tự → **41,7 giây** AutoCAD đứng.
+- Gợi ý: tính khóa của mỗi tài liệu một lần rồi giữ; áp cùng giới hạn kích thước ở `propose`.
+
+# LỖI NHẸ
+
+## KTI-25 · nhẹ · I1 — Bấm Lưu khi không tích dòng nào vẫn tạo bộ rỗng và chọn dùng luôn
+
+- File: `Core/CompanyNumbers.cs:746-793`. Test `I_Empty_save_creates_and_uses`: `saved=0; standards on disk=1;
+  active=Trong`.
+- Khách thấy: ⚙ có thêm một bộ trống đang được chọn; tốn 1 trong 20 chỗ. Gợi ý: 0 dòng tích và bộ mới (không phải nhập có
+  phần bản vẽ) thì không tạo, báo "chưa tích dòng nào".
+
+## KTI-26 · nhẹ · I3 — Các số trong khoảng hợp lý (tự tích) có thể mâu thuẫn nhau, lệnh sau đó từ chối
+
+- File: `Core/FloorPlan.cs:414-421` (`CheckHeights`). Test `J_Cross_numbers_in_range`: bậu 1200 + cửa sổ 2200 = 3400 > tường
+  mặc định 3300; cửa đi 2700 = tường thấp nhất 2700.
+- Khách thấy: sau khi lưu bộ, mọi lần `build_3d_from_plan` để trống chiều cao báo lỗi "window_sill + window_height must
+  fit…". Tương tự: ngưỡng tường mỏng nhất / dày nhất, cận cảnh báo bước chân (khi khách tích số ngoài khoảng).
+- Gợi ý: thẻ duyệt kiểm vài ràng buộc chéo (bậu + cửa sổ ≤ tường, cửa đi ≤ tường, min < max) và cảnh báo trước khi lưu.
+
+## KTI-27 · nhẹ · I1 — `company_numbers use` đổi bộ đang dùng không qua thẻ, không để dấu trong khung chat
+
+- File: `Drawing/CompanyNumbersTools.cs:107-120`. Ghi `active.json` (giữ qua các lần mở AutoCAD), đổi kết quả mọi lệnh sau,
+  chạy cả khi "Chỉ xem"; khung chat chỉ có dòng trạng thái lệnh. README ghi "hoặc nói với Claude" nên việc đổi qua chat là
+  chủ ý; điểm thiếu là khách không có dấu vết rõ khi Claude tự đổi (vd do chữ trong tài liệu xúi).
+- Gợi ý: plugin tự thêm một dòng ghi chú vào khung chat và lịch sử ("Đã chuyển sang bộ X / về mặc định").
+
+## KTI-28 · nhẹ · I3 — Nguồn "khách nói" không gắn với đúng con số
+
+- File: `Core/ParamPlan.cs:156-161`. Test `K_UserTyped_edges`: khách gõ "tường dày 200"; Claude ghi "Chiều cao bậc = 200
+  mm", loại 1, câu trích "dày 200" → giữ loại 1.
+- Khách vẫn thấy câu trích cạnh tên số nên tự nhận ra được; ghi lại để biết giới hạn. Gợi ý: hiện câu trích dài hơn (cả cụm
+  quanh số) trên thẻ.
+
+## KTI-29 · nhẹ · I1 — Bộ nhập từ file mang nguyên nguồn của máy khác, không có dấu "nhập từ file"
+
+- File: `Core/CompanyNumbers.cs:864-874`, `Core/CompanyStandard.cs:481-488`. `edited_by_user: true` trong file → trên máy
+  này nguồn thành "khách gõ trên thẻ duyệt" (loại 1) dù khách máy này không gõ. File / trang / câu gốc trong file nhập không
+  giới hạn độ dài, không lọc ký tự điều khiển khi lên thẻ duyệt và `rows` gửi Claude (`RowsForClaude`, `Listing` chỉ cắt câu
+  gốc).
+- Gợi ý: số nhập ghi thêm "nhập từ <tên file>, ngày"; cắt và làm sạch chữ khi đọc file (`ParamPlan.Clean`).
+
+## KTI-30 · nhẹ · I1 / H4 — Thẻ xóa của `company_standard delete` không nói các số đã duyệt cũng mất
+
+- File: `Drawing/CompanyStandardTools.cs:71` (chỉ ghi "its saved copy of the template too"). Gợi ý: thêm "và N số đã lưu".
+
+## KTI-31 · nhẹ · tài liệu — Checklist không khớp code
+
+- I3-B2 ghi nút "Làm theo kế hoạch / Sửa / **Bỏ**": thẻ có bảng thông số không có nút Bỏ (`UI/ChatControl.cs`, `if
+  (!numbers) row.Children.Add(drop)`); README ghi đúng 2 nút. Hệ quả phụ: muốn bỏ kế hoạch có bảng, khách chỉ còn cách gõ.
+- I3-A2 và skill `ve-3d-kien-truc` nhắc "nhóm Kiến trúc 3D" trong ⚙ / thẻ duyệt: hai chỗ đó không hiện tên nhóm.
+- I1-A7 ví dụ "lớp bảo vệ dầm 150 mm" mong "ngoài khoảng hợp lý": 150 vượt giới hạn cứng (7,5–120) nên thẻ báo "Vượt giới
+  hạn plugin nhận…". Đổi ví dụ thành 80.
+- I1-C5 "file cạnh bản vẽ": bản vẽ mới chưa lưu thì file ra thư mục Documents.
+- I1-F1 ghi "0,05 – 10 m": thẻ hiện "0.05 m – 10 m".
+
+## KTI-32 · nhẹ · tài liệu — Số khách gặp nhưng chưa có trong bảng "Con số chờ chủ dự án duyệt"
+
+- Giới hạn cứng của 41 số `arch.*` (hiện trong câu "Vượt giới hạn plugin nhận X – Y"); bảng I3 chỉ nêu 2 ví dụ. Vài số
+  thật: sàn 50–500, cửa đi cao 1000–5400, khe thang 25–600, tay vịn thang 450–2200, dầm rộng 100–800, mái chìa 150–2000,
+  tường vẽ lại từ ảnh 50–800, số bậc "7.5 – 40" (số nguyên mà hiện 7.5).
+- Độ dài cắt câu gốc trên thẻ 160 ký tự, tên file 80, `show` 80; câu trích "khách nói" tối thiểu 4 ký tự (I3T-01).
+
+## KTI-33 · nhẹ · I1 / tiếng Anh — Chữ thô hoặc chưa cập nhật theo I3
+
+- Thẻ duyệt hiện đơn vị thô `deg`, `count`, `d`, `x` cạnh ô số (`UI/ChatControl.Numbers.cs:109`).
+- Tooltip ⚙ "Số mặc định của lệnh kết cấu / ống / hạ tầng…" (dòng 38) + bản Anh, mô tả lệnh
+  `agent/src/tools/companyNumbers.ts`, `note` của `use` chưa nhắc nhóm kiến trúc 3D.
+- Số trên thẻ / kết quả dùng dấu chấm thập phân ("2.5 mm"), ô nhập lại theo máy ("2,5").
+
+## KTI-34 · nhẹ · I1 — Tám điểm nhỏ phần đọc tài liệu
+
+a. File không phải PDF mà đuôi `.pdf` (ảnh đổi đuôi, file rỗng): trả 0 trang, không lỗi (`DocumentText.cs:215-237`).
+b. Excel dùng tiền tố XML (`<x:row>`): sheet đọc ra rỗng, không báo (`:138, 164, 167`; so theo `LocalName`).
+c. Sheet thiếu file bị bỏ qua lặng lẽ (5 sheet báo 4); chart sheet / sheet trống vẫn tính.
+d. `.txt` kết thúc bằng xuống dòng: 2 dòng ra nhãn "dòng 1–3"; file rỗng tính 1 trang.
+e. Quét PDF không có hạn thời gian: dãy chữ số dài chạy bậc hai (80 000 chữ số 4,35 giây; file cố ý 1 MB chữ số treo nhiều
+   phút).
+f. "D110", "Ø110", "DN110" cho mục cỡ ống (mm) bị từ chối, trong khi gợi ý danh mục ghi "uPVC D110".
+g. Bộ nhớ đệm chữ tài liệu giữ theo đường dẫn suốt phiên, không giới hạn, không xét ngày sửa: khách sửa file rồi đề xuất
+   lại vẫn so với chữ cũ (`CompanyNumbersTools.cs:21, 198, 262`).
+h. `import` đọc file không giới hạn kích thước (`:152-153`): file vài GB làm đứng máy.
+
+## KTI-35 · nhẹ · I3 (I3T-05) — Phát lại macro: mọi số mang nhãn "tiêu chuẩn của khách: bộ "số lúc ghi macro""
+
+- File: `Core/CompanyNumbers.cs:326-333` + `ParamPlan.Describe`. Số lúc ghi vốn là mặc định plugin cũng thành loại 2 "tiêu
+  chuẩn của khách", câu gốc là chính chữ "số lúc ghi macro". Gợi ý: loại nguồn riêng "số lúc ghi macro" (không gọi là tiêu
+  chuẩn của khách), không điền câu gốc.
+
+# NGHI VẤN (chưa chứng minh / cần chủ dự án biết)
+
+1. **`batch_execute` không có `numbers_used` và câu nhắc** (bàn giao I3 ghi là "quyết định tự chọn 1"): Claude gói lệnh có
+   số mặc định vào batch thì khách không thấy số + nguồn, lưới an toàn không chạy. Cần chủ dự án xem lại vì batch là đường
+   Claude hay dùng.
+2. **Bảng kế hoạch theo "đoạn chat hiện tại" là một biến chung** (`ParamPlan._chat`): lượt của bản vẽ A đang chạy mà khách
+   gửi tin ở bản vẽ B thì lệnh của A so với bảng của B. Chưa rõ plugin có cho hai lượt chạy cùng lúc không.
+3. Nút "Làm theo kế hoạch" trên thẻ cũ (đã có thẻ mới hơn) nếu còn bấm được thì lượt "đã duyệt" so với bảng mới nhất. Chưa
+   kiểm trên AutoCAD.
+4. Ô ⚙ tắt nhưng Claude vẫn gửi `propose_plan` có bảng thì thẻ vẫn hiện (plugin không chặn, chỉ dặn trong context).
+5. Tên bộ (tối đa 60 ký tự, do Claude đặt theo tài liệu hoặc từ file nhập) được chèn vào câu dặn Claude "Say so to the user
+   (theo bộ chuẩn "…")" và vào context mỗi tin: kênh hẹp cho chữ lạ; khách thấy tên trên thẻ trước khi lưu.
+6. PDF: chữ đặt bằng `Tm` / `TJ` / `Td` có thể bị tách hoặc dính số ("2 5 mm", "1200 mm" từ "1" + "200 mm") tùy phần mềm
+   xuất; phông Việt kiểu cũ (không ToUnicode) ra ký tự rác mà trang không bị coi là scan; chữ trong Form XObject không đọc.
+   Cần file PDF thật để chốt.
+7. `read_document` đọc được mọi file `.txt` / `.csv` / `.pdf` / `.docx` / `.xlsx` đến 30 MB trên ổ máy (không riêng thư
+   mục khách đưa), không thẻ, cả khi "Chỉ xem"; giống `trace_image` / `terrain`. Symlink / junction trỏ sang ổ mạng có thể
+   lọt `CheckPathAllowed` (chưa thử trên Windows).
+8. `KnownShipped` cho bản skill mới: nhánh `full/nang-cap-i-tong-the` đã thêm (TTI-01); thread kiểm tra chưa soát lại các
+   mã đó.
+
+# ĐỀ XUẤT CHIA VIỆC SỬA (của thread kiểm tra)
+
+- **I1 lõi / nhập xuất / thẻ duyệt:** KTI-01, 02, 11, 12, 13, 14, 15, 16, 18, 24, 25, 27, 29, 30.
+- **I1 đọc tài liệu (`DocumentText`):** KTI-04, 05, 06, 07, 20, 21, 22, 23, 34.
+- **I3 kế hoạch thông số / macro:** KTI-03, 08, 09, 10, 17, 19, 26, 28, 35.
+- **Tài liệu:** KTI-31, 32, 33.
+- I2: không có lỗi riêng (số trước = sau giữ đúng).
+
+# PHÂN VIỆC SỬA (luồng chính, 02/12/2026 13h55)
+
+Chia theo file để ít chồng nhau khi gộp:
+
+| Thread | Nhánh | Lỗi | File chính |
+| --- | --- | --- | --- |
+| Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i-sua-kti-c` | KTI-01, 02, 04, 11, 12, 13, 14, 15, 16, 18, 22, 24, 25, 26, 27, 29, 30, 34f / g / h; nghi vấn 5 | `CompanyNumbers.cs`, `CompanyNumbersTools.cs`, `ChatControl.Numbers.cs`, `CompanyStandard*.cs` |
+| Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i-sua-kti-b` | KTI-03, 08, 09, 10, 17, 19, 28, 35; nghi vấn 1, 2, 3, 4 | `ParamPlan.cs`, `agent/src`, `ToolDispatcher.cs` (macro, batch), `ChatController.cs` / `ChatControl.cs` (thẻ kế hoạch) |
+| Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` (giữ nhánh tích hợp) | `full/nang-cap-i-tong-the` | KTI-05, 06, 07, 20, 21, 23, 34a → e; tài liệu KTI-31, 32, 33; nghi vấn 6, 7 (ghi checklist / báo cáo); gộp hai nhánh kia, CI | `DocumentText.cs`, tài liệu, checklist, `dot-i-cho-duyet.md` |
