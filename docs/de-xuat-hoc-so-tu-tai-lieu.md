@@ -9,7 +9,7 @@
    - PDF scan / ảnh chụp: đọc được nhưng dễ nhầm hơn, nên plugin ghi rõ "đọc từ ảnh, kiểm kỹ".
 2. **Claude tìm số.** Claude không lấy mọi con số trong tài liệu. Plugin giữ một **danh sách mục đã biết** (mục 2: lớp bê tông
    bảo vệ, độ dốc ống, chiều cao tầng…), và Claude tìm trong tài liệu số cho từng mục đó.
-3. **Khách duyệt bằng bảng.** Plugin hiện một bảng, mỗi mục một dòng:
+3. **Khách duyệt bằng bảng.** Plugin hiện một bảng, mỗi mục một dòng (số dưới đây chỉ là ví dụ):
 
    | Mục | Số đang dùng | Số trong tài liệu | Câu gốc (trang) | Nhận? |
    | --- | --- | --- | --- | --- |
