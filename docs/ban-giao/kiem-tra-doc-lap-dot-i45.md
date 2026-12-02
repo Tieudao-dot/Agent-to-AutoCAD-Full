@@ -303,3 +303,24 @@ tình huống chiều cao tầng / tường, 23 câu gõ đồng ý / từ chố
 Luồng chính cho sửa nốt hai lỗi trước khi build (KTJ-24 đụng yêu cầu "lệnh chạy đúng số khách sửa trên thẻ"): KTJ-24 thread
 đợt F1 (thẻ đã duyệt có chiều cao tường thì coi như lệnh có `wall_height`), KTJ-23 thread Test & sửa F1 (chỉ đọc "D…" / "a…"
 ngay sau tên mục, bỏ số bị phủ định, thêm "sâu" vào từ loại trừ của móng); rồi CI lượt 5 và soát lại lượt 5 ngắn.
+
+## Soát lại lượt 5 — cuối (02/12 ~22h00, trên `e27ceab`)
+
+Lõi 1955 / 1955, trợ lý 482 (`# fail 0`), build 3 target 0 lỗi. KTJ-23, 24 **sửa đúng**; các bảng câu (28 kiến trúc, 19 thép /
+ống / hạ tầng, 23 đồng ý / từ chối), 9 tình huống tầng / tường và test hành vi 01 / 02 / 05 / 12 / 13 / 14 / 19 / 21 giữ
+nguyên kết quả đạt.
+
+Ghi nhận nhẹ để lại (không đánh số, chỉ làm hỏi thừa, an toàn):
+
+- "bỏ" / "cũ" ngay sau số làm số đó không được tính ("tường cao 3300 bỏ trống phần mái" → thẻ vẫn hỏi).
+- Số ở vế sau dấu phẩy không có tên mục không được tính ("a150 sai, dùng a200" → 200 cũng hỏi).
+- Nghi vấn rất nhỏ (đọc code): `HeightsFor` dùng chiều cao trên thẻ đã duyệt cả lúc phát lại macro, trong khi phủ / ép số bỏ
+  qua khi phát lại; chỉ xảy ra khi phát lại macro dựng nhà không ghi `storey_height` / `wall_height` ngay sau lượt duyệt thẻ.
+
+## Tổng kết
+
+- 24 lỗi KTJ: 2 nặng (KTJ-01, 12), 13 vừa, 9 nhẹ. **24 / 24 sửa đúng** qua 5 lượt soát (KTJ-17 sửa lần đầu sinh KTJ-18).
+- Lỗi do chính bản sửa sinh ra (đều đã sửa): KTJ-12, 13, 15, 18, 21, 22, 23.
+- Chưa kiểm được: AutoCAD / Windows / WPF / Claude thật (gõ "ok" khi đã sửa ô, thẻ "Cho phép đọc file", kéo thả file,
+  junction / OneDrive, ổ mạng): các mục trong checklist I4 / I5.
+- Kết luận của thread kiểm tra: **đạt, có thể build** trên `e27ceab`. Thời gian cả chuỗi khoảng 3 giờ (20h34 → 22h00).
