@@ -1,0 +1,122 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+
+namespace ClaudeCAD.Plugin.Core
+{
+    /// <summary>
+    /// Nâng cấp đợt I5 (chủ dự án chốt 02/12/2026: "File đính kèm hoặc cạnh bản vẽ; chỗ khác thì hỏi"): which document
+    /// company_numbers reads at once and which one needs the user's Đồng ý on a card first.
+    /// <list type="bullet">
+    /// <item>read at once: a file the user dragged into the chat; a file directly in the folder of the open drawing (not in a
+    /// subfolder) when the drawing is saved;</item>
+    /// <item>else a card "Cho phép đọc file …?"; Đồng ý allows that very file (its full path) until the chat ends (Chat mới,
+    /// another drawing);</item>
+    /// <item>a path through a link (junction / symbolic link) or written with a short name ("PROGRA~1") is never "next to the
+    /// drawing": its card shows the path as given.</item>
+    /// </list>
+    /// Paths are compared on their full form: "\\?\" prefix dropped, "/" → "\", "." and ".." resolved, case ignored.
+    /// Pure string work, so it runs the same in the core tests (Linux) as in AutoCAD (Windows).
+    /// </summary>
+    public static class DocumentAccess
+    {
+        public enum Reason { Attached, NextToDrawing, AllowedByUser, Ask }
+
+        private static readonly HashSet<string> Allowed = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>
+        /// The full Windows path: "C:\a\b.pdf" or "\\server\share\a\b.pdf", "." / ".." resolved (never above the drive / share),
+        /// separators "\", no trailing one. Null when it is not a full path or is a device path other than a drive / share.
+        /// </summary>
+        public static string Normalize(string path)
+        {
+            var p = TraceLogic.PlainPath(path);
+            if (string.IsNullOrWhiteSpace(p)) return null;
+            p = p.Trim().Trim('"').Replace('/', '\\');
+            string root;
+            string rest;
+            if (TraceLogic.IsAbsoluteDrivePath(p)) { root = char.ToUpperInvariant(p[0]) + ":"; rest = p.Substring(3); }
+            else if (p.StartsWith(@"\\", StringComparison.Ordinal))
+            {
+                var parts = p.Substring(2).Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries);
+                if (parts.Length < 2) return null;
+                root = @"\\" + parts[0] + @"\" + parts[1];
+                rest = string.Join(@"\", parts.Skip(2));
+            }
+            else return null;
+            var stack = new List<string>();
+            foreach (var seg in rest.Split(new[] { '\\' }, StringSplitOptions.RemoveEmptyEntries))
+            {
+                var s = seg.TrimEnd(' ', '.'); // Windows drops trailing dots and spaces of a name ("a.pdf." = "a.pdf")
+                if (seg == ".") continue;
+                if (seg == "..") { if (stack.Count > 0) stack.RemoveAt(stack.Count - 1); continue; }
+                if (s.Length == 0) continue;
+                stack.Add(s);
+            }
+            return stack.Count == 0 ? root + @"\" : root + @"\" + string.Join(@"\", stack);
+        }
+
+        /// <summary>The documents read_document / import read (a dragged one goes into the message as a path).</summary>
+        public static bool IsDocumentFile(string path)
+        {
+            var p = (path ?? "").Trim().ToLowerInvariant();
+            return new[] { ".pdf", ".docx", ".xlsx", ".txt", ".csv", ".json" }.Any(x => p.EndsWith(x, StringComparison.Ordinal));
+        }
+
+        /// <summary>The key two paths of the same file share (case ignored, as on Windows).</summary>
+        public static string Key(string path) => Normalize(path)?.ToUpperInvariant();
+
+        /// <summary>The folder of a full path (null for a drive / share root).</summary>
+        public static string FolderOf(string normalized)
+        {
+            if (normalized == null) return null;
+            int cut = normalized.LastIndexOf('\\');
+            if (cut <= 2) return null;
+            var f = normalized.Substring(0, cut);
+            return f.EndsWith(":", StringComparison.Ordinal) ? f + @"\" : f;
+        }
+
+        /// <summary>A segment written as a short name ("PROGRA~1"): Windows may give it another long name, so it is never matched by text.</summary>
+        public static bool HasShortName(string normalized) =>
+            normalized != null && normalized.Split('\\').Any(s => System.Text.RegularExpressions.Regex.IsMatch(s, @"~\d"));
+
+        /// <summary>
+        /// Read at once or ask. attached: the user dragged this file into the chat (the palette remembers it, Claude cannot);
+        /// drawingPath: the open drawing's file, null when it is not saved; throughLink: the file or one of its folders is a
+        /// link (junction / symbolic link), checked by the plugin on disk.
+        /// </summary>
+        public static Reason Decide(string file, bool attached, string drawingPath, bool throughLink)
+        {
+            var f = Normalize(file);
+            if (f == null) return Reason.Ask;
+            if (attached) return Reason.Attached;
+            lock (Allowed) if (Allowed.Contains(f.ToUpperInvariant())) return Reason.AllowedByUser;
+            if (throughLink || HasShortName(f)) return Reason.Ask;
+            var d = Normalize(drawingPath);
+            if (d == null || HasShortName(d)) return Reason.Ask; // a drawing not saved yet has no folder
+            var folder = FolderOf(d);
+            if (folder != null && string.Equals(FolderOf(f), folder, StringComparison.OrdinalIgnoreCase)) return Reason.NextToDrawing;
+            return Reason.Ask;
+        }
+
+        /// <summary>The user pressed Đồng ý on the card of this file: it is read without asking again until the chat ends.</summary>
+        public static void Allow(string file)
+        {
+            var k = Key(file);
+            if (k != null) lock (Allowed) Allowed.Add(k);
+        }
+
+        /// <summary>Chat mới / another drawing: the files allowed on cards are forgotten.</summary>
+        public static void Forget() { lock (Allowed) Allowed.Clear(); }
+
+        /// <summary>The handle of the card (the same file however it is written).</summary>
+        public static string Token(string file) => F5Confirm.FileToken("read-document:" + (Key(file) ?? file ?? ""));
+
+        /// <summary>What Claude is told when the file needs the card (nothing was read).</summary>
+        public static string CardMessage(string tool, string file) =>
+            $"Permission required: {tool} would read the file '{Normalize(file) ?? file}', which was not dragged into the chat and is not in the folder of the open drawing. Nothing was read. " +
+            $"Call request_confirmation with handles [\"{Token(file)}\"] and one short sentence in the user's language asking to read that file, with its full path " +
+            $"(\"Cho phép đọc file {Normalize(file) ?? file}?\"), then end your turn (do not ask in words first: the card is the question). " +
+            $"After the user presses Đồng ý, call {tool} again with the same parameters and {F5Confirm.Param} = those handles. If the user says no, the file is not read: say so and do not try another way to read it."; // vi: for Claude
+    }
+}

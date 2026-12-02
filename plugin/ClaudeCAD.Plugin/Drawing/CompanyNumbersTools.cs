@@ -160,6 +160,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 case "import":
                 {
                     var path = InputPath(ctx, p.Str("file"), tool);
+                    RequireRead(ctx, p, tool, path); // nâng cấp đợt I5
                     var isize = new FileInfo(path).Length; // Sửa KTI phần I1 (KTI-34h)
                     if (isize > (long)I1Numbers.MaxImportKb * 1024)
                         throw ToolException.Invalid($"{tool}: the file is {isize / 1024} KB; a company standard file is at most {I1Numbers.MaxImportKb} KB: it is not one.");
@@ -210,6 +211,43 @@ namespace ClaudeCAD.Plugin.Drawing
             return null;
         }
 
+        /// <summary>
+        /// Nâng cấp đợt I5: a file dragged into the chat or next to the saved drawing is read at once; any other needs the user's
+        /// Đồng ý on a card (the same card as overwriting a file: Claude repeats the handle, a typed "ok" does not count), shown in
+        /// "Chỉ xem" too (reading changes nothing). Đồng ý allows that file until the chat ends.
+        /// </summary>
+        private static void RequireRead(ToolContext ctx, Params p, string tool, string path)
+        {
+            if (MayRead(ctx, p, path)) return;
+            throw new ToolException(ErrorCodes.InvalidParams, DocumentAccess.CardMessage(tool, path));
+        }
+
+        private static bool MayRead(ToolContext ctx, Params p, string path)
+        {
+            string drawing = null;
+            try { drawing = ctx.Doc.IsNamedDrawing ? ctx.Doc.Name : null; } catch (Exception) { }
+            bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path));
+            if (DocumentAccess.Decide(path, attached, drawing, ThroughLink(path)) != DocumentAccess.Reason.Ask) return true;
+            if (F5Confirm.Missing(new[] { DocumentAccess.Token(path) }, p.Get(SolidLogic.UserConfirmedParam)).Count > 0) return false;
+            DocumentAccess.Allow(path); // the card's Đồng ý: this file until the chat ends
+            return true;
+        }
+
+        /// <summary>I5: the file or one of its folders is a junction / symbolic link (its real place is elsewhere): never "next to the drawing".</summary>
+        private static bool ThroughLink(string path)
+        {
+            try
+            {
+                for (var f = new FileInfo(path).FullName; !string.IsNullOrEmpty(f); f = Path.GetDirectoryName(f))
+                {
+                    if ((File.GetAttributes(f) & FileAttributes.ReparsePoint) != 0) return true;
+                    if (Path.GetPathRoot(f) == f) break;
+                }
+                return false;
+            }
+            catch (Exception) { return true; }
+        }
+
         private static string InputPath(ToolContext ctx, string file, string tool)
         {
             var path = (file ?? "").Trim().Trim('"');
@@ -234,6 +272,7 @@ namespace ClaudeCAD.Plugin.Drawing
         private static object ReadDocument(ToolContext ctx, Params p, string tool)
         {
             var path = InputPath(ctx, p.Str("file"), tool);
+            RequireRead(ctx, p, tool, path); // nâng cấp đợt I5
             var size = new FileInfo(path).Length;
             if (size > (long)I1Numbers.MaxDocumentMb * 1024 * 1024)
                 throw ToolException.Invalid($"{tool}: the file is {size / 1048576.0:0.#} MB (at most {I1Numbers.MaxDocumentMb} MB). Ask the user for the part with the numbers (a few pages).");
@@ -315,7 +354,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 if (!File.Exists(f)) continue;
                 var fi = new FileInfo(f);
                 var t = CompanyNumbers.FindDocument(f, fi.LastWriteTimeUtc, fi.Length);
-                if (t == null && fi.Length <= (long)I1Numbers.MaxDocumentMb * 1024 * 1024)
+                if (t == null && fi.Length <= (long)I1Numbers.MaxDocumentMb * 1024 * 1024 && MayRead(ctx, p, f)) // I5: never read a file the user did not allow
                 {
                     try { t = Remember(f, DocumentText.Read(f, File.ReadAllBytes(f))); } catch (ToolException) { } catch (IOException) { }
                 }

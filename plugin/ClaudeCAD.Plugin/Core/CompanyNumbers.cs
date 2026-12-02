@@ -666,7 +666,7 @@ namespace ClaudeCAD.Plugin.Core
             }
         }
 
-        public static void ForgetUserMessages() { lock (_userMessages) { _userMessages.Clear(); _chatPictures = 0; } }
+        public static void ForgetUserMessages() { lock (_userMessages) { _userMessages.Clear(); _chatPictures = 0; } DocumentAccess.Forget(); } // I5: files allowed on cards, for this chat only
 
         private static int _chatPictures;
         /// <summary>KTI-11: pictures the user sent in this chat (a number "read from a picture" without a file needs one).</summary>
