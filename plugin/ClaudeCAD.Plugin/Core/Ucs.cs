@@ -352,7 +352,9 @@ namespace ClaudeCAD.Plugin.Core
             // nâng cấp đợt H3: both drawings are compared in their own WCS, the clouds are drawn where the objects are
             "compare_drawings",
             // test tổng thể đợt H: file tools without coordinates (another file's numbers are never turned into this UCS)
-            "export_drawing", "company_standard", "batch_files",
+            "export_drawing", "company_standard", "company_numbers", "batch_files",
+            // nâng cấp đợt I3: read only, the numbers of a planned call
+            "parameter_plan",
             // nâng cấp đợt H6: survey coordinates are real (VN-2000) ones, never turned into a UCS
             "terrain",
         };

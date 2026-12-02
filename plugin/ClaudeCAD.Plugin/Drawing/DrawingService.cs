@@ -89,6 +89,7 @@ namespace ClaudeCAD.Plugin.Drawing
             RegisterExport(d); // nâng cấp đợt H2: export_drawing (Drawing/ExportTools.cs)
             RegisterCompare(d); // nâng cấp đợt H3: compare_drawings (Drawing/CompareTools.cs)
             RegisterCompanyStandard(d); // nâng cấp đợt H4: company_standard (Drawing/CompanyStandardTools.cs)
+            RegisterCompanyNumbers(d); // nâng cấp đợt I1: company_numbers (Drawing/CompanyNumbersTools.cs)
             RegisterBatchFiles(d); // nâng cấp đợt H5: batch_files (Drawing/BatchFilesTools.cs)
             RegisterTerrain(d); // nâng cấp đợt H6: terrain (Drawing/TerrainTools.cs)
             RegisterMep(d); // nâng cấp đợt H7: draw_mep, mep_report (Drawing/MepTools.cs)

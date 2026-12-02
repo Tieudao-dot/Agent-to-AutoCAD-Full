@@ -9,10 +9,10 @@
 ; the name people see (decided 12/11/2026). The technical identity stays ClaudeCAD's (AppId, ClaudeCAD.bundle, the
 ; commands, %LocalAppData%\ClaudeCAD) so this edition installs over the original ClaudeCAD like an upgrade.
 ; BẢN THỬ NỘI BỘ (branch full/ban-thu-noi-bo only, decided 13/11/2026, never merged): no activation page, nothing
-; sent anywhere, plan Full, expires after 10/12/2026 (the plugin is built with BAN_THU_NOI_BO). Same AppId / folders.
+; sent anywhere, plan Full, no expiry date from bản 8 (the plugin is built with BAN_THU_NOI_BO). Same AppId / folders.
 #define BanThuNoiBo
 #ifdef BanThuNoiBo
-  #define AppDisplayName "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 7 (hết hạn 10/12/2026)"
+  #define AppDisplayName "Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8"
 #else
 #define AppDisplayName "Agent to AutoCAD Full"
 #endif
@@ -124,8 +124,8 @@ Filename: "{#ClaudeExe}"; Parameters: "auth login --claudeai"; Description: "{cm
 
 [Messages]
 #ifdef BanThuNoiBo
-vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 7: đợt F + G + H phần 1 + H phần 2), chỉ dành cho chủ dự án, không gửi cho ai.%n%n- Không cần kích hoạt, mở sẵn đủ 2D + 3D (gói Full).%n- Dùng được tới hết ngày 10/12/2026; từ 11/12/2026 khung chat không mở trợ lý nữa.%n- Không tự cập nhật.%n- Nếu máy đang có ClaudeCAD, bản này sẽ thay nó (giữ lịch sử chat, cài đặt và đăng nhập Claude). Bộ cài chính thức sau này cài đè lên được.%n%nBấm Next để cài tiếp.
-english.WelcomeLabel2=THIS IS AN INTERNAL TEST BUILD (upgrade 7: rounds F + G + H part 1 + H part 2), for the project owner only, do not share it.%n%n- No activation needed, 2D + 3D open (Full plan).%n- Works until the end of 10/12/2026; from 11/12/2026 the chat palette no longer starts the assistant.%n- No automatic update.%n- If this PC has ClaudeCAD, this build replaces it (chats, settings and the Claude sign-in are kept). The official installer can later install over it.%n%nPress Next to continue.
+vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 8: đợt F + G + H + I), chỉ dành cho chủ dự án, không gửi cho ai.%n%n- Không cần kích hoạt, mở sẵn đủ 2D + 3D (gói Full).%n- Không có hạn dùng.%n- Không tự cập nhật.%n- Nếu máy đang có ClaudeCAD, bản này sẽ thay nó (giữ lịch sử chat, cài đặt và đăng nhập Claude). Bộ cài chính thức sau này cài đè lên được.%n%nBấm Next để cài tiếp.
+english.WelcomeLabel2=THIS IS AN INTERNAL TEST BUILD (upgrade 8: rounds F + G + H + I), for the project owner only, do not share it.%n%n- No activation needed, 2D + 3D open (Full plan).%n- No expiry date.%n- No automatic update.%n- If this PC has ClaudeCAD, this build replaces it (chats, settings and the Claude sign-in are kept). The official installer can later install over it.%n%nPress Next to continue.
 #endif
 ; TT-01: should a file still be in use while copying, the retry box is Vietnamese too
 vietnamese.AbortRetryIgnoreSelectAction=Chọn cách xử lý
@@ -148,8 +148,8 @@ vietnamese.H9Msg07=một bản ClaudeCAD chưa rõ loại (có thể là bản g
 vietnamese.H9Msg08=, phiên bản
 vietnamese.H9Msg09=Máy này đang có
 vietnamese.H9Msg10=Cài {#AppDisplayName} sẽ thay bản này. Lịch sử chat, cài đặt và đăng nhập Claude được giữ.
-vietnamese.BtnbMsg01=Bản thử nội bộ không cần kích hoạt và hết hạn sau ngày 10/12/2026.
-english.BtnbMsg01=The internal test build needs no activation and expires after 10/12/2026.
+vietnamese.BtnbMsg01=Bản thử nội bộ không cần kích hoạt và không có hạn dùng.
+english.BtnbMsg01=The internal test build needs no activation and has no expiry date.
 vietnamese.H9Msg11=Key cũ không dùng được: máy sẽ xin kích hoạt lại, chủ plugin duyệt và chọn gói cho máy.
 vietnamese.H9Msg12=Bấm Tiếp tục để cài, Hủy để thoát (máy giữ nguyên bản đang có).
 vietnamese.H9Msg13=Tiếp tục

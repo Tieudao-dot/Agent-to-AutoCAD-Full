@@ -372,7 +372,7 @@ namespace ClaudeCAD.Plugin.Drawing
             var doc = ctx.Doc;
             var db = ctx.Db;
             // nâng cấp đợt H4: the company standard's paper and title block
-            CompanyStandard company = p.Has("company") ? CompanyStandardLogic.Require(CompanyRoot, p.Str("company"), "create_sheet") : null;
+            CompanyStandard company = p.Has("company") ? CompanyStandardLogic.RequireDrawing(CompanyRoot, p.Str("company"), "create_sheet") : null;
             var cTitle = company?.TitleBlocks.FirstOrDefault();
             var cPaper = company == null ? null : company.Papers.FirstOrDefault(x => cTitle != null && x.Layout == cTitle.Layout) ?? company.Papers.FirstOrDefault(x => x.Name != null);
             string paper = SheetLogic.NormalizePaper(p.Str("paper", cPaper?.Name ?? "A3"));
@@ -588,9 +588,9 @@ namespace ClaudeCAD.Plugin.Drawing
 
         // ------------------------------------------------------------------ insert_library_block
 
-        private static ObjectId EnsureLibraryDef(ToolContext ctx, LibItem it, double w, double d, double f, out bool reused)
+        private static ObjectId EnsureLibraryDef(ToolContext ctx, LibItem it, double w, double d, double f, out bool reused, out string name)
         {
-            string name = LibraryBlocks.BlockName(it, w, d);
+            name = LibraryBlocks.BlockName(it, w, d);
             var bt = (BlockTable)ctx.Tr.GetObject(ctx.Db.BlockTableId, OpenMode.ForRead);
             // kiểm tra độc lập đợt F: a block of the same name drawn at another size (another drawing unit, the user's own
             // drawing) is not reused: the library one goes under "<name>-TV" (still CUA-DI-… / CUA-SO-… for build_3d_from_plan)
@@ -662,7 +662,7 @@ namespace ClaudeCAD.Plugin.Drawing
             var it = LibraryBlocks.Require(p.Str("name"));
             var (w, d) = LibraryBlocks.Sizes(it, p.NumOpt("width"), p.NumOpt("depth"));
             double f = MmPerUnitOf(ctx, out var unitName);
-            var defId = EnsureLibraryDef(ctx, it, w, d, f, out bool reused);
+            var defId = EnsureLibraryDef(ctx, it, w, d, f, out bool reused, out string usedName);
             string layer = p.Str("layer", it.Layer);
             EnsureLayerF2(ctx, layer, F2Numbers.LibraryLayerColors.TryGetValue(layer, out var col) ? col : 7);
             var props = new Dictionary<string, object>(p.Raw) { ["layer"] = layer };
@@ -680,7 +680,11 @@ namespace ClaudeCAD.Plugin.Drawing
                 ids.Add(Acad.Add(ctx, br, pp, defaults: false));
             }
             var r = Acad.Handles(ids);
-            r["block"] = LibraryBlocks.BlockName(it, w, d);
+            r["block"] = usedName;
+            // nâng cấp đợt I3: a block of this name at another size (e.g. drawn before the company standard changed the wall) is kept as it is
+            if (usedName != LibraryBlocks.BlockName(it, w, d))
+                r["kept_block"] = $"The drawing already has block {LibraryBlocks.BlockName(it, w, d)} at another size: it is kept as it is (not redefined). " +
+                    $"This one ({w:0} × {d:0} mm{(CompanyNumbers.Active != null ? ", company standard \"" + ParamPlan.Clean(CompanyNumbers.Active.Name, 60) + "\"" : "")}) is {usedName}: tell the user.";
             r["label"] = it.Name;
             r[it.WidthMeaning.Replace(' ', '_') + "_mm"] = w;
             if (it.HasDepth) r[it.DepthMeaning.Replace(' ', '_') + "_mm"] = d;

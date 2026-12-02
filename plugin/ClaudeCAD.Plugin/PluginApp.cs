@@ -43,6 +43,8 @@ namespace ClaudeCAD.Plugin
                 // once the palette opens; the installer's language counts while there are no settings yet
                 L.Lang = firstRun || !settings.LanguageSaved ? ChatController.InstallerLanguage() : settings.Language; // KTP-42: as ChatController
                 HotkeyEnabled = settings.Hotkey;
+                // nâng cấp đợt I1: the company standard chosen for the numbers (none / deleted / damaged: the plugin's defaults)
+                try { Core.CompanyNumbers.LoadActive(DrawingService.CompanyRoot); } catch (System.Exception ex) { Logger.Warn("company numbers: " + ex.Message); }
                 // manual edits are tracked from AutoCAD start, palette open or not
                 DrawingHistory.Instance.NextToDrawing = settings.SnapshotNextToDrawing;
                 DrawingHistory.Instance.Start();

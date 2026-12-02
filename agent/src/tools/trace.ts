@@ -57,7 +57,7 @@ export function traceTools(b: ToolBridge): AnyTool[] {
         `view: a picture of it (and of what you drew on it) with a grid of drawing coordinates; p1 / p2 to look closer at a part; at most ${TRACE_MAX_VIEWS} looks per request; a look with picture_visible false shows no picture: stop and tell the user. info: the pictures. ` +
         'Steps: 1 attach; 2 view the whole picture; 3 find a written dimension (or ask the user) and scale; straighten first if the walls lean; ' +
         '4 view parts closer (p1 / p2) to read walls, openings, room names, dimensions; 5 draw on top with the usual tools on the usual layers (walls, doors, windows, room names, ' +
-        'main dimensions): the written numbers win over the picture, wall thickness unread = 200 mm (say so); 6 one view to compare and fix; ' +
+        'main dimensions): the written numbers win over the picture, wall thickness unread = the trace wall number of numbers_used (200 mm by default; say so); 6 one view to compare and fix; ' +
         '7 tell the user it is a DRAFT to check, with the unsure places (blurred text, broken lines, dimensions that do not add up) and the looks used. ' +
         '"Chỉ xem": view / info only.',
       {

@@ -61,7 +61,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.Null(CompanyStandardLogic.RoomRefusal(_root, "HỎNG")); // learning it again is allowed
             // delete and learn of a damaged one go through the card like a good one
             var t = Tools;
-            Assert.Contains("CompanyStandardLogic.IsDamaged(root, dname) ? dname", t);
+            Assert.Contains("CompanyStandardLogic.IsDamaged(root, dname) ? null", t); // Sửa KTI phần I1: the card counts the saved numbers too
             Assert.Contains("$\"replace the damaged company standard '{name}'\"", t);
             Assert.Contains("res[\"damaged\"]", t);
         }

@@ -22,6 +22,7 @@ namespace ClaudeCAD.Plugin.Core
         public bool Notify = true;          // feature 15
         public bool VisualCheck = true;     // Claude looks at the drawing (capture_view) after big drawing tasks
         public bool PlanFirst = true;       // plan card ("Làm" / "Sửa kế hoạch") before big multi-step tasks
+        public bool ParamPlan = true;       // nâng cấp đợt I3: "Luôn hỏi kế hoạch thông số" (numbers + sources before a tool with defaults)
         public bool Suggestions = true;     // next-step buttons after each reply
         public bool Hotkey = true;          // Ctrl+Shift+Space opens the palette
         public bool Versions = true;        // copy of the DWG before chat changes it (every 30 min max, 10 kept)
@@ -84,7 +85,7 @@ namespace ClaudeCAD.Plugin.Core
         {
             ["standard"] = Standard, ["scale"] = Scale, ["model"] = Model, ["effort"] = Effort,
             ["font_size"] = FontSize, ["font_auto"] = FontAuto, ["theme"] = Theme, ["notify"] = Notify,
-            ["visual_check"] = VisualCheck, ["plan_first"] = PlanFirst, ["suggestions"] = Suggestions, ["hotkey"] = Hotkey,
+            ["visual_check"] = VisualCheck, ["plan_first"] = PlanFirst, ["param_plan"] = ParamPlan, ["suggestions"] = Suggestions, ["hotkey"] = Hotkey,
             ["versions"] = Versions, ["snapshot_next_to_drawing"] = SnapshotNextToDrawing,
             ["defer_tools"] = DeferTools,
             ["work_mode"] = WorkModeLogic.Normalize(WorkMode),
@@ -111,6 +112,7 @@ namespace ClaudeCAD.Plugin.Core
             s.Notify = Bool("notify", true);
             s.VisualCheck = Bool("visual_check", true);
             s.PlanFirst = Bool("plan_first", true);
+            s.ParamPlan = Bool("param_plan", true); // I3: on unless the user turned it off
             s.Suggestions = Bool("suggestions", true);
             s.Hotkey = Bool("hotkey", true);
             s.Versions = Bool("versions", true);

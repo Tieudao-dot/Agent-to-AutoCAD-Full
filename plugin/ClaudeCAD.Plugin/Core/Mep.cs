@@ -16,20 +16,26 @@ namespace ClaudeCAD.Plugin.Core
     {
         // ---- standard numbers, approved 26/11/2026 (docs/dot-h-so-tieu-chuan.md, H7)
         /// <summary>Default sizes (mm, outside diameter) when the user gives none: supply branch / main, drain floor / WC + stack, vent.</summary>
-        public const double SupplyBranchMm = 25, SupplyMainMm = 32, DrainFloorMm = 60, DrainWcMm = 110, VentMm = 60;
+        public static double SupplyBranchMm => CompanyNumbers.Value("m.size_supply_branch");
+        public static double SupplyMainMm => CompanyNumbers.Value("m.size_supply_main");
+        public static double DrainFloorMm => CompanyNumbers.Value("m.size_drain_floor");
+        public static double DrainWcMm => CompanyNumbers.Value("m.size_drain_wc");
+        public static double VentMm => CompanyNumbers.Value("m.size_vent");
         /// <summary>
         /// Default slope of a drain (%), and the least slope by size (mm → %): below it the result warns. The default of a size is
         /// the larger of the two (approved 26/11/2026: "ống nhỏ 2,5 %, ống lớn 2 %": D60 falls 2.5 %, D110 and up 2 %), so no
         /// default drain is warned about.
         /// </summary>
-        public const double DrainSlopePercent = 2;
-        public static readonly (double size, double percent)[] MinDrainSlope = { (50, 2.5), (100, 1.2), (125, 1.0), (150, 0.7), (200, 0.5) };
+        public static double DrainSlopePercent => CompanyNumbers.Value("m.drain_slope");
+        public static (double size, double percent)[] MinDrainSlope => new[] { (50.0, CompanyNumbers.Value("m.min_slope_50")), (100.0, CompanyNumbers.Value("m.min_slope_100")), (125.0, CompanyNumbers.Value("m.min_slope_125")), (150.0, CompanyNumbers.Value("m.min_slope_150")), (200.0, CompanyNumbers.Value("m.min_slope_200")) };
         /// <summary>under_beams: the top of a pipe / duct this far under the lowest beam above it (mm); without a beam, under the slab.</summary>
-        public const double TopBelowBeamMm = 100, TopBelowSlabMm = 300;
+        public static double TopBelowBeamMm => CompanyNumbers.Value("m.top_below_beam");
+        public static double TopBelowSlabMm => CompanyNumbers.Value("m.top_below_slab");
         /// <summary>Bend radius (centre line) of an elbow: round pipe × its diameter, rectangular duct × its width.</summary>
-        public const double PipeBendFactor = 1.5, DuctBendFactor = 1.0;
+        public static double PipeBendFactor => CompanyNumbers.Value("m.pipe_bend");
+        public static double DuctBendFactor => CompanyNumbers.Value("m.duct_bend");
         /// <summary>A pipe closer than this (mm) to a beam / column / other pipe is reported as "close" (sát), not only a clash.</summary>
-        public const double ClearanceMm = 50;
+        public static double ClearanceMm => CompanyNumbers.Value("m.clearance");
         /// <summary>KTP-14: two pipe ends closer than this (mm) are one joint (a route going on from another), not a clash.</summary>
         public const double JoinToleranceMm = 1;
         /// <summary>KTP-45: a solid is taken as a (turned) box when the box round its corners has its volume within this share.</summary>
@@ -62,8 +68,12 @@ namespace ClaudeCAD.Plugin.Core
         public string Key, Name, Layer2d;
         public short Color;
         public bool Rect, Slopes;
-        /// <summary>Uses (key → default size mm); empty: the user must give the size.</summary>
-        public Dictionary<string, double> Uses = new Dictionary<string, double>(StringComparer.Ordinal);
+        /// <summary>
+        /// Uses (key → default size mm); empty: the user must give the size. Nâng cấp đợt I1: read on each call (the chosen company
+        /// standard may set the default sizes).
+        /// </summary>
+        public Func<Dictionary<string, double>> UsesOf = () => new Dictionary<string, double>(StringComparer.Ordinal);
+        public Dictionary<string, double> Uses => UsesOf();
         public string DefaultUse;
         public string Layer3d => Layer2d + H7Numbers.Layer3dSuffix;
     }
@@ -99,13 +109,13 @@ namespace ClaudeCAD.Plugin.Core
         public static readonly MepSystem[] Systems =
         {
             new MepSystem { Key = "supply", Name = "Cấp nước", Layer2d = "P-SUPL", Color = 5, DefaultUse = "branch",
-                Uses = { ["branch"] = H7Numbers.SupplyBranchMm, ["main"] = H7Numbers.SupplyMainMm } },
+                UsesOf = () => new Dictionary<string, double> { ["branch"] = H7Numbers.SupplyBranchMm, ["main"] = H7Numbers.SupplyMainMm } },
             new MepSystem { Key = "hot", Name = "Nước nóng", Layer2d = "P-HOT", Color = 1, DefaultUse = "branch",
-                Uses = { ["branch"] = H7Numbers.SupplyBranchMm, ["main"] = H7Numbers.SupplyMainMm } },
+                UsesOf = () => new Dictionary<string, double> { ["branch"] = H7Numbers.SupplyBranchMm, ["main"] = H7Numbers.SupplyMainMm } },
             new MepSystem { Key = "drain", Name = "Thoát nước", Layer2d = "P-DRAIN", Color = 3, Slopes = true, DefaultUse = null,
-                Uses = { ["floor"] = H7Numbers.DrainFloorMm, ["wc"] = H7Numbers.DrainWcMm, ["stack"] = H7Numbers.DrainWcMm } },
+                UsesOf = () => new Dictionary<string, double> { ["floor"] = H7Numbers.DrainFloorMm, ["wc"] = H7Numbers.DrainWcMm, ["stack"] = H7Numbers.DrainWcMm } },
             new MepSystem { Key = "vent", Name = "Thông hơi", Layer2d = "P-VENT", Color = 8, DefaultUse = "vent",
-                Uses = { ["vent"] = H7Numbers.VentMm } },
+                UsesOf = () => new Dictionary<string, double> { ["vent"] = H7Numbers.VentMm } },
             new MepSystem { Key = "fire", Name = "PCCC", Layer2d = "F-SPRK", Color = 1 },
             new MepSystem { Key = "duct_supply", Name = "Ống gió cấp", Layer2d = "M-DUCT", Color = 4, Rect = true },
             new MepSystem { Key = "duct_return", Name = "Ống gió hồi", Layer2d = "M-DUCT-RET", Color = 6, Rect = true },

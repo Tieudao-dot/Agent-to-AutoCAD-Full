@@ -15,34 +15,55 @@ namespace ClaudeCAD.Plugin.Core
     /// </summary>
     public static class H8Numbers
     {
+        // nâng cấp đợt I1: the numbers a company standard may set read the chosen standard (CompanyNumbers); their defaults and
+        // reasonable ranges are in NumberCatalog (Core/CompanyNumbers.cs), unchanged from the approved numbers
         // ---- standard numbers, approved 26/11/2026
         /// <summary>Concrete cover (mm, to the outside of the bars) by element; never less than the bar diameter.</summary>
-        public const double CoverSlab = 20, CoverBeam = 25, CoverColumn = 25, CoverFootingLean = 40, CoverFootingNoLean = 70;
+        public static double CoverSlab => CompanyNumbers.Value("s.cover_slab");
+        public static double CoverBeam => CompanyNumbers.Value("s.cover_beam");
+        public static double CoverColumn => CompanyNumbers.Value("s.cover_column");
+        public static double CoverFootingLean => CompanyNumbers.Value("s.cover_footing_lean");
+        public static double CoverFootingNoLean => CompanyNumbers.Value("s.cover_footing_nolean");
         /// <summary>Anchorage and lap lengths (× d); the least ones (× d and mm) below which the result warns.</summary>
-        public const double AnchorFactor = 30, LapBeamSlabFactor = 40, LapColumnFactor = 35;
+        public static double AnchorFactor => CompanyNumbers.Value("s.anchor");
+        public static double LapBeamSlabFactor => CompanyNumbers.Value("s.lap_beam_slab");
+        public static double LapColumnFactor => CompanyNumbers.Value("s.lap_column");
         public const double MinAnchorFactor = 15, MinAnchorMm = 200, MinLapFactor = 20, MinLapMm = 250;
         /// <summary>Plain bars (CB240-T) up to this diameter, ribbed (CB400-V) above.</summary>
         public const double PlainMaxDiameter = 10;
         public const string PlainGrade = "CB240-T", RibbedGrade = "CB400-V";
         /// <summary>Plain bar: 180° hook, inside bend 2.5d, straight 3d. Stirrup: 135° hook, straight max(6d, 75 mm). Ribbed bar: L bend 10d.</summary>
-        public const double PlainHookBendFactor = 2.5, PlainHookStraightFactor = 3, StirrupHookFactor = 6, StirrupHookMinMm = 75, RibbedBendFactor = 10;
+        public const double PlainHookBendFactor = 2.5, PlainHookStraightFactor = 3;
+        public static double StirrupHookFactor => CompanyNumbers.Value("s.stirrup_hook");
+        public static double StirrupHookMinMm => CompanyNumbers.Value("s.stirrup_hook_min");
+        public static double RibbedBendFactor => CompanyNumbers.Value("s.ribbed_bend");
         /// <summary>
         /// KTP-21 (luồng chính chọn 26/11/2026): the length one 180° hook of a plain bar adds to a bar measured to the face of the
         /// cover, by the usual rule 6.25d (bend 2.5d inside, 3d straight: the approved hook; the part of the bend already in the
         /// straight length is not counted twice).
         /// </summary>
-        public const double PlainHookAddFactor = 6.25;
+        public static double PlainHookAddFactor => CompanyNumbers.Value("s.plain_hook");
         /// <summary>Weight of a bar: KgPerMFactor × d² (kg / m, d in mm).</summary>
         public const double KgPerMFactor = 0.00617;
         public static readonly double[] Diameters = { 6, 8, 10, 12, 14, 16, 18, 20, 22, 25, 28, 32 };
         /// <summary>Sample bars when the user gives none (never the main bars): slab Ø8 a200; beam stirrups Ø6 a150 in the quarter of the span by each support, a200 in the middle; column ties Ø6 a200.</summary>
-        public const double SlabBarDia = 8, SlabBarSpacing = 200, StirrupDia = 6, StirrupEndSpacing = 150, StirrupMidSpacing = 200, TieDia = 6, TieSpacing = 200;
+        public const double SlabBarDia = 8, StirrupDia = 6, TieDia = 6;
+        public static double SlabBarSpacing => CompanyNumbers.Value("s.slab_bar_spacing");
+        public static double StirrupEndSpacing => CompanyNumbers.Value("s.stirrup_end_spacing");
+        public static double StirrupMidSpacing => CompanyNumbers.Value("s.stirrup_mid_spacing");
+        public static double TieSpacing => CompanyNumbers.Value("s.tie_spacing");
         /// <summary>The end zone of the stirrups: this share of the span by each support.</summary>
         public const double StirrupEndShare = 0.25;
         /// <summary>A stock bar (mm): longer bars need splices (counted in the schedule).</summary>
-        public const double StockLengthMm = 11700;
+        public static double StockLengthMm => CompanyNumbers.Value("s.stock_length");
         /// <summary>Sample footings ("cỡ mẫu, kỹ sư quyết"): pad B × L, base height; strip width, height, rib b × h; lean concrete thickness and margin.</summary>
-        public const double PadSize = 1200, PadHeight = 350, StripWidth = 1000, StripHeight = 300, RibWidth = 300, RibHeight = 600, LeanThickness = 100, LeanMargin = 100;
+        public const double RibWidth = 300, RibHeight = 600;
+        public static double PadSize => CompanyNumbers.Value("s.pad_size");
+        public static double PadHeight => CompanyNumbers.Value("s.pad_height");
+        public static double StripWidth => CompanyNumbers.Value("s.strip_width");
+        public static double StripHeight => CompanyNumbers.Value("s.strip_height");
+        public static double LeanThickness => CompanyNumbers.Value("s.lean_thickness");
+        public static double LeanMargin => CompanyNumbers.Value("s.lean_margin");
         /// <summary>Scales (1 : n): beam / column sections, beam elevation and slab plan, footing plan.</summary>
         public const int SectionScale = 20, ElevationScale = 50, FootingPlanScale = 100;
         /// <summary>Lengths of the schedule rounded to this (mm); weights with this many decimals (kg).</summary>
@@ -57,16 +78,18 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>Most bars of one kind in a section; most footings / stirrup lines drawn in one call.</summary>
         public const int MaxBarsInSection = 40, MaxFootings = 500, MaxStirrupLines = 400;
         /// <summary>The first stirrup this far (mm) from the face of the support; spacings allowed between these (mm).</summary>
-        public const double FirstStirrupMm = 50, MinSpacingMm = 50, MaxSpacingMm = 1000;
+        public const double MinSpacingMm = 50, MaxSpacingMm = 1000;
+        public static double FirstStirrupMm => CompanyNumbers.Value("s.first_stirrup");
         /// <summary>KTP-31: the shortest beam span drawn (mm); less is refused with a plain message.</summary>
         public const double MinSpanMm = 100;
         /// <summary>
         /// KTP-20 (chủ dự án chốt 27/11/2026, TCVN): the least clear gap between two bars of one row of a beam: bottom bars
         /// max(d, 25 mm), top bars max(d, 30 mm).
         /// </summary>
-        public const double BottomBarMinClearMm = 25, TopBarMinClearMm = 30;
+        public static double BottomBarMinClearMm => CompanyNumbers.Value("s.clear_bottom");
+        public static double TopBarMinClearMm => CompanyNumbers.Value("s.clear_top");
         /// <summary>Column bars (cast upright): the least clear gap between two bars of a side, max(d, 50 mm) (chủ dự án chốt 27/11/2026, TCVN).</summary>
-        public const double ColumnBarMinClearMm = 50;
+        public static double ColumnBarMinClearMm => CompanyNumbers.Value("s.clear_column");
         /// <summary>Layers: footings, lean concrete (3D); concrete outline, bars, texts (2D details).</summary>
         public const string FootingLayer = "S-FOOT-3D", LeanLayer = "S-LEAN-3D", ConcreteLayer = "S-CONC", RebarLayer = "S-REBAR", TextLayer = "S-REBAR-TEXT";
         public const short FootingColor = 8, LeanColor = 9, ConcreteColor = 7, RebarColor = 1, TextColor = 7;

@@ -44,7 +44,7 @@ namespace ClaudeCAD.Plugin.Core
         public const int PastedMaxSide = 1568;
 
         /// <summary>Wall thickness (mm) the skill takes when the scan does not show it (said in the result).</summary>
-        public const double DefaultWallMm = 200;
+        public static double DefaultWallMm => ArchNumbers.TraceWallThickness; // nâng cấp đợt I3: arch.trace_wall_thickness (200)
     }
 
     /// <summary>Nâng cấp đợt G5, AutoCAD-free part of trace_image: files, pages, units, scale, straightening, grid, placement.</summary>

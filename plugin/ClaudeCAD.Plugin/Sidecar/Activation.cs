@@ -74,34 +74,9 @@ namespace ClaudeCAD.Plugin.Sidecar
         }
 
 #if BAN_THU_NOI_BO
-        // ---- BẢN THỬ NỘI BỘ: no licence, no device list, plan Full, no activation service; locked once expired
+        // ---- BẢN THỬ NỘI BỘ: no licence, no device list, plan Full, no activation service, no expiry date (bản 8)
 
-        private static bool? _expired;
-        private static DateTime _expiredAt;
-
-        /// <summary>
-        /// Past 00:00 on 11/12/2026 Vietnam time (InternalBuild.IsExpired), judged against the latest time this machine
-        /// already showed (clock.txt + registry, the same anti set-back mark as the device status). Re-read once a minute,
-        /// so a session left open over midnight locks too.
-        /// </summary>
-        public static bool InternalExpired
-        {
-            get
-            {
-                var now = DateTime.UtcNow;
-                if (_expired.HasValue && (now - _expiredAt).Duration() < TimeSpan.FromMinutes(1)) return _expired.Value;
-                var seen = LatestSeenUtc();
-                var expired = InternalBuild.IsExpired(now, seen);
-                if (LicenseLogic.ClockRolledBack(now, seen)) Logger.Warn($"clock set back: now {now:o}, already seen {seen:o}");
-                else RememberSeen(now, reset: false);
-                if (expired && _expired != true) Logger.Info("internal test build expired (" + InternalBuild.LastDayText + ")");
-                _expired = expired;
-                _expiredAt = now;
-                return expired;
-            }
-        }
-
-        /// <summary>Always "activated": the palette shows the 🔒 card with the expiry sentence instead of the key card.</summary>
+        /// <summary>Always "activated": the key card never shows.</summary>
         public static bool IsActivated => true;
 #else
         public static bool IsActivated => Check.Ok;
@@ -195,7 +170,7 @@ namespace ClaudeCAD.Plugin.Sidecar
             get
             {
 #if BAN_THU_NOI_BO
-                return !InternalExpired;
+                return true; // bản 8: no expiry date (owner, 02/12/2026)
 #else
                 if (ServiceUrl == null) return true;
                 var st = DeviceStatus;
@@ -213,7 +188,7 @@ namespace ClaudeCAD.Plugin.Sidecar
             get
             {
 #if BAN_THU_NOI_BO
-                return L.Tr(InternalBuild.ExpiredMessage);
+                return string.Empty; // never locked (DeviceAllowed is always true)
 #else
                 var st = DeviceStatus;
                 if (st.Ok && st.Status == "disabled") return L.Tr("Máy này đã bị chủ plugin tạm khóa. {0}.", Contact);
@@ -230,7 +205,7 @@ namespace ClaudeCAD.Plugin.Sidecar
             get
             {
 #if BAN_THU_NOI_BO
-                return L.IsEnglish ? InternalBuild.StatusTextEn(DateTime.UtcNow, LatestSeenUtc()) : InternalBuild.StatusText(DateTime.UtcNow, LatestSeenUtc());
+                return L.IsEnglish ? InternalBuild.StatusTextEn : InternalBuild.StatusText;
 #else
                 if (!IsActivated) return L.Tr("chưa kích hoạt — {0} (mã máy {1})", Check.Reason, MachineCode);
                 if (!DeviceAllowed) return L.Tr("bị tạm khóa (mã máy {0}) — {1}", MachineCode, BlockedMessage);

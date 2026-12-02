@@ -6,7 +6,14 @@
 
 *13/11/2026 · thread "Bộ cài thử nội bộ" · xuất phát từ `full/test-tong-the` @ `19944df`. Chủ dự án chốt 13/11/2026.*
 
-> **Bản mới nhất (27/11/2026): bản 7, `AgentToAutoCADFull-ThuNoiBo-nang-cap-7-0.9.4`** (mục "Bản 7" ngay dưới). Đủ
+> **Bản mới nhất (02/12/2026): bản 8, `AgentToAutoCADFull-ThuNoiBo-nang-cap-8-0.9.4`** (mục "Bản 8" ngay dưới). Đủ
+> đợt F + G + H + **đợt I** (học số từ tài liệu công ty, kế hoạch thông số có nguồn). **Từ bản 8 bộ cài thử không hết
+> hạn.** Cài đè lên bản 7 / 6 là được. Bản 3 → 7 bỏ.
+>
+> **⚠ Bản 8 không hết hạn và bỏ qua kích hoạt: chỉ dùng nội bộ, không gửi ra ngoài.** Ai có file cài là dùng được
+> mãi, không khóa được từ xa.
+>
+> **Bản 7 (27/11/2026), `AgentToAutoCADFull-ThuNoiBo-nang-cap-7-0.9.4`** (mục "Bản 7" ngay dưới; hết hạn 10/12/2026). Đủ
 > đợt F + G + H phần 1 + **H phần 2** (hạ tầng, MEP 3D, thép, tiếng Anh). Cài đè lên bản 6 / 5 là được, skill tự thay.
 > Bản 3 → 6 bỏ.
 >
@@ -35,6 +42,68 @@
 >
 > Các bộ cài cũ (`…-0.9.4` lượt #16, `…-nang-cap-0.9.4` lượt #32): **đừng dùng nữa**.
 
+## Bản 8 (02/12/2026): đợt F + G + H + I, không hết hạn
+
+> **⚠ Cảnh báo:** bản này **không hết hạn và bỏ qua kích hoạt**, nên chỉ dùng nội bộ, **không gửi ra ngoài**.
+
+**Gồm gì mới so với bản 7.** Gộp nhánh tích hợp đợt I `full/nang-cap-i-tong-the` @ `db5291c` (đã qua kiểm tra độc lập 3
+lượt: 40 lỗi KTI, 40 sửa đúng):
+- **học số từ tài liệu công ty:** gửi PDF / Word / Excel (cả PDF scan), Claude đọc các con số (lớp bảo vệ, neo, dốc
+  ống…), ghi nguồn (file, trang, câu gốc) lên thẻ duyệt, lưu thành bộ chuẩn công ty, chọn bộ trong ⚙;
+- **kế hoạch thông số có nguồn:** trước khi vẽ, thẻ kế hoạch có bảng **Thông số**; mỗi số ghi lấy từ bộ chuẩn nào hay
+  "mặc định plugin". Bản vẽ chỉ đổi khi bấm **Làm theo kế hoạch**.
+
+**Điểm mới: không hết hạn** (chủ dự án chốt 02/12/2026: "tạm thời để hạn vĩnh viễn. sau này tớ sẽ setup thời gian hiện
+lực cho plugin sau"):
+- bỏ kiểm hạn trong plugin: khung chat không bao giờ khóa vì ngày, kể cả sau 10/12/2026;
+- tên bản: **"Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8"** (không còn "(hết hạn …)");
+- dòng "Kích hoạt" trong ⚙ / tự kiểm: "bản thử nội bộ — bỏ qua kích hoạt, gói Full, không có hạn dùng";
+- bộ cài: trang đầu ghi "Không có hạn dùng", hộp thoại thay bản cũ ghi "không cần kích hoạt và không có hạn dùng";
+- giữ nguyên: bỏ qua kích hoạt, gói Full, nhãn "BẢN THỬ NỘI BỘ", không tự cập nhật, CI không phát hành.
+
+**Tải.** Mục "Bản 8 — lượt CI" ngay dưới.
+
+### Bản 8 › Cài đè lên bản 7 (hoặc bản cũ hơn)
+
+1. Đóng AutoCAD.
+2. Giải nén zip, chạy `AgentToAutoCADFull-ThuNoiBo-Setup.exe`.
+3. Chọn ngôn ngữ, bấm OK. Trang tiếp theo ghi "ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 8 …)" và "Không có hạn dùng". Bấm Next
+   tới hết (không có trang Kích hoạt; skill tự thay).
+4. Mở AutoCAD, gõ `CLAUDECHAT`: thanh trên cùng ghi "… nâng cấp 8"; bấm **Chat mới** một lần.
+5. ⚙: dòng "Kích hoạt" ghi "… không có hạn dùng". Lịch sử chat, cài đặt, đăng nhập Claude được giữ.
+
+### Bản 8 › Thử gì trước
+
+Theo `docs/checklist-tong-the.md`, khối **"Đợt I", mục I-0** (~25 phút):
+- I-0-1: gửi PDF xuất từ Word có số, "học số mặc định từ file này, lưu bộ ABC": số, câu gốc, trang đúng;
+- I-0-2: như trên với Word `.docx` và Excel `.xlsx` nhiều sheet;
+- I-0-3: PDF scan: thẻ ghi "Đọc từ ảnh, kiểm kỹ", không tự tích;
+- I-0-4: PDF có mật khẩu, `.doc` cũ, file rất lớn: Claude nói rõ không đọc được, AutoCAD không treo;
+- I-0-5: bộ ABC đang dùng, "dựng cầu thang chữ L": thẻ kế hoạch có bảng Thông số kèm nguồn; bản vẽ chỉ đổi khi bấm
+  **Làm theo kế hoạch**;
+- I-0-6: "vẽ thép dầm 220×400 nhịp 5 m" với bộ ABC lớp bảo vệ 30 mm: dùng 30 mm theo bộ ABC;
+- I-0-7: đổi bộ chuẩn trong ⚙ khi một lệnh dài đang chạy: không lỗi, lệnh sau dùng bộ mới;
+- I-0-9: 2–3 PDF thật của công ty: số không bị tách / dính, phông Việt cũ thì đọc từ ảnh;
+- I-0-8: ⚙ ▸ English, làm lại I-0-1 và I-0-5.
+
+Thêm riêng bản thử: chỉnh đồng hồ Windows sang sau 10/12/2026, mở lại khung chat: vẫn dùng được (không có câu hết hạn).
+
+### Bản 8 › Kỹ thuật
+
+- Xung đột gộp duy nhất: `Core/LangEn.cs` (dòng dịch của bản thử và của Test & sửa I1 cùng chỗ): giữ cả hai, bỏ dòng
+  dịch câu hết hạn.
+- `Core/InternalBuild.cs`: chỉ còn `Label`, `StatusText`, `StatusTextEn` (hằng). Bỏ `ExpiresUtc`, `IsExpired`,
+  `DaysLeft`, `EffectiveUtc`, `LastDayText`, `ExpiredMessage`.
+- `Sidecar/Activation.cs` (nhánh `#if BAN_THU_NOI_BO`): bỏ `InternalExpired`; `DeviceAllowed` luôn `true`;
+  `BlockedMessage` rỗng (không bao giờ hiện); `StatusText` lấy hằng theo ngôn ngữ.
+- `installer/ClaudeCAD.iss`: tên bản, `WelcomeLabel2` (vi + en), `BtnbMsg01` (vi + en) bỏ ngày hết hạn. CI: tên artifact
+  `…-nang-cap-8-…`.
+- Test: 5 test hạn (giờ hết hạn, giờ địa phương, chỉnh lùi đồng hồ, số ngày còn lại, chữ trạng thái) đổi thành test
+  "không có hạn": tên bản và dòng trạng thái không có ngày, các hàm hạn không còn, plugin không khóa theo ngày, bộ cài
+  không ghi ngày. Không xóa test nào để xanh.
+- Test tại máy: lõi **1840/1840** (1832 + 8 test bản thử), trợ lý **480/480**, build 3 target xanh.
+- Chưa kiểm được: chưa chạy trên Windows / AutoCAD thật.
+
 ## Bản 7 (27/11/2026): đợt F + G + H phần 1 + H phần 2
 
 **Gồm gì mới so với bản 6.** Gộp nhánh tích hợp đợt H phần 2 `full/nang-cap-h-tong-the-2` @ `f94e2e2` (code chốt, đã qua
@@ -48,8 +117,8 @@ kiểm tra độc lập phần 2):
     khung chat;
   - chữ vẽ vào bản vẽ và Excel vẫn giữ tiếng Việt.
 
-Thiết lập bản thử giữ nguyên: không kích hoạt, luôn gói Full, **vẫn hết hạn sau 10/12/2026**, không tự cập nhật, không
-phát hành được. Tên bản ghi **"nâng cấp 7"**.
+Thiết lập bản thử giữ nguyên: không kích hoạt, luôn gói Full, **vẫn hết hạn sau 10/12/2026** (bản 8 bỏ hạn), không tự
+cập nhật, không phát hành được. Tên bản ghi **"nâng cấp 7"**.
 
 **Riêng bản thử, có cả tiếng Anh:**
 - trang đầu bộ cài (lời dặn bản thử) có hai thứ tiếng theo ngôn ngữ chọn;

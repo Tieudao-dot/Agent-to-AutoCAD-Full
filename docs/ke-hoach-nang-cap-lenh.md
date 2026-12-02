@@ -266,4 +266,51 @@ chính đưa. Nhóm 2 (tự cập nhật, thống kê mức dùng, bản dùng t
 | **Phần 2** H9 tiếng Anh | Thread đợt F1 (giao bước 0 26/11 20h37) | — | `full/nang-cap-h9` (từ H8-test) | Bước 0 xong: khoảng 1 300 chuỗi; bọc `Tr("…")`, bảng dịch một chỗ (C# / TS), tiếng Việt làm khóa, test bắt chuỗi thiếu; Claude trả lời tiếng Anh (skill không dịch); đổi ngôn ngữ trong ⚙ (chữ khung chat đổi ngay, câu trả lời của Claude từ chat mới); bộ cài có bước chọn ngôn ngữ. **Chủ dự án chốt 26/11 ~20h45: chữ vẽ vào bản vẽ giữ tiếng Việt.** Ước $35–45, 3–4 giờ. **21h42 cho "đi" từ `886e699`**; thread Test & sửa F1 đọc trước, nêu 9 chỗ dễ sót (câu dặn "trả lời tiếng Việt" viết cứng, tên nút trong lời dặn Claude, nhận xác nhận gõ tay có từ phủ định, chữ bản vẽ / Excel, chuỗi làm mã so sánh, câu ghép, chữ do trợ lý sinh, bộ cài, chữ H6 → H8). Luồng chính tự chọn: file Excel giữ tiếng Việt như bảng trên bản vẽ; xuất chat Markdown theo ngôn ngữ giao diện. **Viết xong 22h40:** bảng tiếng Anh ~940 câu, ô "Ngôn ngữ / Language" trong ⚙, bộ cài hỏi ngôn ngữ, test bắt câu thiếu bản dịch, 2 UI test English; Claude trả lời tiếng Anh từ tin nhắn kế tiếp. CI lượt 1 (45848503474) đỏ: 1 test bộ cài không chịu xuống dòng CRLF trên Windows, đã sửa; **lượt 2 `60a2047`, CI 45850823367 xanh**, `# fail 0`, lõi 1681, trợ lý 464. **Rà xong 23h01** (thread Test & sửa F1, `full/nang-cap-h9-test`): sửa 3 lỗi, 2 nặng ở xác nhận gõ tay (dấu nháy cong "don’t" và câu có điều kiện "đồng ý nhưng giữ tường" bị tính là đồng ý; nay là không), máy nâng cấp lấy ngôn ngữ của bộ cài khi ⚙ chưa chọn; commit cuối `7834e43`, CI 45854163617 xanh, `# fail 0`, lõi 1682, trợ lý 466. Bàn giao: `docs/ban-giao/nang-cap-h9-test.md` |
 | **Phần 2** Test tổng thể | Thread đợt F2 (bước 0 26/11 22h48) | — | `full/nang-cap-h-tong-the-2` (từ H9-test) | 23h05 bắt đầu từ `7834e43`. **Xong 23h28:** không lỗi chéo nặng, sửa 1 nhẹ (câu "kỹ sư đối chiếu TCVN" trong mô tả `draw_mep`), thêm 5 test chéo; số tiêu chuẩn trong code khớp bản duyệt; giữ skill `ve-mep` / `ve-ket-cau` `plan: 2d` (quyết định 12/11, ghi "Quyết định tự chọn"); token nạp gọn 2D 13,9k → 14,1k, 3D 19,2k → 19,3k, Full 21,2k → 21,5k, English +0,4k; checklist khối "Đợt H phần 2" + `dot-h-cho-duyet.md` phần 2. `6bcd5b5` (code `8c46a8e`), CI 45857510577 xanh, `# fail 0`, lõi 1687, ~$10. Bàn giao: `docs/ban-giao/test-tong-the-dot-h-phan-2.md` |
 | **Phần 2** Kiểm tra độc lập | Thread mới `session_01D56HmJCdGyyQVo7VxMC1g4` (mở 23h10) | — | đọc `full/nang-cap-h9-test` @ `7834e43`, rồi soát thêm `tong-the-2` | **Xong 23h28 (~$15): 36 lỗi KTP** (3 nặng: chọn English trong ⚙ không có tác dụng; "ko đồng ý" / câu có điều kiện bị tính là đồng ý). Báo cáo: `docs/ban-giao/kiem-tra-doc-lap-dot-h-phan-2.md` |
-| **Phần 2** Sửa KTP | Ba thread, giao 23h30 | — | A `full/nang-cap-h-sua-ktp-a` (H9), B `full/nang-cap-h-sua-ktp-b` (H7 / H8), C ngay trên `full/nang-cap-h-tong-the-2` (H6 + gộp + CI) | Xong 27/11 00h08: A `06c3fb6`, B `bca2b36`, C `0ed7562`; gộp `0d5da4c`, CI 45863381169 xanh (lõi 1708, trợ lý 467), commit cuối `5611f3f`. Kiểm tra độc lập đang soát lại |
+| **Phần 2** Sửa KTP | Ba thread, giao 23h30 | — | A `full/nang-cap-h-sua-ktp-a` (H9), B `full/nang-cap-h-sua-ktp-b` (H7 / H8), C ngay trên `full/nang-cap-h-tong-the-2` (H6 + gộp + CI) | Xong 27/11 00h08: A `06c3fb6`, B `bca2b36`, C `0ed7562`; gộp `0d5da4c`, CI 45863381169 xanh (lõi 1708, trợ lý 467), commit cuối `5611f3f`. Soát lại lượt 1: 31 đúng, 5 chưa đủ, 12 lỗi mới → sửa lượt 2 `83508ee` (CI 45869276807); soát lượt 2: 14 đúng, 6 lỗi mới → sửa lượt 3 `f94e2e2` (CI 45873682917 xanh, lõi 1723, trợ lý 467); soát lượt 3 (cuối, chủ dự án chốt): 8 / 8 đúng, còn 1 lỗi nhẹ KTP-55. Tổng 55 lỗi, 54 sửa đúng. Chủ dự án chốt thêm 27/11: khe thép dầm 25 / 30 mm, thép cột 50 mm |
+| **Phần 2** Bộ cài thử bản 7 | Thread Bộ cài thử nội bộ `session_01D56HmEzAMRB7RXVJqoQPnD` (giao 27/11 01h22) | — | `full/ban-thu-noi-bo` (gộp `f94e2e2`) | **Xong 01h38:** `24f3b0d`, CI 45876397319 xanh (lõi 1733, trợ lý `# fail 0`), artifact `AgentToAutoCADFull-ThuNoiBo-nang-cap-7-0.9.4` ([tải](https://github.com/Tieudao-dot/Agent-to-AutoCAD-Full/actions/runs/45876397319/artifacts/15146375314), 142 MB, id 15146375314, tới 24/02/2027), ≈ $6,6. Báo cáo: [`bao-cao-dot-h-phan-2-26-11.md`](bao-cao-dot-h-phan-2-26-11.md) |
+
+## Đợt I: bộ chuẩn công ty học từ tài liệu + kế hoạch thông số (chốt 02/12/2026)
+
+Đề xuất chi tiết: [`de-xuat-hoc-so-tu-tai-lieu.md`](de-xuat-hoc-so-tu-tai-lieu.md).
+
+**Chủ dự án chốt 02/12/2026:**
+1. **Phạm vi:** cả hai bước, chạy liền.
+   - Bước 1: kết cấu, ống MEP, hạ tầng.
+   - Bước 2: kích thước 3D kiến trúc.
+2. **Gộp với "chuẩn công ty" (H4)** thành **một bộ chuẩn công ty**: layer / kiểu chữ / khung tên học từ bản vẽ mẫu, cộng số học
+   từ tài liệu (PDF / Word / Excel / ảnh).
+3. **Mọi gói đều dùng được**; mỗi gói chỉ thấy nhóm số của lệnh mình có.
+4. **Kế hoạch thông số + nguồn trước khi làm** (quy tắc chủ dự án thêm 02/12): áp cho mọi lệnh có số mặc định, kể cả khi khách
+   chưa có bộ chuẩn.
+   - Claude hiện bảng số sẽ dùng, ghi nguồn từng số (khách nói / tài liệu nào, trang nào, câu gốc / bản vẽ mẫu / bản vẽ đang
+     mở / mặc định plugin, có tiêu chuẩn thì ghi / Claude tự chọn). Khách xác nhận rồi mới làm.
+   - Bỏ qua khi: mọi số do khách nói; lệnh không có thông số; việc chỉ đọc.
+   - Có ô tắt trong ⚙, bật sẵn.
+5. **Chạy liền như đợt H.**
+   - Khoảng hợp lý từng mục và số thường (vd số bộ chuẩn tối đa) dùng số đề xuất, để ở một chỗ, lập bảng chờ duyệt; duyệt một
+     lần ở báo cáo cuối.
+   - Phát sinh số theo tiêu chuẩn mới thì vẫn hỏi chủ dự án trước.
+6. **Chạy song song I1 với I2** (đồng ý 02/12).
+7. **Bộ cài thử nội bộ:** tạm để **không hết hạn** (chủ dự án chốt 02/12; sau này chủ dự án tự đặt thời hạn hiệu lực cho plugin).
+
+**Các bước:**
+
+| Bước | Việc | Người viết / rà | Nhánh |
+| --- | --- | --- | --- |
+| I1 | **Bộ chuẩn công ty mở rộng:**<br>• danh mục mục số + khoảng hợp lý cho nhóm kết cấu / ống / hạ tầng (`H6Numbers`, `H7Numbers`, `H8Numbers`);<br>• đọc tài liệu (PDF / Word / Excel / ảnh), Claude tìm số theo danh mục kèm câu gốc + trang;<br>• bảng duyệt (thẻ), lưu / chọn / xuất / nhập / quay về mặc định;<br>• gộp với bộ chuẩn H4; lọc theo gói;<br>• các lệnh H6 / H7 / H8 đọc số từ bộ đang chọn | Thread đợt F2 viết (đã viết H4); thread khác rà | `full/nang-cap-i1` (từ `full/nang-cap-h-tong-the-2` @ `f94e2e2`) |
+| I2 | **Gom số kích thước 3D kiến trúc** (tường, cao tầng, sàn, cửa, thang, lan can, mái, dầm, cột… đợt A → F) về một chỗ `ArchNumbers`, **không đổi kết quả khách thấy**; test chứng minh số trước = sau | Thread Test & sửa F1 viết; thread khác rà | `full/nang-cap-i2` (từ `f94e2e2`), song song I1 |
+| I3 | Gộp I1 + I2, CI xanh. Rồi:<br>• nối nhóm 3D kiến trúc vào bộ chuẩn;<br>• **kế hoạch thông số + nguồn** cho mọi lệnh có số mặc định: lời dặn Claude, thẻ kế hoạch, ghi nguồn trên kết quả, ô ⚙ | Viết / rà theo thread rảnh | `full/nang-cap-i3` |
+| Cuối | Test tổng thể → kiểm tra độc lập (agent mới) → sửa / soát → **bộ cài thử bản 8** (không hết hạn) → báo cáo | | `full/nang-cap-i-tong-the` |
+
+**Tiến độ đợt I:**
+
+| Bước | Thread | Nhánh | Trạng thái |
+| --- | --- | --- | --- |
+| I1 viết | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i1` | **Xong 02/12 12h21:** lệnh `company_numbers`, danh mục 56 số (kết cấu 27, ống 16, hạ tầng 13), đọc Word / Excel / PDF, thẻ duyệt, ⚙ chọn bộ, H6 / H7 / H8 đọc số theo bộ; `ad05aac`, CI 46813694473 + 46815094841 xanh (`# fail 0`, lõi 1740). Chưa thử file thật của khách. Bàn giao: `docs/ban-giao/nang-cap-i1.md` |
+| I1 rà | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i1-test` | **Xong 02/12 12h26:** sửa 8 lỗi (3 nặng: số lưu vượt xa khoảng làm lệnh hỏng, đề xuất "khách gõ" không bị kiểm, file nén nở quá lớn; I1T-08: mỗi lệnh ghim một bộ bằng `CompanyNumbers.Pin()`); code `ccc0c8f`, CI 46815643772 + 46816634186 xanh (`# fail 0`, lõi 1749, trợ lý 472). Bàn giao: `docs/ban-giao/nang-cap-i1-test.md` |
+| I2 viết | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i2` | **Xong 02/12 11h34:** `ArchNumbers` 40 số, số trước = sau; code `6b49622`, CI 46809235307 xanh (`# fail 0`, lõi 1728, trợ lý 467). Bàn giao: `docs/ban-giao/nang-cap-i2.md` |
+| I2 rà | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i2-test` | **Xong 02/12 11h35:** 40 số khớp `f94e2e2`; sửa 2 lỗi (danh mục đổi được lúc chạy, tên số chưa có tiếng Anh), thêm 4 test; `9b8a198`, CI 46810219258 xanh (`# fail 0`, lõi 1732, trợ lý 467). Để lại cho I3: skill gợi ý sàn 120, tường 80–400, khác mặc định lệnh (150, 50–600) |
+| I3 viết | Thread Test & sửa F1 `session_01D56HmFrL65iF9oJokvqXw5` | `full/nang-cap-i3` | Gộp I1-test + I2-test `a7a24f9`, CI 46816138428 xanh (`# fail 0`, lõi 1757, trợ lý 472); gộp thêm `ccc0c8f` → `0b73691`. **Xong 02/12 13h24:** code `ad12bcc`, CI 46821328451 + 46822804921 xanh (`# fail 0`, lõi 1777, trợ lý 478); xử lý 15 điểm bước 0 của người rà; prompt +~320 token. Chưa thử Claude thật. Bàn giao: `docs/ban-giao/nang-cap-i3.md`. Luồng chính chọn hộ (chờ duyệt ở báo cáo cuối): kế hoạch thông số là lời dặn + thẻ + lệnh chỉ đọc `parameter_plan`, không chặn cứng, có dòng nhắc khi dùng số mặc định mà chưa có kế hoạch; không đổi số khách đang nhận (sàn 120 của skill / 150 của lệnh giữ nguyên, đưa vào bảng chờ duyệt) |
+| I3 rà | Thread đợt F2 `session_01D56HmFcYrzsme7GoBm8tNC` | `full/nang-cap-i3-test` | Rà từ 02/12 13h10: lượt đầu sửa 4 lỗi (nặng nhất: Claude ghi được nguồn "khách nói" bằng câu trích chỉ có con số), `c7a9ef7`, CI 46823253610 xanh; thêm `9776927`, CI 46824785264 xanh (`# fail 0`, lõi 1783, trợ lý 479) |
+| Test tổng thể | Thread đợt F1 `session_01D56HmFAo4dZ7c8sbeNB9eh` | `full/nang-cap-i-tong-the` | Bắt đầu 02/12 13h39 |
+| Kiểm tra độc lập | Thread mới `session_01D56HmJ9prJxf9oXg6NcyLF` | đọc `full/nang-cap-i3-test` @ `9776927` | Mở 02/12 13h39, lỗi ghi mã KTI-xx |

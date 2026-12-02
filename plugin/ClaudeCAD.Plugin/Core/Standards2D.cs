@@ -487,9 +487,15 @@ namespace ClaudeCAD.Plugin.Core
     {
         public string Key, Name, Category, BlockPrefix, Layer, Base;
         public string[] Aliases = new string[0];
-        public double Width, MinWidth, MaxWidth;
+        public double MinWidth, MaxWidth;
+        public double MinDepth, MaxDepth;
+        // nâng cấp đợt I3: the door / window sizes read the company standard in use (ArchNumbers, arch.* codes), the others are fixed
+        private double _width, _depth;
+        /// <summary>The company-standard code of the default width / depth (null: the fixed number).</summary>
+        public string WidthCode, DepthCode;
+        public double Width { get => WidthCode != null ? CompanyNumbers.Value(WidthCode) : _width; set => _width = value; }
         /// <summary>0 = the block has no depth parameter.</summary>
-        public double Depth, MinDepth, MaxDepth;
+        public double Depth { get => DepthCode != null ? CompanyNumbers.Value(DepthCode) : _depth; set => _depth = value; }
         public string WidthMeaning = "width", DepthMeaning = "depth";
         public Func<double, double, List<LibPrim>> Draw;
         public bool HasDepth => Depth > 0;
@@ -512,14 +518,14 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_di", Name = "Cửa đi 1 cánh", Category = "cửa", BlockPrefix = "CUA-DI", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua di", "cua di 1 canh", "door" }, Width = 900, MinWidth = 500, MaxWidth = 1500,
+                Aliases = new[] { "cua di", "cua di 1 canh", "door" }, WidthCode = "arch.door_width", MinWidth = 500, MaxWidth = 1500,
                 Base = "hinge; opening along +x, leaf open 90° to +y",
                 Draw = (w, d) => new List<LibPrim> { LibPrim.Line(0, 0, 0, w), LibPrim.Arc(0, 0, w, 0, 90) },
             });
             l.Add(new LibItem
             {
                 Key = "cua_di_2_canh", Name = "Cửa đi 2 cánh", Category = "cửa", BlockPrefix = "CUA-DI-2C", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua 2 canh", "double door" }, Width = 1400, MinWidth = 1000, MaxWidth = 3000,
+                Aliases = new[] { "cua 2 canh", "double door" }, WidthCode = "arch.double_door_width", MinWidth = 1000, MaxWidth = 3000,
                 Base = "left jamb; opening along +x, leaves open 90° to +y",
                 Draw = (w, d) => new List<LibPrim>
                 {
@@ -530,8 +536,8 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_truot", Name = "Cửa trượt 2 cánh", Category = "cửa", BlockPrefix = "CUA-DI-TRUOT", Layer = F2Numbers.DoorLayer,
-                Aliases = new[] { "cua lua", "sliding door" }, Width = 1800, MinWidth = 1000, MaxWidth = 4000,
-                Depth = 220, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
+                Aliases = new[] { "cua lua", "sliding door" }, WidthCode = "arch.sliding_door_width", MinWidth = 1000, MaxWidth = 4000,
+                DepthCode = "arch.opening_wall_depth", MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
                 Base = "corner of the opening on one wall face; opening along +x, wall thickness along +y",
                 Draw = (w, d) =>
                 {
@@ -546,8 +552,8 @@ namespace ClaudeCAD.Plugin.Core
             l.Add(new LibItem
             {
                 Key = "cua_so", Name = "Cửa sổ", Category = "cửa", BlockPrefix = "CUA-SO", Layer = F2Numbers.WindowLayer,
-                Aliases = new[] { "window" }, Width = 1200, MinWidth = 300, MaxWidth = 4000,
-                Depth = 220, MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
+                Aliases = new[] { "window" }, WidthCode = "arch.window_width", MinWidth = 300, MaxWidth = 4000,
+                DepthCode = "arch.opening_wall_depth", MinDepth = 100, MaxDepth = 400, DepthMeaning = "wall thickness",
                 Base = "corner of the opening on one wall face; opening along +x, wall thickness along +y",
                 Draw = (w, d) => new List<LibPrim> { LibPrim.Rect(0, 0, w, d), LibPrim.Line(0, d / 3, w, d / 3), LibPrim.Line(0, 2 * d / 3, w, 2 * d / 3) },
             });
@@ -734,7 +740,10 @@ namespace ClaudeCAD.Plugin.Core
             string W = w.ToString("0", CultureInfo.InvariantCulture), D = d.ToString("0", CultureInfo.InvariantCulture);
             if (!it.HasDepth) return $"{it.BlockPrefix}-{W}";
             // doors / windows keep the skill's short name at the default wall
-            if (it.Category == "cửa" && Math.Abs(d - it.Depth) < 0.5) return $"{it.BlockPrefix}-{W}";
+            // Test & sửa I3: "the default wall" is the plugin's fixed one (220), not the company standard's: a standard with walls of 200
+            // names its windows CUA-SO-1200x200, never the CUA-SO-1200 an older 220 block of the drawing already has (no "-TV" twin)
+            double plainDepth = it.DepthCode != null ? NumberCatalog.Get(it.DepthCode).Default : it.Depth;
+            if (it.Category == "cửa" && Math.Abs(d - plainDepth) < 0.5) return $"{it.BlockPrefix}-{W}";
             return $"{it.BlockPrefix}-{W}x{D}";
         }
 

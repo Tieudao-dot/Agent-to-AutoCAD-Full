@@ -14,6 +14,7 @@ import { timeoutFor } from '../src/ipc/rpc.js';
 import type { ToolBridge } from '../src/tools/common.js';
 import { buildTools } from '../src/tools/index.js';
 import { STAIR_ROOF, STAIR_ROOF_TOOL_NAMES } from '../src/tools/solids3.js';
+import { withArchNumbers } from './archSource.js'; // nâng cấp đợt I2: the defaults moved to Core/ArchNumbers.cs
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const repo = path.resolve(here, '..', '..', '..');
@@ -64,19 +65,20 @@ describe('nâng cấp đợt E: stairs and roofs', () => {
   });
 
   it('the agreed defaults are in the descriptions and match the plugin (Core/StairRoof.cs)', () => {
-    const src = fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'StairRoof.cs'), 'utf8');
+    const src = withArchNumbers(fs.readFileSync(path.join(repo, 'plugin', 'ClaudeCAD.Plugin', 'Core', 'StairRoof.cs'), 'utf8'), repo);
     const E = STAIR_ROOF;
-    assert.match(src, new RegExp(`DefaultRiser = ${E.DefaultRiser}, DefaultTread = ${E.DefaultTread}, DefaultWidth = ${E.DefaultWidth};`));
-    assert.match(src, new RegExp(`DefaultWaist = ${E.DefaultWaist}, DefaultGap = ${E.DefaultGap};`));
+    // nâng cấp đợt I3: one declaration per default (they read the chosen company standard); each value still checked
+    for (const [k, v] of [['DefaultRiser', E.DefaultRiser], ['DefaultTread', E.DefaultTread], ['DefaultWidth', E.DefaultWidth], ['DefaultWaist', E.DefaultWaist], ['DefaultGap', E.DefaultGap]] as const)
+      assert.match(src, new RegExp(`${k} = ${v};`), k);
     assert.match(src, new RegExp(`MinRiser = ${E.MinRiser}, MaxRiser = ${E.MaxRiser}, MinTread = ${E.MinTread}, MaxTread = ${E.MaxTread};`));
     assert.match(src, new RegExp(`MinWidth = ${E.MinWidth}, MaxWidth = ${E.MaxWidth}, MinHeight = ${E.MinHeight}, MaxHeight = ${E.MaxHeight};`));
-    assert.match(src, new RegExp(`RailHeight = ${E.RailHeight},`));
+    assert.match(src, new RegExp(`RailHeight = ${E.RailHeight};`));
     // kiểm tra độc lập KT2-09: the landing limits are the same on both sides
     assert.match(src, new RegExp(`MinLanding = ${E.MinLanding}, MaxLanding = ${E.MaxLanding};`));
     assert.match(src, new RegExp(`Layer3d = "${E.StairLayer}";`));
     // nâng cấp đợt F3 (25/11/2026): flat and sloped roofs have their own default slab
-    assert.match(src, new RegExp(`DefaultFlatThickness = ${E.DefaultFlatRoofThickness}, DefaultSlopedThickness = ${E.DefaultSlopedRoofThickness};`));
-    assert.match(src, new RegExp(`DefaultSlopeDeg = ${E.DefaultSlopeDeg}, DefaultOverhang = ${E.DefaultOverhang};`));
+    for (const [k, v] of [['DefaultFlatThickness', E.DefaultFlatRoofThickness], ['DefaultSlopedThickness', E.DefaultSlopedRoofThickness], ['DefaultSlopeDeg', E.DefaultSlopeDeg], ['DefaultOverhang', E.DefaultOverhang]] as const)
+      assert.match(src, new RegExp(`${k} = ${v};`), k);
     assert.match(src, new RegExp(`MinThickness = ${E.MinRoofThickness}, MaxThickness = ${E.MaxRoofThickness}, MinSlopeDeg = ${E.MinSlopeDeg}, MaxSlopeDeg = ${E.MaxSlopeDeg}, MaxOverhang = ${E.MaxOverhang};`));
     assert.match(src, new RegExp(`Layer3d = "${E.RoofLayer}";`));
     const d = new Map(buildTools(bridge).map((t) => [t.name, t.description]));

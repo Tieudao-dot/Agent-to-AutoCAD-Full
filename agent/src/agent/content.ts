@@ -53,9 +53,20 @@ export function contextPreamble(msg: UserMessage): string[] {
   if (msg.context?.read_only) {
     lines.push('[CHỈ XEM: người dùng bật "Chỉ xem" cho bản vẽ này — only read, measure, look (capture_view) and answer; do not call tools that change the drawing]');
   }
+  if (msg.context?.company_numbers) {
+    // nâng cấp đợt I1: the standard in use, so Claude quotes its numbers, not the defaults written in the tool descriptions
+    lines.push(`[Bộ chuẩn công ty đang dùng cho số mặc định: ${q(msg.context.company_numbers)} — the structure / MEP / infrastructure / 3D architecture defaults may differ from the numbers in the tool descriptions; company_numbers {action: show} lists them]`);
+  }
   if (msg.context?.notes) lines.push(`[Ghi chú dự án của người dùng — always apply, they override generic defaults:\n${msg.context.notes}\n]`);
   if (msg.context?.visual_check === false) lines.push('[Người dùng tắt tự kiểm tra bằng ảnh: call capture_view only when asked]');
-  if (msg.context?.plan_first === false) lines.push('[Người dùng tắt thẻ kế hoạch: do not call propose_plan, just do the task]');
+  if (msg.context?.plan_first === false) {
+    // nâng cấp đợt I3: the step plan is off; the parameter plan (its own ⚙ box) may still be on
+    lines.push(msg.context?.param_plan === false
+      ? '[Người dùng tắt thẻ kế hoạch: do not call propose_plan, just do the task]'
+      : '[Người dùng tắt thẻ kế hoạch việc lớn: do not call propose_plan for the steps of a big task; a parameter plan (propose_plan with parameters) is still asked before using default numbers]');
+  }
+  // nâng cấp đợt I3: the parameter plan is off: no card for the numbers, but they and their sources are still named in the answer
+  if (msg.context?.param_plan === false) lines.push('[Người dùng tắt "Luôn hỏi kế hoạch thông số": no parameter plan card; still name the default numbers used and their sources in your answer]');
   if (msg.context?.suggestions === false) lines.push('[Người dùng tắt nút gợi ý: do not call suggest_next_steps]');
   const mc = msg.context?.manual_changes;
   if (mc) {
@@ -100,7 +111,7 @@ export function contextPreamble(msg: UserMessage): string[] {
   }
   if (msg.confirm === 'yes') lines.push('[Người dùng bấm nút Đồng ý trên thẻ xác nhận]');
   if (msg.confirm === 'no') lines.push('[Người dùng bấm nút Hủy trên thẻ xác nhận: không thực hiện thao tác đó]');
-  if (msg.plan === 'approved') lines.push('[Người dùng bấm "Làm" trên thẻ kế hoạch: execute the plan you proposed exactly, without asking again]');
+  if (msg.plan === 'approved' || msg.plan === 'approved_numbers') lines.push('[Người dùng bấm "Làm" trên thẻ kế hoạch: execute the plan you proposed exactly, without asking again]');
   return lines;
 }
 

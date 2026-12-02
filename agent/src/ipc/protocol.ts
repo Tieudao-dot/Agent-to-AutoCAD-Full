@@ -114,12 +114,25 @@ export interface SuggestionsMessage {
   source: 'tool' | 'sdk';
 }
 
+/** Nâng cấp đợt I3: one row of the parameter table of a plan card. source_kind: 1 user said it, 2 customer standard, 3 company
+ *  standard from a sample drawing, 4 read from the open drawing, 5 plugin default, 6 chosen / inferred by Claude. */
+export interface PlanParameter {
+  code?: string;
+  name: string;
+  value: string;
+  unit?: string;
+  source_kind: number;
+  source_note: string;
+}
+
 /** Plan card ("Làm" / "Sửa kế hoạch" / "Bỏ") before a big task. */
 export interface PlanRequestMessage {
   type: 'plan_request';
   id: string;
   summary: string;
   steps: string[];
+  /** Nâng cấp đợt I3: the parameter table (the plugin fills the source of each catalog number from its code). */
+  parameters?: PlanParameter[];
 }
 
 /**
@@ -217,12 +230,16 @@ export interface UserContext {
   read_only?: boolean;
   /** Project / drawing notes the user wants applied to every request. */
   notes?: string;
+  /** Nâng cấp đợt I1: the company standard whose numbers the tools use (absent = the plugin's defaults). */
+  company_numbers?: string;
   /** false = the user turned off visual self-checks (capture_view). */
   visual_check?: boolean;
   /** Nâng cấp đợt F5: ⚙ "Nạp gọn lệnh" off (every tool in full). Absent = on. CLAUDECAD_DEFER_TOOLS=0 / tool-search-off win. */
   defer_tools?: false;
   /** false = the user turned off plan cards before big tasks. */
   plan_first?: boolean;
+  /** Nâng cấp đợt I3: false = ⚙ "Luôn hỏi kế hoạch thông số" off. Absent = on. */
+  param_plan?: false;
   /** false = the user turned off next-step buttons. */
   suggestions?: boolean;
   /** v0.7: what the user changed by hand outside the chat since the last chat turn. */
@@ -295,7 +312,8 @@ export interface UserMessage {
   /** The id of the card whose button sent this message (confirm_request.id): its handles are the ones approved. */
   confirm_id?: string;
   /** Sent by the "Làm" button of a plan card. */
-  plan?: 'approved';
+  /** 'approved' = "Làm" on a steps-only card; 'approved_numbers' = "Làm theo kế hoạch" on a card with a parameter table (KTI-19). */
+  plan?: 'approved' | 'approved_numbers';
   /** Echoed in turn_end. */
   turn_id?: string;
   /**
@@ -418,9 +436,11 @@ function parseContext(v: unknown): UserContext | undefined {
   if (typeof c.scale === 'string' && c.scale) out.scale = c.scale;
   if (c.read_only === true) out.read_only = true;
   if (typeof c.notes === 'string' && c.notes.trim()) out.notes = c.notes.trim().slice(0, 9000);
+  if (typeof c.company_numbers === 'string' && c.company_numbers.trim()) out.company_numbers = c.company_numbers.trim().slice(0, 60);
   if (c.visual_check === false) out.visual_check = false;
   if (c.defer_tools === false) out.defer_tools = false;
   if (c.plan_first === false) out.plan_first = false;
+  if (c.param_plan === false) out.param_plan = false;
   if (c.suggestions === false) out.suggestions = false;
   if (c.language === 'en') out.language = 'en';
   const manual = parseManualChanges(c.manual_changes);
@@ -481,7 +501,7 @@ export function parsePluginMessage(value: unknown): PluginToSidecar {
         ...(m.edited === true ? { edited: true } : {}),
         ...(m.confirm === 'yes' || m.confirm === 'no' ? { confirm: m.confirm } : {}),
         ...(typeof m.confirm_id === 'string' && m.confirm_id && m.confirm_id.length <= 64 ? { confirm_id: m.confirm_id } : {}),
-        ...(m.plan === 'approved' ? { plan: 'approved' as const } : {}),
+        ...(m.plan === 'approved' || m.plan === 'approved_numbers' ? { plan: m.plan as 'approved' | 'approved_numbers' } : {}),
         ...(typeof m.turn_id === 'string' && m.turn_id ? { turn_id: m.turn_id.slice(0, 64) } : {}),
         ...(Array.isArray(m.skills)
           ? { skills: [...new Set(m.skills.filter((x: unknown): x is string => typeof x === 'string' && /^[a-z0-9][a-z0-9-]{0,63}$/.test(x)))] }

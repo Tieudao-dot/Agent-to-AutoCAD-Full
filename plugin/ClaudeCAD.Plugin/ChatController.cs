@@ -179,6 +179,14 @@ namespace ClaudeCAD.Plugin
             ui.SkillDraftOpenRequested += f => Guard("open draft", () => OpenFile(f));
             ui.SkillDraftAddRequested += f => Guard("add draft", () => MainThread.Post(() => ImportSkillFiles(new[] { f })));
             ui.PlanAnswered += (id, kind) => Guard("plan", () => AnswerPlan(id, kind));
+            // nâng cấp đợt I1: the review card of company numbers (company_numbers propose / import); saved only by "Lưu"
+            ui.NumberReviewAnswered += (id, decisions, use) => Guard("number review", () => MainThread.Post(() => AnswerNumberReview(id, decisions, use)));
+            ui.CompanyStandardsSource = () => (CompanyStandardLogic.List(Drawing.DrawingService.CompanyRoot).Select(x => x.Name).ToList(), CompanyNumbers.Active?.Name);
+            ui.CompanyStandardChosen += n => Guard("company standard", () => MainThread.Post(() => ChooseCompanyStandard(n)));
+            CompanyNumbers.ReviewRequested -= ShowNumberReview;
+            CompanyNumbers.ReviewRequested += ShowNumberReview;
+            CompanyNumbers.ChosenByChat -= NoteChosenByChat; // Sửa KTI phần I1 (KTI-27)
+            CompanyNumbers.ChosenByChat += NoteChosenByChat;
             ui.MentionSource = () => Interaction.DrawingNames(AcApp.DocumentManager.MdiActiveDocument);
             ui.LayerSource = () => Interaction.LayerRows(AcApp.DocumentManager.MdiActiveDocument);
             ui.VersionOpenRequested += id => Guard("open version", () => MainThread.Post(() => OpenVersion(id)));
@@ -332,6 +340,7 @@ namespace ClaudeCAD.Plugin
             _settings.VisualCheck = s.VisualCheck;
             _settings.DeferTools = s.DeferTools;
             _settings.PlanFirst = s.PlanFirst;
+            _settings.ParamPlan = s.ParamPlan;
             _settings.Suggestions = s.Suggestions;
             _settings.Hotkey = s.Hotkey;
             PluginApp.HotkeyEnabled = s.Hotkey;
@@ -658,6 +667,10 @@ namespace ClaudeCAD.Plugin
             _chatGen++;
             _pendingConfirm = null;
             _pendingPlan = null;
+            ParamPlan.SetChat(KeyFor(doc)); // Test & sửa I3: plans are kept per chat; this drawing's chat is the one compared now
+            CompanyNumbers.ForgetUserMessages(); // Test & sửa I3: "the user said it" only from this chat's messages
+            ParamPlan.ForgetTexts(); // KTI-28
+            ForgetPlanCards(); // KTI-36
             _transcriptDoc = doc;
             _transcript = _store.Load(KeyFor(doc), SafeDocName(doc));
             _undoAvailable = false;
@@ -858,6 +871,7 @@ namespace ClaudeCAD.Plugin
             Document doc = AcApp.DocumentManager.MdiActiveDocument;
             if (RefuseOnVersionTab(doc, m.Text)) return;
             if (doc != _transcriptDoc) LoadTranscriptFor(doc);
+            ParamPlan.OnUserMessage(KeyFor(doc), plan == ParamPlan.ApprovedNumbers); // KTI-19; Test & sửa I3: a new request drops an older plan card of this chat
 
             var payload = new Dictionary<string, object> { ["type"] = "user_message", ["text"] = m.Text };
             if (doc != null) payload["drawing"] = SafeDocName(doc);
@@ -908,6 +922,7 @@ namespace ClaudeCAD.Plugin
             var ctx = new Dictionary<string, object>();
             if (!string.IsNullOrEmpty(_settings.Scale)) ctx["scale"] = _settings.Scale;
             if (_transcript?.ReadOnly == true) ctx["read_only"] = true;
+            if (CompanyNumbers.Active != null) ctx["company_numbers"] = CompanyNumbers.Active.Name; // I1: the standard whose numbers the tools use
             // service plan: the assistant loads only the tools of the plan (the dispatcher refuses the others anyway)
             // F1: on a Full machine the work mode of the palette narrows the plan of this turn (2D / 3D tools only);
             // it is taken here, once per message, so a switch during a running turn applies from the next message
@@ -921,6 +936,7 @@ namespace ClaudeCAD.Plugin
             if (notes != null) ctx["notes"] = notes;
             if (!_settings.VisualCheck) ctx["visual_check"] = false;
             if (!_settings.PlanFirst) ctx["plan_first"] = false;
+            if (!_settings.ParamPlan) ctx["param_plan"] = false; // nâng cấp đợt I3
             if (!_settings.Suggestions) ctx["suggestions"] = false;
             Dictionary<string, object> manual = null;
             string manualShort = null;
@@ -940,6 +956,10 @@ namespace ClaudeCAD.Plugin
             var entry = new ChatEntry { Role = "user", Text = m.Text, SelectionCount = selCount, ImageCount = m.Images.Count, Layers = m.Layers.ToList() };
             _lastPayload = payload;
             _lastUserEntry = entry;
+            // Test & sửa I1: a "from_user" number must quote what the user typed (not the plugin's own "[Bảng duyệt số: …]" lines)
+            if (!(m.Text ?? "").TrimStart().StartsWith("[", StringComparison.Ordinal)) CompanyNumbers.NoteUserMessage(m.Text);
+            CompanyNumbers.NotePictures(m.Images.Count); // KTI-11
+            if (!(m.Text ?? "").TrimStart().StartsWith("[", StringComparison.Ordinal)) ParamPlan.NoteText(m.Text); // KTI-28: the card shows the words around the number
             _settings.AddHistory(m.Text);
             _settings.Save();
             if (selCount > 0) { _selection = null; Ui.SetSelectionChip(null, false); }
@@ -1087,6 +1107,10 @@ namespace ClaudeCAD.Plugin
             _lastPayload = null; // "Thử lại" must not resend the old request into the new chat
             _lastUserEntry = null;
             _activationCardShown = false;
+            ParamPlan.ForgetPlan(KeyFor(_transcriptDoc)); // nâng cấp đợt I3 / Test & sửa I3: a new chat has no parameter plan
+            CompanyNumbers.ForgetUserMessages();
+            ParamPlan.ForgetTexts(); // KTI-28
+            ForgetPlanCards(); // KTI-36
             try { History.Reset(_transcriptDoc, KeyFor(_transcriptDoc), DrawingPathOf(_transcriptDoc)); }
             catch (Exception ex) { Logger.Warn("snapshot reset failed: " + ex.Message); }
             if (_transcript != null)
@@ -1209,6 +1233,7 @@ namespace ClaudeCAD.Plugin
                 bool answering = _pendingConfirm.HasValue || _pendingPlan.HasValue;
                 if (_pendingConfirm.HasValue) { var c = _pendingConfirm.Value; _pendingConfirm = null; AnswerConfirm(c.id, c.yes); }
                 if (_pendingPlan.HasValue) { var pp = _pendingPlan.Value; _pendingPlan = null; AnswerPlan(pp.id, pp.kind); }
+                if (_pendingReviewText != null && !answering) { var rt = _pendingReviewText; _pendingReviewText = null; answering = true; MainThread.Post(() => Send(new ComposedMessage { Text = rt }, false)); }
                 if (_queued != null && !answering)
                 {
                     // Send it only after a clean turn that asked nothing: after an error, a usage limit or a
@@ -1789,25 +1814,150 @@ namespace ClaudeCAD.Plugin
         private List<string> _progressSteps;
         private bool _turnCancelled;
 
+        /// <summary>Nâng cấp đợt I3: plan cards that carry a parameter table ("Sửa" then asks for the numbers to change).</summary>
+        private readonly HashSet<string> _paramPlans = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>The newest plan card of this palette: an older card's "Làm" does nothing (nghi vấn 3 of the check of đợt I).</summary>
+        private string _latestPlanId;
+
+        /// <summary>KTI-36: the cards' ids may start again (new chat, other drawing, restarted assistant): no old card keeps "has a table" or "newest".</summary>
+        private void ForgetPlanCards()
+        {
+            lock (_gate) { _paramPlans.Clear(); _latestPlanId = null; }
+        }
+
+        /// <summary>Nâng cấp đợt I3: the rows of a plan card's parameter table, each source checked by the plugin.</summary>
+        internal static List<ParamPlan.CardRow> PlanRows(Dictionary<string, object> msg, string plan = null)
+        {
+            var list = new List<ParamPlan.CardRow>();
+            if (!(msg.TryGetValue("parameters", out var pv) && pv is List<object> items)) return list;
+            foreach (var o in items.OfType<Dictionary<string, object>>())
+            {
+                string S(string k) => o.TryGetValue(k, out var v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : "";
+                int.TryParse(S("source_kind"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int kind);
+                var value = S("value");
+                if (S("unit").Length > 0 && value.Length > 0) value += " " + S("unit");
+                var row = ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish, plan);
+                // a plan of several tools (stair + railing + roof): one row per catalog number
+                if (row.Code.Length > 0 && list.Any(x => x.Code == row.Code)) continue;
+                list.Add(row);
+            }
+            return list;
+        }
+
         private void AnswerPlan(string id, string kind)
         {
             if (_busy) { _pendingPlan = (id, kind); return; } // the card arrived before the turn ended
             switch (kind)
             {
                 case "go":
-                    lock (_gate) _progressSteps = _planSteps.TryGetValue(id, out var approved) ? approved : null;
-                    MainThread.Post(() => Send(new ComposedMessage { Text = Tr("Làm theo kế hoạch.") }, false, null, "approved"));
-                    break;
+                    {
+                        bool stale, withNumbers;
+                        lock (_gate) { stale = _latestPlanId != null && id != _latestPlanId; withNumbers = _paramPlans.Contains(id); }
+                        if (stale) // nghi vấn 3: a newer plan card replaced this one
+                        {
+                            Ui.AddNote(Tr("Đã có kế hoạch mới hơn: bấm nút trên thẻ kế hoạch mới nhất."));
+                            break;
+                        }
+                        lock (_gate) _progressSteps = _planSteps.TryGetValue(id, out var approved) ? approved : null;
+                        // KTI-19: only a card with a parameter table approves the numbers
+                        var how = withNumbers ? ParamPlan.ApprovedNumbers : "approved";
+                        MainThread.Post(() => Send(new ComposedMessage { Text = Tr("Làm theo kế hoạch.") }, false, null, how));
+                        break;
+                    }
                 case "edit":
+                    bool numbers;
+                    lock (_gate) numbers = _paramPlans.Contains(id);
+                    if (numbers) // nâng cấp đợt I3
+                    {
+                        Ui.SetInputText(Tr("Sửa thông số: "));
+                        Ui.SetToolStatus(Tr("Gõ số cần đổi rồi gửi — Claude sửa bảng thông số và hỏi lại."));
+                        break;
+                    }
                     Ui.SetInputText(Tr("Sửa kế hoạch: "));
                     Ui.SetToolStatus(Tr("Gõ điều cần đổi trong kế hoạch rồi gửi — Claude lập lại kế hoạch."));
                     break;
                 default:
+                    ParamPlan.ForgetPlan(); // Test & sửa I3: a skipped plan is not compared with later calls
                     Ui.AddNote(Tr("Đã bỏ kế hoạch — Claude không làm gì thêm."));
                     _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Người dùng bỏ kế hoạch.") });
                     SaveTranscript();
                     break;
             }
+        }
+
+        // ================================================================= nâng cấp đợt I1: company numbers
+
+        private string _pendingReviewText;
+
+        private bool ShowNumberReview(CompanyNumbers.Draft d)
+        {
+            _turnAsked = true;
+            Ui.AddNumberReviewCard(d);
+            _trayAttention = Tr("có bảng số chờ cậu duyệt");
+            Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Bảng duyệt số cho bộ chuẩn \"{0}\": {1} dòng", d.Standard, d.Rows.Count) }));
+            return true;
+        }
+
+        /// <summary>"Lưu" (decisions) or "Bỏ" (null) on the review card: the numbers are saved here, in the plugin, never by Claude.</summary>
+        private void AnswerNumberReview(string id, List<CompanyNumbers.Decision> decisions, bool use)
+        {
+            var d = CompanyNumbers.FindDraft(id);
+            string text;
+            if (decisions == null)
+            {
+                CompanyNumbers.ForgetDraft(id);
+                Ui.AddNote(Tr("Đã bỏ bảng số: không số nào được lưu."));
+                text = Tr("[Bảng duyệt số: người dùng bấm Bỏ, không lưu số nào.]");
+            }
+            else if (d == null)
+            {
+                Ui.AddNote(Tr("Bảng số này đã cũ (AutoCAD đã mở lại hoặc quá 24 giờ): nhờ Claude đọc lại tài liệu."), true);
+                return;
+            }
+            else
+            {
+                try
+                {
+                    var refused = new List<string>(); // Test & sửa I1: numbers beyond the plugin's hard limits are not saved
+                    var (s, saved) = CompanyNumbers.Save(Drawing.DrawingService.CompanyRoot, d, decisions, use, DateTime.Now, refused);
+                    var inUse = CompanyNumbers.Active != null && CompanyStandardLogic.SameName(CompanyNumbers.Active.Name, s.Name);
+                    Ui.AddNote(Tr("Đã lưu {0} số vào bộ chuẩn \"{1}\".", saved, s.Name) + (inUse ? Tr(" Các lệnh đang dùng bộ này.") : ""));
+                    if (refused.Count > 0) Ui.AddNote(Tr("Không lưu (vượt giới hạn plugin): {0}", string.Join("; ", refused)), true);
+                    text = Tr("[Bảng duyệt số: người dùng bấm Lưu: {0} số vào bộ chuẩn \"{1}\"{2}.]", saved, s.Name, inUse ? Tr(", đang dùng bộ này") : Tr(", chưa chọn dùng")) +
+                        (refused.Count > 0 ? " [Not saved, beyond the plugin's hard limits: " + string.Join("; ", refused) + "]" : "");
+                }
+                catch (ToolException ex)
+                {
+                    Ui.AddNote(Tr("Chưa lưu được bảng số: {0}", ex.Message), true);
+                    text = Tr("[Bảng duyệt số: chưa lưu được: {0}]", ex.Message); // KTI-39: Claude is told too
+                }
+            }
+            _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = text });
+            SaveTranscript();
+            if (_busy) { _pendingReviewText = text; return; } // told to Claude when the turn ends
+            Send(new ComposedMessage { Text = text }, false);
+        }
+
+        /// <summary>Sửa KTI phần I1 (KTI-27): Claude changed the standard in use: a line the user sees in the chat and its history.</summary>
+        private void NoteChosenByChat(string name)
+        {
+            var text = name == null ? Tr("Claude đã quay về số mặc định của plugin.") : Tr("Claude đã chuyển sang bộ chuẩn \"{0}\": các lệnh dùng số của bộ này.", name);
+            Ui.Enqueue(() =>
+            {
+                Ui.AddNote(text);
+                _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = text });
+            });
+        }
+
+        private void ChooseCompanyStandard(string name)
+        {
+            try
+            {
+                var s = CompanyNumbers.Choose(Drawing.DrawingService.CompanyRoot, name);
+                Ui.SetToolStatus(s == null ? Tr("Các lệnh dùng số mặc định của plugin.") : Tr("Các lệnh dùng số của bộ chuẩn \"{0}\".", s.Name));
+            }
+            catch (ToolException ex) { Ui.AddNote(ex.Message, true); }
         }
 
         // ================================================================= v0.9.1: sign-in and first start
@@ -2611,6 +2761,7 @@ namespace ClaudeCAD.Plugin
                         if (!string.IsNullOrEmpty(info)) _readyInfo = info;
                         Ui.SetConnection(Tr("Đã kết nối") + (string.IsNullOrEmpty(info) ? "" : " · " + Tr(info)), true); // KTP-06: "sidecar sẵn sàng" is sent before the assistant knows the language
                         SchedulePrewarm(); // F4: the assistant (re)started: have Claude ready for the first message
+                        ForgetPlanCards(); // KTI-36: a restarted assistant counts its card ids from 1 again
                         break;
                     }
                 case "skills_reloaded":
@@ -2645,11 +2796,20 @@ namespace ClaudeCAD.Plugin
                         string id = msg.TryGetValue("id", out var iv) ? iv as string : "";
                         string summary = msg.TryGetValue("summary", out var sv) ? sv as string : "";
                         var steps = msg.TryGetValue("steps", out var stv) && stv is List<object> sl ? sl.OfType<string>().ToList() : new List<string>();
+                        // nâng cấp đợt I3: the parameter table; the plugin fills the source of each catalog number (ParamPlan.Resolve)
+                        var rows = PlanRows(msg, WorkModeLogic.EffectivePlan(Activation.Plan, _turnWorkMode)); // Test & sửa I3: only this plan's numbers
+                        var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
-                        lock (_gate) _planSteps[id] = steps;
-                        Ui.AddPlanCard(id, summary, steps);
+                        lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); else _paramPlans.Remove(id); } // KTI-36: a card without a table never keeps an old card's mark
+                        if (rows.Count > 0) ParamPlan.NotePlan(rows); // the tools' results compare their numbers with it
+                        else ParamPlan.ForgetPlan(); // KTI-19: a card without a table replaces the older table
+                        lock (_gate) _latestPlanId = id; // nghi vấn 3: only the newest card's buttons count
+                        // the step plan off (⚙ "Kế hoạch trước việc lớn") and the parameter plan on: the card has only the table and its two buttons
+                        Ui.AddPlanCard(id, summary, rows.Count > 0 && !_settings.PlanFirst ? new List<string>() : steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
-                        Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") }));
+                        var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}" + (r.Note.Length > 0 ? " (" + Tr("ghi chú của Claude: ") + r.Note + ")" : "")).ToList();
+                        if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
+                        Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") + (table.Count > 0 ? "\n" + Tr("Thông số") + ":\n" + string.Join("\n", table) : "") }));
                         break;
                     }
                 case "progress":

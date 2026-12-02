@@ -18,7 +18,7 @@ export function structureTools(b: ToolBridge): AnyTool[] {
     cadTool(b, 'build_footing',
       'Pad (móng đơn) or strip (móng băng) footings in 3D with lean concrete under them (100 thick, 100 wider each side) on S-FOOT-3D / S-LEAN-3D. ' +
         'Sizes the user does not give are samples (pad 1200 × 1200, base 350; strip 1000 wide, 300 high, rib 300 × 600): say "cỡ mẫu, kỹ sư quyết". ' +
-        'A drawing aid, no structural design; volume_schedule gives the concrete.',
+        'A drawing aid, no structural design; volume_schedule gives the concrete. Defaults quoted here are the plugin\'s: when a company standard is in use (company_numbers) its numbers apply and the result names them: quote those.',
       {
         kind: z.enum(['pad', 'strip']),
         positions: z.array(xy).min(1).max(500).optional().describe('pad: the centres.'),
@@ -37,7 +37,7 @@ export function structureTools(b: ToolBridge): AnyTool[] {
       'Draw the reinforcement of a beam (elevation + section), a column section or a slab panel in 2D, with a mark bubble per bar kind for rebar_schedule. ' +
         'The main bars must come from the user ("dầm 2Ø18 dưới, 2Ø16 trên", "cột 8Ø20"): never choose them. Samples when not given: stirrups Ø6 a150 near the supports / a200 in the middle, ' +
         'column ties Ø6 a200, slab Ø8 a200. Cover: slab 20, beam 25, column 25 mm; anchorage 30d, lap 40d (column 35d); plain bars (≤ Ø10, CB240-T) get 180° hooks, ribbed CB400-V beam bars an L bend of 10d at each anchored end; ' +
-        'scales 1:20 sections / 1:50 elevation and slab. These are defaults: the engineer checks them against the TCVN in force. A drawing aid, no structural design.',
+        'scales 1:20 sections / 1:50 elevation and slab. These are defaults: the engineer checks them against the TCVN in force. A drawing aid, no structural design. Defaults quoted here are the plugin\'s: when a company standard is in use (company_numbers) its numbers apply and the result names them: quote those.',
       {
         element: z.enum(['beam', 'column', 'slab']),
         position: xy.describe('Lower left corner (mm, current UCS).'),

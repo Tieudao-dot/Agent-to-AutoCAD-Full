@@ -7,7 +7,7 @@ using Xunit;
 namespace ClaudeCAD.Core.Tests
 {
     /// <summary>
-    /// BẢN THỬ NỘI BỘ (branch full/ban-thu-noi-bo only, decided 13/11/2026): the expiry date logic, the name people see,
+    /// BẢN THỬ NỘI BỘ (branch full/ban-thu-noi-bo only, decided 13/11/2026): no expiry date (bản 8), the name people see,
     /// and the source checks that keep this build from calling an activation service, updating or being published.
     /// These tests compile Core without BAN_THU_NOI_BO (like the integration branch); the plugin build defines it.
     /// </summary>
@@ -17,66 +17,52 @@ namespace ClaudeCAD.Core.Tests
         private static string Src(params string[] parts) => File.ReadAllText(Path.Combine(new[] { Root }.Concat(parts).ToArray()));
         private static string Plugin(params string[] parts) => Src(new[] { "plugin", "ClaudeCAD.Plugin" }.Concat(parts).ToArray());
 
-        private static DateTime Utc(int y, int mo, int d, int h = 0, int mi = 0, int s = 0) => new DateTime(y, mo, d, h, mi, s, DateTimeKind.Utc);
-
         [Fact]
         public void Label_and_messages_read_as_decided()
         {
-            Assert.Equal("Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 7 (hết hạn 10/12/2026)", InternalBuild.Label);
-            Assert.Equal("Bản thử nội bộ đã hết hạn ngày 10/12/2026. Cài bản chính thức để dùng tiếp.", InternalBuild.ExpiredMessage);
+            Assert.Equal("Agent to AutoCAD Full: BẢN THỬ NỘI BỘ nâng cấp 8", InternalBuild.Label);
             Assert.StartsWith("Agent to AutoCAD Full", InternalBuild.Label);
+            Assert.Contains("BẢN THỬ NỘI BỘ", InternalBuild.Label);
         }
 
         [Fact]
-        public void Expires_at_midnight_on_11_12_2026_Vietnam_time()
+        public void Has_no_expiry_date_from_ban_8()
         {
-            Assert.Equal(Utc(2026, 12, 10, 17), InternalBuild.ExpiresUtc);
-            Assert.False(InternalBuild.IsExpired(Utc(2026, 11, 13, 3), null));
-            Assert.False(InternalBuild.IsExpired(Utc(2026, 12, 10, 16, 59, 59), null)); // 23:59:59 on 10/12 in Vietnam
-            Assert.True(InternalBuild.IsExpired(Utc(2026, 12, 10, 17), null));           // 00:00 on 11/12 in Vietnam
-            Assert.True(InternalBuild.IsExpired(Utc(2027, 1, 1), null));
+            // owner, 02/12/2026: "tạm thời để hạn vĩnh viễn" — no date anywhere in the name or the status line
+            Assert.DoesNotContain("hết hạn", InternalBuild.Label);
+            Assert.DoesNotContain("2026", InternalBuild.Label);
+            Assert.Contains("không có hạn dùng", InternalBuild.StatusText);
+            Assert.Contains("gói Full", InternalBuild.StatusText);
+            Assert.Contains("no expiry date", InternalBuild.StatusTextEn);
+            Assert.Contains("Full plan", InternalBuild.StatusTextEn);
+            // the expiry members are gone, not just unused
+            var t = typeof(InternalBuild);
+            foreach (var name in new[] { "IsExpired", "DaysLeft", "ExpiresUtc", "ExpiredMessage", "LastDayText", "EffectiveUtc" })
+                Assert.Empty(t.GetMember(name));
         }
 
         [Fact]
-        public void Local_and_unspecified_times_are_read_correctly()
+        public void Plugin_never_locks_on_a_date()
         {
-            var local = Utc(2026, 12, 10, 17).ToLocalTime();
-            Assert.True(InternalBuild.IsExpired(local, null));
-            Assert.False(InternalBuild.IsExpired(local.AddSeconds(-1), null));
-            Assert.True(InternalBuild.IsExpired(DateTime.SpecifyKind(Utc(2026, 12, 10, 17), DateTimeKind.Unspecified), null));
+            var act = Plugin("Sidecar", "Activation.cs").Replace("\r\n", "\n");
+            var internalPart = act.Substring(act.IndexOf("#if BAN_THU_NOI_BO", StringComparison.Ordinal));
+            Assert.DoesNotContain("InternalExpired", act);
+            Assert.DoesNotContain("IsExpired", act);
+            Assert.Contains("#if BAN_THU_NOI_BO\n                return true; // bản 8: no expiry date", act);
+            Assert.Contains("return L.IsEnglish ? InternalBuild.StatusTextEn : InternalBuild.StatusText;", act);
+            Assert.DoesNotContain("10/12/2026", Plugin("Core", "LangEn.cs"));
         }
 
         [Fact]
-        public void Setting_the_clock_back_does_not_bring_the_build_back()
+        public void Installer_says_no_expiry_date()
         {
-            // the machine already showed 12/12/2026: a clock set to 01/12 is a clock set back
-            Assert.True(LicenseLogic.ClockRolledBack(Utc(2026, 12, 1), Utc(2026, 12, 12)));
-            Assert.True(InternalBuild.IsExpired(Utc(2026, 12, 1), Utc(2026, 12, 12)));
-            // a few hours back across midnight (inside the day of slack): the later time still counts
-            Assert.True(InternalBuild.IsExpired(Utc(2026, 12, 10, 14), Utc(2026, 12, 10, 17, 30)));
-            // a seen time before the expiry with a right clock: still usable
-            Assert.False(InternalBuild.IsExpired(Utc(2026, 12, 5), Utc(2026, 12, 4)));
-            Assert.Equal(Utc(2026, 12, 12), InternalBuild.EffectiveUtc(Utc(2026, 12, 1), Utc(2026, 12, 12)));
-            Assert.Equal(Utc(2026, 12, 5), InternalBuild.EffectiveUtc(Utc(2026, 12, 5), Utc(2026, 12, 4)));
-        }
-
-        [Fact]
-        public void Days_left_count_today_in_Vietnam()
-        {
-            Assert.Equal(1, InternalBuild.DaysLeft(Utc(2026, 12, 10, 16), null));  // 23:00 on 10/12 VN: the last day
-            Assert.Equal(1, InternalBuild.DaysLeft(Utc(2026, 12, 9, 17), null));   // 00:00 on 10/12 VN
-            Assert.Equal(2, InternalBuild.DaysLeft(Utc(2026, 12, 9, 16), null));   // 23:00 on 09/12 VN
-            Assert.Equal(28, InternalBuild.DaysLeft(Utc(2026, 11, 13, 2), null));  // 13/11 → 10/12
-            Assert.Equal(0, InternalBuild.DaysLeft(Utc(2026, 12, 10, 17), null));
-            Assert.Equal(0, InternalBuild.DaysLeft(Utc(2026, 12, 1), Utc(2026, 12, 12)));
-        }
-
-        [Fact]
-        public void Status_text_tells_usable_from_expired()
-        {
-            Assert.Contains("còn 28 ngày", InternalBuild.StatusText(Utc(2026, 11, 13, 2), null));
-            Assert.Contains("gói Full", InternalBuild.StatusText(Utc(2026, 11, 13, 2), null));
-            Assert.Contains("đã hết hạn", InternalBuild.StatusText(Utc(2026, 12, 11), null));
+            var iss = Src("installer", "ClaudeCAD.iss");
+            Assert.DoesNotContain("10/12/2026", iss);
+            Assert.DoesNotContain("11/12/2026", iss);
+            Assert.Contains("vietnamese.WelcomeLabel2=ĐÂY LÀ BẢN THỬ NỘI BỘ (nâng cấp 8", iss);
+            Assert.Contains("- Không có hạn dùng.%n", iss);
+            Assert.Contains("- No expiry date.%n", iss);
+            Assert.Contains("vietnamese.BtnbMsg01=Bản thử nội bộ không cần kích hoạt và không có hạn dùng.", iss);
         }
 
         [Fact]
@@ -89,9 +75,6 @@ namespace ClaudeCAD.Core.Tests
             Assert.Contains("#if BAN_THU_NOI_BO\n        public static string Plan => PlanLogic.PlanFull;", act);
             Assert.Contains("public static string ServiceUrl => null;", act);
             Assert.Contains("public static bool IsActivated => true;", act);
-            Assert.Contains("return !InternalExpired;", act);
-            Assert.Contains("return L.Tr(InternalBuild.ExpiredMessage);", act);
-            Assert.Contains("var expired = InternalBuild.IsExpired(now, seen);", act);
             // the internal path of Activation reads no environment variable (CLAUDECAD_ACTIVATION_URL is never used)
             var internalPart = act.Substring(act.IndexOf("#if BAN_THU_NOI_BO", StringComparison.Ordinal));
             internalPart = internalPart.Substring(0, internalPart.IndexOf("#else", StringComparison.Ordinal));

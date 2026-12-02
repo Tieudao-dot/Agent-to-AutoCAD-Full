@@ -122,7 +122,7 @@ namespace ClaudeCAD.Plugin.UI
         private List<SkillInfo> _skills = new List<SkillInfo>();
         private HashSet<string> _chatSkills = new HashSet<string>(StringComparer.Ordinal);
         private ComboBox _model, _effort, _theme, _language;
-        private CheckBox _notify, _visualCheck, _planFirst, _suggestCheck, _hotkey, _versionsCheck, _sideSnapshot;
+        private CheckBox _notify, _visualCheck, _planFirst, _paramPlan, _suggestCheck, _hotkey, _versionsCheck, _sideSnapshot;
         private CheckBox _deferTools; // nâng cấp đợt F5
         private Button _versionsBtn;
         private Popup _versionsPopup;
@@ -235,7 +235,7 @@ namespace ClaudeCAD.Plugin.UI
             _settingsBtn.Click += (s, e) =>
             {
                 _settingsPopup.IsOpen = !_settingsPopup.IsOpen;
-                if (_settingsPopup.IsOpen) SettingsOpened?.Invoke(); // refresh the account line
+                if (_settingsPopup.IsOpen) { SettingsOpened?.Invoke(); RefreshCompanyList(); } // refresh the account line; I1: the standards
             };
             _export.Click += (s, e) => ExportRequested?.Invoke();
             _new.Click += (s, e) => NewChatRequested?.Invoke();
@@ -890,8 +890,10 @@ namespace ClaudeCAD.Plugin.UI
             Row(work, Tr("Mức suy nghĩ"), _effort, Tr("Càng cao Claude càng cân nhắc kỹ nhưng chậm và tốn token hơn"));
             _visualCheck = CheckRow(work, Tr("Tự kiểm tra bằng ảnh"), Tr("Claude chụp vùng vừa vẽ (capture_view) để tự soát lỗi; tốn thêm ít token cho mỗi ảnh"));
             _planFirst = CheckRow(work, Tr("Kế hoạch trước việc lớn"), Tr("Thẻ kế hoạch có nút Làm / Sửa kế hoạch trước khi Claude vẽ việc nhiều bước"));
+            _paramPlan = CheckRow(work, Tr("Luôn hỏi kế hoạch thông số"), Tr("Trước khi vẽ bằng số mặc định, Claude đưa bảng số + nguồn (tài liệu, bộ chuẩn, mặc định) để cậu duyệt. Tắt thì Claude vẫn ghi số và nguồn trong câu trả lời; xóa / sửa nhiều vẫn hỏi")); // nâng cấp đợt I3
             _suggestCheck = CheckRow(work, Tr("Gợi ý bước tiếp theo"), Tr("2–3 nút gợi ý dưới câu trả lời; bấm là gửi"));
             _deferTools = CheckRow(work, Tr(F5Numbers.DeferToolsLabel), Tr(F5Numbers.DeferToolsTip)); // nâng cấp đợt F5
+            AddCompanyRow(work, Row); // nâng cấp đợt I1: the company standard the numbers come from
             p.Children.Add(new Category(Tr("CÁCH CLAUDE LÀM VIỆC"), work).Root);
 
             // ---- An toàn bản vẽ
@@ -1081,6 +1083,7 @@ namespace ClaudeCAD.Plugin.UI
                 _visualCheck.IsChecked = s.VisualCheck;
                 _deferTools.IsChecked = s.DeferTools;
                 _planFirst.IsChecked = s.PlanFirst;
+                _paramPlan.IsChecked = s.ParamPlan;
                 _suggestCheck.IsChecked = s.Suggestions;
                 _hotkey.IsChecked = s.Hotkey;
                 _versionsCheck.IsChecked = s.Versions;
@@ -1106,6 +1109,7 @@ namespace ClaudeCAD.Plugin.UI
             _settings.VisualCheck = _visualCheck.IsChecked == true;
             _settings.DeferTools = _deferTools.IsChecked == true;
             _settings.PlanFirst = _planFirst.IsChecked == true;
+            _settings.ParamPlan = _paramPlan.IsChecked == true;
             _settings.Suggestions = _suggestCheck.IsChecked == true;
             _settings.Hotkey = _hotkey.IsChecked == true;
             _settings.Versions = _versionsCheck.IsChecked == true;
@@ -3389,7 +3393,10 @@ namespace ClaudeCAD.Plugin.UI
         });
 
         /// <summary>Plan card ("Làm" / "Sửa kế hoạch" / "Bỏ") before a big multi-step task.</summary>
-        public void AddPlanCard(string id, string summary, List<string> steps) => Ui(() =>
+        public void AddPlanCard(string id, string summary, List<string> steps) => AddPlanCard(id, summary, steps, null, null);
+
+        /// <summary>Nâng cấp đợt I3: the plan card with a parameter table (number, value, source) and "Làm theo kế hoạch" / "Sửa" / "Bỏ".</summary>
+        public void AddPlanCard(string id, string summary, List<string> steps, List<ParamPlan.CardRow> rows, string hiddenLine) => Ui(() =>
         {
             ExpandForDecision();
             var stack = new StackPanel();
@@ -3403,9 +3410,11 @@ namespace ClaudeCAD.Plugin.UI
                 Theme.Ref(st, TextBlock.ForegroundProperty, Theme.Fg);
                 stack.Children.Add(st);
             }
+            bool numbers = rows != null && rows.Count > 0;
+            if (numbers) stack.Children.Add(ParamTable(rows, hiddenLine));
             var row = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 6, 0, 0) };
-            var go = new Button { Content = Tr("Làm"), Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.SemiBold, ToolTip = Tr("Claude thực hiện đúng kế hoạch này") };
-            var edit = new Button { Content = Tr("Sửa kế hoạch"), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), ToolTip = Tr("Gõ điều cần đổi, Claude lập lại kế hoạch") };
+            var go = new Button { Content = numbers ? Tr("Làm theo kế hoạch") : Tr("Làm"), Padding = new Thickness(14, 2, 14, 2), Margin = new Thickness(0, 0, 6, 0), FontWeight = FontWeights.SemiBold, ToolTip = Tr("Claude thực hiện đúng kế hoạch này") };
+            var edit = new Button { Content = numbers ? Tr("Sửa") : Tr("Sửa kế hoạch"), Padding = new Thickness(10, 2, 10, 2), Margin = new Thickness(0, 0, 6, 0), ToolTip = numbers ? Tr("Gõ số cần đổi, Claude sửa bảng và hỏi lại") : Tr("Gõ điều cần đổi, Claude lập lại kế hoạch") };
             var drop = new Button { Content = Tr("Bỏ"), Padding = new Thickness(10, 2, 10, 2), ToolTip = Tr("Không làm") };
             var answer = MutedText("");
             void Done(string kind, string label)
@@ -3425,11 +3434,58 @@ namespace ClaudeCAD.Plugin.UI
             _openConfirmButtons.Add(drop);
             row.Children.Add(go);
             row.Children.Add(edit);
-            row.Children.Add(drop);
+            row.Children.Add(drop); // KTI-31: three buttons on a parameter plan too (Làm theo kế hoạch / Sửa / Bỏ)
             row.Children.Add(answer);
             stack.Children.Add(row);
             PlaceCard(Card(stack, "plan"));
         });
+
+        /// <summary>Nâng cấp đợt I3: the parameter table of a plan card (number, value, source; at most ParamPlan.MaxRows rows).</summary>
+        private UIElement ParamTable(List<ParamPlan.CardRow> rows, string hiddenLine)
+        {
+            var g = new Grid { Margin = new Thickness(8, 6, 0, 0) };
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(2, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(3, GridUnitType.Star) });
+            void Cell(int r, int c, string text, bool head, bool warn = false)
+            {
+                var t = new TextBlock { Text = text, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 1, 8, 1), FontWeight = head ? FontWeights.SemiBold : FontWeights.Normal };
+                // KTI-03: a number Claude chose itself (no source) stands out
+                Theme.Ref(t, TextBlock.ForegroundProperty, head ? Theme.Fg : warn ? Theme.WarnFg : (c == 2 ? Theme.MutedFg : Theme.Fg));
+                Grid.SetRow(t, r);
+                Grid.SetColumn(t, c);
+                g.Children.Add(t);
+            }
+            g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+            Cell(0, 0, Tr("Số"), true);
+            Cell(0, 1, Tr("Giá trị"), true);
+            Cell(0, 2, Tr("Nguồn"), true);
+            int i = 0;
+            foreach (var r in rows)
+            {
+                g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                Cell(++i, 0, r.Name, false);
+                Cell(i, 1, r.Value, false);
+                Cell(i, 2, r.Source, false, r.Kind == ParamPlan.Claude); // Sửa KTI (I3): the label of the kind is the start of the source, made by the plugin
+                if (!string.IsNullOrEmpty(r.Note))
+                {
+                    // Claude's own words: apart from the source, marked as such
+                    g.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+                    var n = new TextBlock { Text = Tr("ghi chú của Claude: ") + r.Note, TextWrapping = TextWrapping.Wrap, FontStyle = FontStyles.Italic, Margin = new Thickness(0, 0, 8, 2) };
+                    Theme.Ref(n, TextBlock.ForegroundProperty, Theme.MutedFg);
+                    Grid.SetRow(n, ++i);
+                    Grid.SetColumn(n, 2);
+                    g.Children.Add(n);
+                }
+            }
+            var box = new StackPanel();
+            var title = new TextBlock { Text = Tr("Thông số"), FontWeight = FontWeights.SemiBold, Margin = new Thickness(0, 6, 0, 0) };
+            Theme.Ref(title, TextBlock.ForegroundProperty, Theme.Fg);
+            box.Children.Add(title);
+            box.Children.Add(g);
+            if (!string.IsNullOrEmpty(hiddenLine)) box.Children.Add(MutedText(hiddenLine));
+            return box;
+        }
 
         // ================================================================= one assistant turn
 

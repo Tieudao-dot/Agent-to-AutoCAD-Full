@@ -1575,6 +1575,29 @@ namespace ClaudeCAD.Plugin
                     : new SelfTestRules.Verdict(false, string.Join("; ", errs));
             });
 
+            // Nâng cấp đợt I1: the company numbers: with no standard the tools keep the approved defaults; a standard used for one
+            // call changes them and the source says where the number came from (nothing is written on this computer)
+            Check("Nâng cấp đợt I1: bộ chuẩn công ty học số từ tài liệu", () =>
+            {
+                var errs = new List<string>();
+                using (CompanyNumbers.Use(null))
+                {
+                    if (H8Numbers.CoverBeam != 25 || H7Numbers.DrainSlopePercent != 2 || H6Numbers.StakeDetailM != 20) errs.Add("số mặc định đổi khi chưa chọn bộ chuẩn");
+                    var s = new CompanyStandard { Name = "Tự kiểm tra" };
+                    s.Numbers["s.cover_beam"] = new NumberValue { Value = 30, File = "quy-dinh.pdf", Page = "tr. 4", Quote = "lớp bảo vệ dầm 30 mm" };
+                    using (CompanyNumbers.Use(s))
+                    {
+                        if (H8Numbers.CoverBeam != 30) errs.Add("lệnh không đọc số của bộ chuẩn đang dùng");
+                        if (CompanyNumbers.Source("s.cover_beam").Page != "tr. 4") errs.Add("thiếu nguồn của số");
+                    }
+                    if (H8Numbers.CoverBeam != 25) errs.Add("không trả về số mặc định sau khi bỏ bộ chuẩn");
+                }
+                var catalog = NumberCatalog.ForPlan(Sidecar.Activation.Plan).Count;
+                return errs.Count == 0
+                    ? new SelfTestRules.Verdict(true, $"{catalog} mục số cho gói của máy; đang dùng: {CompanyNumbers.Active?.Name ?? "mặc định plugin"}")
+                    : new SelfTestRules.Verdict(false, string.Join("; ", errs));
+            });
+
             string versionFile = Path.Combine(dir, "version-copy.dwg");
             Do("Bản sao phiên bản (Wblock + SaveAs)", () =>
             {
