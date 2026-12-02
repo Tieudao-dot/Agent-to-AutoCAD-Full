@@ -18,7 +18,7 @@ namespace ClaudeCAD.Core.Tests
         {
             var doc = Src("docs", "dot-i-cho-duyet.md");
             // every catalog item has its row, with the default, the range and the hard limits the plugin uses
-            Assert.Equal(97, NumberCatalog.Items.Count);
+            Assert.Equal(98, NumberCatalog.Items.Count); // KTJ-12: + arch.storey_height
             foreach (var i in NumberCatalog.Items)
             {
                 var row = doc.Split('\n').FirstOrDefault(l => l.Contains("| `" + i.Code + "` |"));

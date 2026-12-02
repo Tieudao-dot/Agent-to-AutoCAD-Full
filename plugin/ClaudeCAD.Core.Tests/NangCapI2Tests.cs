@@ -22,6 +22,8 @@ namespace ClaudeCAD.Core.Tests
         {
             ("arch.wall_height", 3300, FloorPlanLogic.DefaultWallHeight),
             ("arch.slab_thickness", 120, FloorPlanLogic.DefaultSlabThickness), // nâng cấp đợt I4 (E): was 150
+            // KTJ-12: the floor-to-floor height with storey_height left out is wall + slab (the tool computes it; the item is its own number)
+            ("arch.storey_height", 3420, FloorPlanLogic.DefaultWallHeight + FloorPlanLogic.DefaultSlabThickness),
             ("arch.wall_min_thickness", 50, FloorPlanLogic.DefaultMinThickness),
             ("arch.wall_max_thickness", 600, FloorPlanLogic.DefaultMaxThickness),
             ("arch.door_height", 2200, FloorPlanLogic.DefaultDoorHeight),
@@ -165,7 +167,7 @@ namespace ClaudeCAD.Core.Tests
             Assert.True(list.IsReadOnly);
             Assert.Throws<NotSupportedException>(() => list[0] = list[1]);
             Assert.Throws<NotSupportedException>(() => list.Clear());
-            Assert.Equal(41, ArchNumbers.Items.Count); // nâng cấp đợt I3: + arch.trace_wall_thickness
+            Assert.Equal(42, ArchNumbers.Items.Count); // nâng cấp đợt I3: + arch.trace_wall_thickness; KTJ-12: + arch.storey_height
         }
 
         [Fact]

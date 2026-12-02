@@ -1034,6 +1034,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Dầm"] = "Beams",
             ["bậc"] = "risers",
             ["Chiều cao tường một tầng"] = "Wall height of a storey",
+            ["Chiều cao tầng (sàn tới sàn)"] = "Storey height (floor to floor)",
             ["Chiều dày sàn"] = "Slab thickness",
             ["Tường mỏng nhất nhận ra trên mặt bằng"] = "Thinnest wall read in a plan",
             ["Tường dày nhất nhận ra trên mặt bằng"] = "Thickest wall read in a plan",

@@ -109,17 +109,13 @@ namespace ClaudeCAD.Plugin.Core
         public static bool HasApprovedPlan => ApprovedState() != null;
 
         /// <summary>
-        /// Gộp I4 + I5 (điểm người rà I4 để lại): build_3d_from_plan with storey_height and no wall_height builds walls of
-        /// storey − slab, so the card's wall height (arch.wall_height, also reached through storey_height) would not be used.
-        /// With an approved card that has the wall height, the tool takes it as wall_height (the card wins; storey_height
-        /// stays the floor-to-floor height, and the tool refuses when wall + slab is more than it). Null: nothing to add.
+        /// KTJ-12: the numbers of an approved card that cannot build together (wall + slab higher than the storey): the tool's refusal
+        /// says so, so Claude shows the card again for the user to fix one (Enforce keeps the card's numbers, so passing others loops).
         /// </summary>
-        public static double? CardWallHeight(IDictionary<string, object> call)
-        {
-            var st = ApprovedState();
-            if (st == null || call == null || !call.ContainsKey("storey_height") || call.ContainsKey("wall_height")) return null;
-            return st.Rows.TryGetValue("arch.wall_height", out var w) ? w.value : (double?)null;
-        }
+        public static string ContradictionHint(bool english) => HasApprovedPlan
+            ? (english ? " The approved plan card has these numbers: show the card again (propose_plan) so the user changes one of them; other numbers in the call are replaced by the card's."
+                       : " The approved plan card has these numbers: show the card again (propose_plan) so the user changes one of them; other numbers in the call are replaced by the card's.")
+            : "";
 
         /// <summary>The chat whose turn runs now (a card belongs to the chat it was shown in).</summary>
         public static string CurrentChat { get { lock (_lock) return _chat; } }
@@ -337,6 +333,12 @@ namespace ClaudeCAD.Plugin.Core
         /// <summary>KTJ-02: the user names this item before the number: every word of its name (but the filler words) is in the clause before it.</summary>
         public static bool NamedBefore(NumberItem item, string before)
         {
+            // KTJ-12: "mỗi tầng cao 3,3 m", "tầng cao 3300", "cao tầng 3,3m" name the storey height (without the word "chiều")
+            if (item.Code == "arch.storey_height")
+            {
+                var w = System.Text.RegularExpressions.Regex.Split((before ?? "").ToLowerInvariant(), @"[^\p{L}\d]+");
+                if (w.Contains("tầng") && w.Contains("cao") && !w.Contains("tường")) return true;
+            }
             var words = System.Text.RegularExpressions.Regex.Replace(item.NameVi ?? "", @"\([^)]*\)", " ").ToLowerInvariant()
                 .Split(new[] { ' ', ',', ':', '/', '-', '×', '·' }, StringSplitOptions.RemoveEmptyEntries)
                 .Where(w => w.Any(char.IsLetter) && !NameStopWords.Contains(w)).Distinct().ToList();

@@ -499,10 +499,13 @@ namespace ClaudeCAD.Plugin.Drawing
             // nâng cấp đợt A: several storeys at once ("dựng 3 tầng, mỗi tầng cao 3,3 m"), walls = storey − slab (L24)
             int storeyCount = p.Int("storeys", 1, 1, FloorPlanLogic.MaxStoreys);
             bool roof = p.Bool("roof_slab", false);
-            // the approved plan card's wall height wins when only storey_height is given (else walls = storey − slab)
-            double? cardWall = ParamPlan.CardWallHeight(p.Raw);
-            var levels = FloorPlanLogic.Storeys(storeyCount, p.NumOpt("storey_height"), p.NumOpt("wall_height") ?? cardWall,
-                slabMode == "none" ? 0 : Math.Max(0, slabMm), baseZmm, roof, tool);
+            List<FloorPlanLogic.Storey> levels;
+            try
+            {
+                levels = FloorPlanLogic.Storeys(storeyCount, p.NumOpt("storey_height"), p.NumOpt("wall_height"),
+                    slabMode == "none" ? 0 : Math.Max(0, slabMm), baseZmm, roof, tool);
+            }
+            catch (ToolException ex) when (ParamPlan.HasApprovedPlan) { throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false)); } // KTJ-12: never a loop
             var hmm = new FloorPlanLogic.Heights
             {
                 Wall = levels[0].WallHeight,
@@ -607,7 +610,7 @@ namespace ClaudeCAD.Plugin.Drawing
             // several storeys with walls of storey − slab but no slab outline: the storeys would stand slab_thickness apart
             string noSlab = FloorPlanLogic.StoreysWithoutSlab(levels.Count, slabMode, input.Slabs.Count, hmm.Slab, tool)
                 // one storey whose walls come from storey_height is the same question (KT2-21); wall_height given stays as before
-                ?? FloorPlanLogic.StoreyWithoutSlab(p.Has("storey_height") && !p.Has("wall_height") && cardWall == null, slabMode, input.Slabs.Count, hmm.Slab, tool);
+                ?? FloorPlanLogic.StoreyWithoutSlab(p.Has("storey_height") && !p.Has("wall_height"), slabMode, input.Slabs.Count, hmm.Slab, tool);
             if (noSlab != null)
             {
                 if (!dryRun) throw ToolException.Invalid(noSlab + " Nothing was built.");
@@ -629,12 +632,6 @@ namespace ClaudeCAD.Plugin.Drawing
                 colSizes.Add(((x.Value.MaxPoint.X - x.Value.MinPoint.X) * f, (x.Value.MaxPoint.Y - x.Value.MinPoint.Y) * f));
             }
             report["columns_count"] = input.Columns.Count;
-            if (cardWall.HasValue)
-            {
-                // KTJ-03: storey_height given without wall_height: the walls follow the approved card, and Claude is told so
-                report["wall_height_from_plan_card"] = Acad.R(cardWall.Value);
-                report["plan_numbers_applied"] = new List<string> { $"{NumberCatalog.Get("arch.wall_height").NameVi}: storey_height {Acad.R(p.Num("storey_height", 0))} mm − sàn → {CompanyNumbers.Show(cardWall.Value, "mm")} (thẻ kế hoạch)" };
-            }
             if (levels.Count > 1)
             {
                 report["storeys"] = storeyCount;

@@ -7,98 +7,138 @@ using Xunit;
 
 namespace ClaudeCAD.Core.Tests
 {
-    /// <summary>Gộp I4 + I5 (docs/ban-giao/test-tong-the-dot-i.md, mục "I4 + I5"): the point the I4 reviewer left, fixed at the merge.</summary>
-    [Collection("H6Numbers")] // the plan of the chat and the numbers in use are shared
+    /// <summary>
+    /// Gộp I4 + I5 / sửa KTJ-03 + KTJ-12 (docs/ban-giao/nang-cap-i-sua-ktj-a.md): the floor-to-floor height is its own number
+    /// (arch.storey_height); the card shows and enforces the number the call really uses, and never two numbers that cannot build.
+    /// </summary>
+    [Collection("H6Numbers")] // the plan of the chat, the user's messages and the numbers in use are shared
     public class NangCapIGopI4I5Tests : IDisposable
     {
         public void Dispose() { ParamPlan.ForgetPlan(); ParamPlan.ForgetTexts(); }
 
         private static Dictionary<string, object> Call(params (string k, object v)[] kv) => kv.ToDictionary(x => x.k, x => x.v);
 
-        private static ParamPlan.CardRow Row(string code, string value) =>
-            ParamPlan.Resolve(new ParamPlan.CardRow { Code = code, Name = code, Value = value, Kind = ParamPlan.PluginDefault, Source = "x" }, false);
-
         private static string Src(params string[] parts) =>
             File.ReadAllText(Path.GetFullPath(Path.Combine(new[] { AppContext.BaseDirectory, "..", "..", "..", "..", ".." }.Concat(parts).ToArray())));
 
+        private static List<ParamPlan.CardRow> Card(Dictionary<string, object> call) =>
+            ParamPlan.GateRows(new[] { ("build_3d_from_plan", (IDictionary<string, object>)call) }, PlanLogic.PlanFull, false);
+
         [Fact]
-        public void The_cards_wall_height_wins_when_Claude_gives_only_the_storey_height()
+        public void KTJ12_each_storey_3_3_m_is_the_users_storey_height_and_the_house_builds()
         {
             using (CompanyNumbers.Use(null))
             {
+                ParamPlan.ForgetTexts();
+                ParamPlan.NoteText("dựng 3D 2 tầng, mỗi tầng cao 3,3 m");
+                var call = Call(("storeys", 2.0), ("storey_height", 3300.0));
+                Assert.Contains("arch.storey_height", ParamPlan.UsedCodes("build_3d_from_plan", call));
+                Assert.DoesNotContain("arch.wall_height", ParamPlan.UsedCodes("build_3d_from_plan", call)); // walls = storey − slab
+                Assert.True(ParamPlan.UserGave(NumberCatalog.Get("arch.storey_height"), 3300.0));
+                Assert.False(ParamPlan.UserGave(NumberCatalog.Get("arch.wall_height"), 3300.0)); // never the wall height
+                var rows = Card(call);
+                Assert.DoesNotContain(rows, r => r.Code == "arch.wall_height");
+                // approved: nothing forced against the user's number, the storeys build (walls 3300 − 120)
                 ParamPlan.OnUserMessage("A", false);
-                ParamPlan.NotePlan(new[] { Row("arch.wall_height", "3300 mm") });
-                // the user changes it on the card to 3000
-                var c = ParamPlan.CheckValue("arch.wall_height", "3000", false);
-                ParamPlan.ApplyEdits(new[] { new ParamPlan.CardEdit { Code = "arch.wall_height", Name = "Chiều cao tường", Text = "3000", Number = c.Number, Changed = true } });
-                // not approved yet: nothing taken from the card
-                Assert.Null(ParamPlan.CardWallHeight(Call(("storey_height", 3600.0))));
-                ParamPlan.OnUserMessage("A", true); // "Làm theo kế hoạch"
-                Assert.Equal(3000.0, ParamPlan.CardWallHeight(Call(("storey_height", 3600.0))));
-                // walls of the card's height, storeys 3600 apart (not walls of 3600 − slab)
-                var levels = FloorPlanLogic.Storeys(2, 3600, ParamPlan.CardWallHeight(Call(("storey_height", 3600.0))), 120, 0, false);
-                Assert.All(levels, l => Assert.Equal(3000, l.WallHeight));
-                Assert.Equal(3600, levels[1].BaseZ - levels[0].BaseZ);
-                // the card's wall + slab higher than the storey: refused, nothing built (Claude asks the user)
-                Assert.Throws<ToolException>(() => FloorPlanLogic.Storeys(1, 3000, ParamPlan.CardWallHeight(Call(("storey_height", 3000.0))), 120, 0, false));
-                // wall_height given: Enforce puts the card's number there (nothing added here); no storey_height: the overlay gives it
-                Assert.Null(ParamPlan.CardWallHeight(Call(("storey_height", 3600.0), ("wall_height", 2800.0))));
-                Assert.Null(ParamPlan.CardWallHeight(Call(("storeys", 2.0))));
+                ParamPlan.NotePlan(rows);
+                ParamPlan.OnUserMessage("A", true);
+                Assert.Empty(ParamPlan.Enforce("build_3d_from_plan", call, false).forced);
+                var levels = FloorPlanLogic.Storeys(2, 3300, null, 120, 0, false);
+                Assert.All(levels, l => Assert.Equal(3180, l.WallHeight));
             }
         }
 
         [Fact]
-        public void A_card_without_the_wall_height_changes_nothing()
+        public void KTJ12_the_other_ways_of_writing_it_name_the_storey_height()
         {
-            using (CompanyNumbers.Use(null))
+            var storey = NumberCatalog.Get("arch.storey_height");
+            foreach (var said in new[] { "tầng cao 3300", "cao tầng 3,3m", "nhà 3 tầng, mỗi tầng cao 3,3 m", "Tầng cao 3300 mm" })
             {
-                ParamPlan.OnUserMessage("A", false);
-                ParamPlan.NotePlan(new[] { Row("arch.stair_riser", "170 mm") });
-                ParamPlan.OnUserMessage("A", true);
-                Assert.Null(ParamPlan.CardWallHeight(Call(("storey_height", 3600.0))));
+                ParamPlan.ForgetTexts();
+                ParamPlan.NoteText(said);
+                Assert.True(ParamPlan.UserGave(storey, 3300.0), said);
             }
+            ParamPlan.ForgetTexts();
+            ParamPlan.NoteText("tường cao 3300"); // the wall, not the storey
+            Assert.False(ParamPlan.UserGave(storey, 3300.0));
+            ParamPlan.ForgetTexts();
+            ParamPlan.NoteText("nhà 3 tầng"); // a count, not a height
+            Assert.False(ParamPlan.UserGave(storey, 3.0));
         }
 
         [Fact]
-        public void Build_3d_from_plan_uses_it_and_says_so()
-        {
-            var t = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs");
-            Assert.Contains("double? cardWall = ParamPlan.CardWallHeight(p.Raw);", t);
-            Assert.Contains("p.NumOpt(\"wall_height\") ?? cardWall,", t);
-            Assert.Contains("p.Has(\"storey_height\") && !p.Has(\"wall_height\") && cardWall == null", t);
-            Assert.Contains("report[\"wall_height_from_plan_card\"]", t);
-        }
-
-        [Fact]
-        public void KTJ03_the_reported_case_storey_4000_without_wall_height_builds_the_cards_3300_walls()
+        public void KTJ03_the_storey_height_on_the_card_is_the_one_the_tool_runs()
         {
             using (CompanyNumbers.Use(null))
             {
-                ParamPlan.OnUserMessage("A", false);
-                // the card the plugin itself shows for a build_3d_from_plan call that gives no number (wall 3300, slab 120…)
-                ParamPlan.NotePlan(ParamPlan.GateRows(new[] { ("build_3d_from_plan", (IDictionary<string, object>)Call()) }, PlanLogic.PlanFull, false));
-                ParamPlan.OnUserMessage("A", true);
+                // Claude chose 4000 itself: the card shows the storey height (not the wall height); the user changes it to 3600
+                ParamPlan.ForgetTexts();
                 var call = Call(("storey_height", 4000.0));
-                var wall = ParamPlan.CardWallHeight(call);
-                Assert.Equal(NumberCatalog.Get("arch.wall_height").Default, wall);
-                var levels = FloorPlanLogic.Storeys(1, 4000, wall, 120, 0, false);
-                Assert.Equal(wall.Value, levels[0].WallHeight); // not 4000 − 120 = 3880
+                var rows = Card(call);
+                Assert.Contains(rows, r => r.Code == "arch.storey_height");
+                Assert.DoesNotContain(rows, r => r.Code == "arch.wall_height");
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(rows);
+                var c = ParamPlan.CheckValue("arch.storey_height", "3600", false);
+                ParamPlan.ApplyEdits(new[] { new ParamPlan.CardEdit { Code = "arch.storey_height", Name = "Chiều cao tầng", Text = "3600", Number = c.Number, Changed = true } });
+                ParamPlan.OnUserMessage("A", true);
+                var (run, forced) = ParamPlan.Enforce("build_3d_from_plan", call, false);
+                Assert.Equal(3600.0, Convert.ToDouble(run["storey_height"]));
+                Assert.Single(forced); // plan_numbers_applied tells Claude
+                Assert.All(FloorPlanLogic.Storeys(1, 3600, null, 120, 0, false), l => Assert.Equal(3480, l.WallHeight));
             }
-            // the result tells Claude (plan_numbers_applied), also next to numbers Enforce changed in the same call
-            Assert.Contains("report[\"plan_numbers_applied\"] = new List<string> {", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs"));
-            Assert.Contains("rd.TryGetValue(\"plan_numbers_applied\", out var own) && own is List<string> ol ? ol.Concat(forced).ToList() : forced", Src("plugin", "ClaudeCAD.Plugin", "Drawing", "ToolDispatcher.cs"));
         }
 
         [Fact]
-        public void KTJ03_no_other_catalog_number_is_reached_through_two_parameters_of_one_tool()
+        public void KTJ12_only_wall_height_shows_the_wall_and_both_show_both()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                ParamPlan.ForgetTexts();
+                var wallOnly = Card(Call(("wall_height", 3000.0)));
+                Assert.Contains(wallOnly, r => r.Code == "arch.wall_height");
+                Assert.DoesNotContain(wallOnly, r => r.Code == "arch.storey_height");
+                var none = Card(Call());
+                Assert.Contains(none, r => r.Code == "arch.wall_height"); // the tool's default wall height
+                Assert.DoesNotContain(none, r => r.Code == "arch.storey_height");
+                var both = Card(Call(("wall_height", 3000.0), ("storey_height", 3300.0)));
+                Assert.Contains(both, r => r.Code == "arch.wall_height");
+                Assert.Contains(both, r => r.Code == "arch.storey_height");
+            }
+        }
+
+        [Fact]
+        public void KTJ12_numbers_that_cannot_build_together_say_so_instead_of_looping()
+        {
+            using (CompanyNumbers.Use(null))
+            {
+                // wall 3300 + slab 120 > storey 3300: the tool refuses; with an approved card the refusal asks for the card again
+                Assert.Throws<ToolException>(() => FloorPlanLogic.Storeys(1, 3300, 3300, 120, 0, false));
+                ParamPlan.ForgetPlan();
+                Assert.Equal("", ParamPlan.ContradictionHint(false));
+                ParamPlan.OnUserMessage("A", false);
+                ParamPlan.NotePlan(Card(Call(("wall_height", 3300.0), ("storey_height", 3300.0))));
+                ParamPlan.OnUserMessage("A", true);
+                Assert.Contains("show the card again (propose_plan)", ParamPlan.ContradictionHint(false));
+            }
+            var t = Src("plugin", "ClaudeCAD.Plugin", "Drawing", "PlanTo3dTools.cs");
+            Assert.Contains("catch (ToolException ex) when (ParamPlan.HasApprovedPlan) { throw ToolException.Invalid(ex.Message + ParamPlan.ContradictionHint(false)); }", t);
+        }
+
+        [Fact]
+        public void KTJ12_no_catalog_number_is_reached_through_two_parameters_of_one_tool()
         {
             foreach (var i in NumberCatalog.Items)
             {
-                var tools = i.Params.Select(p => p.Split(':')[0]).ToList();
-                var twice = tools.GroupBy(t => t).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
-                if (i.Code == "arch.wall_height") Assert.Equal(new[] { "build_3d_from_plan" }, twice); // wall_height + storey_height: handled above
-                else Assert.True(twice.Count == 0, i.Code + " has two parameters in " + string.Join(", ", twice));
+                var twice = i.Params.Select(p => p.Split(':')[0]).GroupBy(x => x).Where(g => g.Count() > 1).Select(g => g.Key).ToList();
+                Assert.True(twice.Count == 0, i.Code + " has two parameters in " + string.Join(", ", twice));
             }
+            var storey = NumberCatalog.Get("arch.storey_height");
+            Assert.Equal(new[] { "build_3d_from_plan:storey_height" }, storey.Params);
+            Assert.Equal(new[] { "build_3d_from_plan:wall_height" }, NumberCatalog.Get("arch.wall_height").Params);
+            // its sensible range: wall + slab
+            var wall = NumberCatalog.Get("arch.wall_height"); var slab = NumberCatalog.Get("arch.slab_thickness");
+            Assert.Equal((wall.Default + slab.Default, wall.Min + slab.Min, wall.Max + slab.Max), (storey.Default, storey.Min, storey.Max));
         }
     }
 }

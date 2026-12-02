@@ -5,31 +5,33 @@
 
 ## Đang dở
 
-- Xong KTJ-03, KTJ-10; đã gộp KTJ-01 (`e64954c`). Chờ thread Test & sửa F1 (`full/nang-cap-i-sua-ktj-b`: KTJ-02, 04–07, 11) và
-  thread đợt F2 (`full/nang-cap-i-sua-ktj-c`: KTJ-08, 09) báo commit → gộp → CI (≤ 2 lượt) → báo luồng chính.
+- Xong KTJ-03 + KTJ-12, KTJ-10; đã gộp đủ ktj-b, ktj-c. Đang: CI trên commit sửa KTJ-12 (dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
 
 ## 1. Phần A
 
 | Mã | Mức | Cách sửa | Test |
 | --- | --- | --- | --- |
-| KTJ-03 | vừa | `build_3d_from_plan` có `storey_height` mà không có `wall_height`: lệnh dựng tường = tầng − sàn, bỏ qua chiều cao tường trên thẻ đã duyệt. Sửa ngoài `Enforce` (thread kia đang sửa): `ParamPlan.CardWallHeight` lấy `arch.wall_height` của thẻ đã duyệt làm `wall_height`; `storey_height` vẫn là sàn tới sàn; tường + sàn cao hơn tầng thì lệnh từ chối. Kết quả ghi `wall_height_from_plan_card` và một dòng trong `plan_numbers_applied` (dispatcher nối với các dòng `Enforce`, không ghi đè). Rà mọi mục: chỉ `arch.wall_height` đi qua hai tham số của một lệnh (có test giữ) | `NangCapIGopI4I5Tests` (5 test, gồm đúng ca của báo cáo: tầng 4000 → tường 3300, không phải 3880); `NangCapAKt2Tests.KT2_21` đổi theo dòng code mới |
+| KTJ-03 + KTJ-12 | vừa + **nặng** | KTJ-03: thẻ duyệt tường 3300, Claude gọi `build_3d_from_plan` với `storey_height: 4000` không có `wall_height` → tường 3880. Bản sửa đầu (`cb7a897`, lấy tường của thẻ) gây KTJ-12: khách nói "mỗi tầng cao 3,3 m" → thẻ hiện "Chiều cao tường = 3300" → tường 3300 + sàn 120 > tầng 3300 → lệnh kẹt. **Cách làm cuối:** chiều cao tầng (sàn tới sàn) là mục riêng `arch.storey_height` (mặc định 3420 = tường + sàn, khoảng 2800 – 4750 = khoảng tường + khoảng sàn, chờ duyệt). `arch.wall_height` chỉ còn `wall_height`. `UsedCodes` của `build_3d_from_plan`: có `storey_height` mà không có `wall_height` thì thẻ hiện / ép chiều cao tầng (tường = tầng − sàn), không hiện chiều cao tường; có cả hai thì hiện cả hai. Cách bắt số khách đưa nhận "mỗi tầng cao 3,3 m", "tầng cao 3300", "cao tầng 3,3m" cho chiều cao tầng (không cho tường). Số trên thẻ đã duyệt không dựng được cùng nhau: lệnh báo "show the card again (propose_plan)" để khách sửa trên thẻ, không ép vòng (`ParamPlan.ContradictionHint`). Bỏ `CardWallHeight`. Rà mọi mục: nay không mục nào đi qua hai tham số của một lệnh (test giữ) | `NangCapIGopI4I5Tests` (6 test: đúng ca KTJ-12, các cách viết, ca KTJ-03 sửa trên thẻ → ép 3600, chỉ tường / chỉ tầng / cả hai, mâu thuẫn không ép vòng, không mục hai tham số); `NangCapI2Tests` / `NangCapI3Tests` / `TongTheDotITests` thêm mục mới (41 → 42 kiến trúc, 97 → 98) |
 | KTJ-10 | nhẹ | `dot-i-cho-duyet.md`: dòng "Không chặn cứng" ghi đã thay ở I4; điểm 11 thêm câu KTJ-09 (file bị bấm Không thì các lệnh đọc file khác cũng từ chối). Checklist I4 C3 ghi "chưa sửa ô nào", thêm C3b (sửa ô rồi gõ "ok": không tính duyệt, KTJ-06); C5 ghi rõ thang 1 vế (KTJ-05). Cả `checklist-dot-i4.md` và khối I-4 của `checklist-tong-the.md` | `TongTheDotITests` (bảng chờ duyệt khớp code) |
 
-Trong `batch_execute`, dòng `plan_numbers_applied` của chính lệnh `build_3d_from_plan` có thể không lên kết quả gộp của batch;
-tường vẫn theo thẻ.
 
 ## 2. Gộp
 
 | Nhánh | Commit | Lỗi | Commit gộp | Ghi chú |
 | --- | --- | --- | --- | --- |
 | `full/nang-cap-i-sua-ktj-b` (lần 1) | `e64954c` | KTJ-01 | `0755c3b` | Không xung đột. Lõi 1870, trợ lý 482 |
+| `full/nang-cap-i-sua-ktj-c` | `5d0a919` | KTJ-08, 09 | `2db4af1` | Không xung đột. Lõi 1874 |
+| `full/nang-cap-i-sua-ktj-b` (lần 2) | `b7d9a14` | KTJ-02, 04, 05, 06, 07, 11 | `207841b` | Không xung đột; `plan_numbers_applied` nối đúng. Lõi 1877, trợ lý 482 |
 
 ## 3. Con số chờ chủ dự án duyệt
 
-Không có số mới.
+| Số | Ở đâu | Khách thấy gì |
+| --- | --- | --- |
+| Chiều cao tầng 3420 mm (khoảng 2800 – 4750) | `arch.storey_height` (mục mới, KTJ-12) | Thẻ kế hoạch có dòng "Chiều cao tầng (sàn tới sàn)" khi lệnh dựng 3D dùng chiều cao tầng; học được từ tài liệu như các số khác |
 
 ## 4. CI
 
 - Lượt 1 của lượt gộp I4 + I5: run 46894223094 trên `51f239b`.
 - Lượt 2: run 46895458284 trên `0755c3b`.
-- Sau khi gộp hai nhánh KTJ: *(ghi khi có)*
+- Lượt chung sau gộp đủ: run 46896881570 trên `207841b`.
+- Sau sửa KTJ-12 (thêm một lượt, luồng chính cho): *(ghi khi có)*

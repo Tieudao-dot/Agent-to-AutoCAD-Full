@@ -28,7 +28,7 @@ namespace ClaudeCAD.Core.Tests
         {
             var arch = NumberCatalog.Items.Where(i => i.Group == NumberCatalog.Arch).ToList();
             Assert.Equal(ArchNumbers.Items.Count, arch.Count);
-            Assert.Equal(41, arch.Count);
+            Assert.Equal(42, arch.Count); // KTJ-12: + arch.storey_height
             foreach (var a in ArchNumbers.Items)
             {
                 var i = NumberCatalog.Get(a.Code);

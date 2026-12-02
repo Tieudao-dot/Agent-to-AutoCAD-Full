@@ -4,7 +4,7 @@
 
 - *Gom các bảng "Con số chờ chủ dự án duyệt" và "Quyết định tự chọn" của I1, I2, I3 và các bản rà.*
 - *Mỗi số đã soát với code:*
-  - *bảng 97 mục (mục 3) dựng từ chính danh mục trong plugin;*
+  - *bảng 98 mục (mục 3) dựng từ chính danh mục trong plugin;*
   - *test `Dot_i_cho_duyet_matches_the_code` đỏ khi bảng lệch code.*
 - *Nguồn: `docs/ban-giao/nang-cap-i1.md`, `nang-cap-i1-test.md`, `nang-cap-i2.md`, `nang-cap-i2-test.md`, `nang-cap-i3.md`,
   `nang-cap-i3-test.md`.*
@@ -16,7 +16,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 
 | # | Điểm | Khách thấy gì | Đề xuất | Nguồn |
 | --- | --- | --- | --- | --- |
-| 1 | **Khoảng hợp lý** của 97 mục (56 kết cấu / ống / hạ tầng + 41 kiến trúc), mục 3 | Số đọc từ tài liệu nằm ngoài khoảng: tô đỏ trên thẻ duyệt, không tự tích; khách vẫn tích được | Như bảng | I1, I2 |
+| 1 | **Khoảng hợp lý** của 98 mục (56 kết cấu / ống / hạ tầng + 42 kiến trúc), mục 3 | Số đọc từ tài liệu nằm ngoài khoảng: tô đỏ trên thẻ duyệt, không tự tích; khách vẫn tích được | Như bảng | I1, I2 |
 | 2 | **Giới hạn cứng** = nửa cận dưới – gấp đôi cận trên của khoảng; riêng mục kiến trúc có giới hạn của lệnh thì lấy giới hạn của lệnh | Số ngoài giới hạn: thẻ không cho lưu; số trong file nhập / sửa tay vượt giới hạn thì lệnh dùng mặc định | ½ – 2× | I1-test, I3 |
 | 3 | **Claude quên đưa kế hoạch thông số** *(chủ dự án chốt 02/12 ~17h20, điểm 1 của báo cáo)*: plugin tự hiện thẻ, khách duyệt hoặc sửa xong mới vẽ. Đã làm ở **I4**: lệnh có số mặc định chưa duyệt bị từ chối, thẻ hiện, Claude chạy lại sau khi khách duyệt; batch một thẻ cho cả batch | Số Claude đề xuất in đậm, ghi "số đề xuất, cậu sửa được"; khách sửa ngay trên thẻ, tích "Dùng số này cho các lần sau" thì lưu vào bộ chuẩn | Đã chốt | I3 §5, I4 |
 | 4 | **Block cửa đã có trong bản vẽ giữ nguyên**, block mới mang tên theo cỡ (vd `CUA-SO-1200x200`) | Bảng thống kê block / dự toán có hai dòng cho hai cỡ cửa | Giữ nguyên (định nghĩa lại sẽ đổi cả cửa đã vẽ, không đảo được) | I3-test I3T-07 |
@@ -56,7 +56,7 @@ test so từng số). Phần chờ duyệt dưới đây là các ngưỡng mớ
 
 Số kỹ thuật bên trong (không cần duyệt): thẻ duyệt nhớ 24 giờ (`DraftKeepHours`), ảnh trang scan rộng 1 600 px.
 
-## 3. 97 mục của bộ chuẩn công ty (dựng từ code)
+## 3. 98 mục của bộ chuẩn công ty (dựng từ code)
 
 Mặc định = số đã duyệt trước đợt I (không đổi). "Giới hạn cứng" = mục 1 điểm 2; "(giới hạn lệnh)" = lấy đúng giới hạn lệnh đang có. Đây cũng là số khách thấy trong câu "Vượt giới hạn plugin nhận X – Y" (sửa KTI-32: đủ 41 số kiến trúc; số đếm như số bậc làm tròn thành số nguyên, vd 8 – 40).
 
@@ -119,6 +119,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 | Hạ tầng | `t.major_every` | Cứ mấy đường đồng mức có một đường cái | 5 | 2 – 10 | 1 – 20 |
 | Hạ tầng | `t.text_mm` | Cỡ chữ trên giấy (hạ tầng) | 2.5 mm | 1.5 mm – 7 mm | 0.75 mm – 14 mm |
 | Kiến trúc 3D | `arch.wall_height` | Chiều cao tường một tầng | 3300 mm | 2700 mm – 4500 mm | 100 mm – 100000 mm (giới hạn lệnh) |
+| Kiến trúc 3D | `arch.storey_height` | Chiều cao tầng (sàn tới sàn) | 3420 mm | 2800 mm – 4750 mm | 1400 mm – 9500 mm *(mục mới, sửa KTJ-12: trước đây đi chung mã với chiều cao tường; mặc định = tường + sàn, khoảng = khoảng tường + khoảng sàn; chờ duyệt)* |
 | Kiến trúc 3D | `arch.slab_thickness` | Chiều dày sàn | 120 mm | 100 mm – 250 mm | 50 mm – 500 mm |
 | Kiến trúc 3D | `arch.wall_min_thickness` | Tường mỏng nhất nhận ra trên mặt bằng | 50 mm | 30 mm – 100 mm | 15 mm – 200 mm; chỉ khách gõ |
 | Kiến trúc 3D | `arch.wall_max_thickness` | Tường dày nhất nhận ra trên mặt bằng | 600 mm | 300 mm – 1000 mm | 150 mm – 2000 mm; chỉ khách gõ |
@@ -201,7 +202,7 @@ Mặc định = số đã duyệt trước đợt I (không đổi). "Giới h�
 - Nguồn do plugin dựng từ dữ liệu cho **mọi** loại *(đổi ở sửa KTI-03)*: 2 / 3 / 5 theo mã; 1 chỉ khi câu có trong tin khách; 4 mẫu cố định + tên đối tượng / layer; 6 nhãn cố định. Chữ Claude viết thành "ghi chú của Claude".
 - Trường `source` đổi tên thành `source_note`.
 - `parameter_plan` nạp khi cần.
-- Không chặn cứng *(đã thay ở I4 theo chốt 02/12 ~17h20, mục 1 điểm 3)*: Claude quên kế hoạch thì plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ; sau khi duyệt, lệnh chạy đúng số trên thẻ (kể cả `storey_height` không kèm `wall_height`: tường theo thẻ, KTJ-03).
+- Không chặn cứng *(đã thay ở I4 theo chốt 02/12 ~17h20, mục 1 điểm 3)*: Claude quên kế hoạch thì plugin tự hiện thẻ, khách duyệt / sửa xong mới vẽ; sau khi duyệt, lệnh chạy đúng số trên thẻ (chiều cao tầng sàn-tới-sàn là mục riêng `arch.storey_height`: lệnh dùng `storey_height` thì thẻ hiện và ép chiều cao tầng, tường = tầng − sàn; số trên thẻ không dựng được cùng nhau thì lệnh báo để khách sửa trên thẻ, không ép vòng: KTJ-03, KTJ-12).
 
 **Test & sửa I3:**
 

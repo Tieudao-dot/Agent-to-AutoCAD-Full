@@ -394,6 +394,15 @@ namespace ClaudeCAD.Plugin.Core
                     Drop("m.top_below_beam", "m.top_below_slab"); // which one depends on the beams over the route
                     break;
                 }
+                case "build_3d_from_plan":
+                {
+                    // KTJ-12: storey_height (floor to floor) is its own number; given without wall_height, the walls are storey − slab
+                    // (not the wall height number); the storey number counts only when the call gives it
+                    bool storey = call != null && call.ContainsKey("storey_height");
+                    if (!storey) Drop("arch.storey_height");
+                    else if (!call.ContainsKey("wall_height")) Drop("arch.wall_height");
+                    break;
+                }
                 case "build_footing":
                 {
                     bool strip = Str(call, "kind") == "strip";
