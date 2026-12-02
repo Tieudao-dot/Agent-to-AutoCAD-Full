@@ -114,12 +114,25 @@ export interface SuggestionsMessage {
   source: 'tool' | 'sdk';
 }
 
+/** Nâng cấp đợt I3: one row of the parameter table of a plan card. source_kind: 1 user said it, 2 customer standard, 3 company
+ *  standard from a sample drawing, 4 read from the open drawing, 5 plugin default, 6 chosen / inferred by Claude. */
+export interface PlanParameter {
+  code?: string;
+  name: string;
+  value: string;
+  unit?: string;
+  source_kind: number;
+  source_note: string;
+}
+
 /** Plan card ("Làm" / "Sửa kế hoạch" / "Bỏ") before a big task. */
 export interface PlanRequestMessage {
   type: 'plan_request';
   id: string;
   summary: string;
   steps: string[];
+  /** Nâng cấp đợt I3: the parameter table (the plugin fills the source of each catalog number from its code). */
+  parameters?: PlanParameter[];
 }
 
 /**
@@ -225,6 +238,8 @@ export interface UserContext {
   defer_tools?: false;
   /** false = the user turned off plan cards before big tasks. */
   plan_first?: boolean;
+  /** Nâng cấp đợt I3: false = ⚙ "Luôn hỏi kế hoạch thông số" off. Absent = on. */
+  param_plan?: false;
   /** false = the user turned off next-step buttons. */
   suggestions?: boolean;
   /** v0.7: what the user changed by hand outside the chat since the last chat turn. */
@@ -424,6 +439,7 @@ function parseContext(v: unknown): UserContext | undefined {
   if (c.visual_check === false) out.visual_check = false;
   if (c.defer_tools === false) out.defer_tools = false;
   if (c.plan_first === false) out.plan_first = false;
+  if (c.param_plan === false) out.param_plan = false;
   if (c.suggestions === false) out.suggestions = false;
   if (c.language === 'en') out.language = 'en';
   const manual = parseManualChanges(c.manual_changes);

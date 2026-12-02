@@ -151,7 +151,7 @@ namespace ClaudeCAD.Plugin.Drawing
                 var result = await MainThread.InvokeAsync(() =>
                 {
                     using (CompanyNumbers.Pin())
-                        return DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool);
+                        return DrawingService.WithNumbersUsed(DrawingService.WithNumbersNote(ExecuteOnMain(def, p, fixedFrame), tool), tool, p, def.WritesFor(p)); // I3: numbers_used
                 }).ConfigureAwait(false);
                 Logger.Info($"tool {tool} ok in {sw.ElapsedMilliseconds} ms");
                 return Ok(id, result);

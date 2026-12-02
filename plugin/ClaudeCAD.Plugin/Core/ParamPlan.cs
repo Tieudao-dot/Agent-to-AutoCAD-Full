@@ -1,0 +1,170 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace ClaudeCAD.Plugin.Core
+{
+    /// <summary>
+    /// Nâng cấp đợt I3 (docs/ban-giao/nang-cap-i3.md): the parameter plan. Before a tool with default numbers runs, Claude shows the
+    /// numbers it will use and where each comes from; the user approves ("Làm theo kế hoạch") or changes them ("Sửa").
+    /// The SOURCE of a number of the catalog is always made here, from the company standard in use (file, page, quote saved when the
+    /// user pressed Lưu) or the plugin default: Claude never writes a file or a page itself. A document's text is only data here.
+    /// </summary>
+    public static class ParamPlan
+    {
+        /// <summary>Most rows on one plan card / in one result list; the rest is counted ("còn 5 dòng không hiện"), never cut silently. Chờ chủ dự án duyệt.</summary>
+        public const int MaxRows = 40;
+
+        /// <summary>The six kinds of source (the owner's list, 02/12/2026).</summary>
+        public const int User = 1, CustomerStandard = 2, SampleDrawing = 3, OpenDrawing = 4, PluginDefault = 5, Claude = 6;
+
+        public static string KindName(int kind, bool english)
+        {
+            switch (kind)
+            {
+                case User: return english ? "you said it" : "khách nói";
+                case CustomerStandard: return english ? "your standard" : "tiêu chuẩn của khách";
+                case SampleDrawing: return english ? "company standard from a sample drawing" : "chuẩn công ty học từ bản vẽ mẫu";
+                case OpenDrawing: return english ? "read from the open drawing" : "đọc từ bản vẽ đang mở";
+                case PluginDefault: return english ? "plugin default" : "mặc định plugin";
+                default: return english ? "chosen by Claude, check it" : "Claude chọn / suy ra, cần kiểm";
+            }
+        }
+
+        public sealed class Row
+        {
+            public string Code = "", Name = "", Value = "", Param = "", Source = "";
+            public double Number;
+            public int Kind;
+            /// <summary>The call gives this number itself (its parameter is in the call).</summary>
+            public bool Given;
+        }
+
+        /// <summary>The kind and the words of the source of a catalog number, from the standard in use or the plugin default.</summary>
+        public static (int kind, string text) Describe(string code, bool english)
+        {
+            var s = CompanyNumbers.Source(code);
+            if (s.Kind != "company_standard")
+                return (PluginDefault, KindName(PluginDefault, english) + (string.IsNullOrWhiteSpace(s.Note) ? "" : " (" + s.Note + ")"));
+            if (s.EditedByUser)
+                return (User, (english ? "typed by you on the review card, saved in \"" : "khách gõ trên thẻ duyệt, lưu ở bộ \"") + s.Standard + "\"");
+            bool drawing = s.File.EndsWith(".dwg", StringComparison.OrdinalIgnoreCase) || s.File.EndsWith(".dxf", StringComparison.OrdinalIgnoreCase);
+            var parts = new List<string> { (english ? "standard \"" : "bộ \"") + s.Standard + "\"" };
+            if (s.File.Length > 0) parts.Add(System.IO.Path.GetFileName(s.File));
+            if (s.Page.Length > 0) parts.Add(s.Page);
+            if (s.Quote.Length > 0) parts.Add("“" + Cut(s.Quote, 160) + "”");
+            if (s.FromImage) parts.Add(english ? "read from a picture" : "đọc từ ảnh");
+            int k = drawing ? SampleDrawing : CustomerStandard;
+            return (k, KindName(k, english) + ": " + string.Join(", ", parts));
+        }
+
+        private static string Cut(string s, int n) => s.Length <= n ? s : s.Substring(0, n - 1) + "…";
+
+        private static IEnumerable<string> ParamsFor(NumberItem i, string tool) =>
+            i.Params.Where(p => p.StartsWith(tool + ":", StringComparison.Ordinal)).Select(p => p.Substring(tool.Length + 1));
+
+        private static bool Has(IDictionary<string, object> call, string param) => call != null && call.TryGetValue(param, out var v) && v != null;
+
+        /// <summary>The numbers of the catalog this tool uses, each with its value and source; given = the call sets it itself.</summary>
+        public static List<Row> For(string tool, IDictionary<string, object> call, bool english)
+        {
+            var rows = new List<Row>();
+            foreach (var i in NumberCatalog.Items.Where(x => x.Tools.Contains(tool)))
+            {
+                var ps = ParamsFor(i, tool).ToList();
+                var given = ps.FirstOrDefault(p => Has(call, p));
+                var row = new Row { Code = i.Code, Name = english ? i.NameEn : i.NameVi, Param = string.Join(" / ", ps) };
+                if (given != null)
+                {
+                    row.Given = true;
+                    row.Value = Shown(call[given], i.Unit);
+                    row.Kind = Claude;
+                    row.Source = english
+                        ? "given in the call (" + given + "): say whether you said it, it was read from the drawing or Claude chose it"
+                        : "truyền vào lệnh (" + given + "): Claude ghi rõ khách nói, đọc từ bản vẽ hay Claude chọn";
+                }
+                else
+                {
+                    row.Number = CompanyNumbers.Value(i.Code);
+                    row.Value = CompanyNumbers.Show(row.Number, i.Unit);
+                    (row.Kind, row.Source) = Describe(i.Code, english);
+                }
+                rows.Add(row);
+            }
+            return rows;
+        }
+
+        private static string Shown(object v, string unit)
+        {
+            if (v is double d) return CompanyNumbers.Show(d, unit);
+            if (v is int n) return CompanyNumbers.Show(n, unit);
+            if (v is long l) return CompanyNumbers.Show(l, unit);
+            if (v is IEnumerable<object> list) return string.Join(" × ", list.Select(x => Convert.ToString(x, CultureInfo.InvariantCulture)));
+            return Convert.ToString(v, CultureInfo.InvariantCulture) ?? "";
+        }
+
+        /// <summary>The call left out at least one parameter of a number the tool sets by default ("bỏ trống tham số").</summary>
+        public static bool LeftOut(string tool, IDictionary<string, object> call) =>
+            NumberCatalog.Items.Any(i => i.Tools.Contains(tool) && ParamsFor(i, tool).Any() && !ParamsFor(i, tool).Any(p => Has(call, p)));
+
+        /// <summary>At most <see cref="MaxRows"/> rows; how many are left out.</summary>
+        public static List<T> Cap<T>(IList<T> rows, out int hidden)
+        {
+            hidden = Math.Max(0, rows.Count - MaxRows);
+            return rows.Take(MaxRows).ToList();
+        }
+
+        /// <summary>The line said for the rows left out ("… còn 5 dòng không hiện"), else null.</summary>
+        public static string HiddenLine(int hidden, bool english) => hidden <= 0 ? null
+            : english ? $"… {hidden} more rows not shown" : $"… còn {hidden} dòng không hiện";
+
+        /// <summary>
+        /// The "numbers used + source" list a result carries: one line per number the tool took itself (not given in the call),
+        /// at most <see cref="MaxRows"/>, then the count of the others. Null when the tool sets no number of the catalog.
+        /// </summary>
+        public static List<string> UsedList(string tool, IDictionary<string, object> call)
+        {
+            var taken = For(tool, call, false).Where(r => !r.Given).ToList();
+            if (taken.Count == 0) return null;
+            var shown = Cap(taken, out int hidden).Select(r => $"{r.Name} = {r.Value} — {r.Source}").ToList();
+            var more = HiddenLine(hidden, false);
+            if (more != null) shown.Add(more);
+            return shown;
+        }
+
+        // ------------------------------------------------------------ the plan card
+
+        /// <summary>One row of the plan card as Claude sent it (propose_plan parameters).</summary>
+        public sealed class CardRow
+        {
+            public string Code = "", Name = "", Value = "", Source = "";
+            public int Kind;
+        }
+
+        /// <summary>
+        /// The row the card shows. A number of the catalog with a document / default source (kinds 2, 3, 5) gets its value and source from
+        /// the plugin, whatever Claude wrote. A kind 2 / 3 / 5 without a catalog code becomes
+        /// kind 6 ("Claude chọn / suy ra") with Claude's words kept as a note: the card never shows a file or a page the plugin did not save.
+        /// </summary>
+        public static CardRow Resolve(CardRow r, bool english)
+        {
+            var item = string.IsNullOrWhiteSpace(r.Code) ? null : NumberCatalog.Find(r.Code.Trim());
+            var outRow = new CardRow { Code = item?.Code ?? "", Name = r.Name, Value = r.Value, Kind = r.Kind < 1 || r.Kind > 6 ? Claude : r.Kind, Source = r.Source ?? "" };
+            if (outRow.Name.Length == 0 && item != null) outRow.Name = english ? item.NameEn : item.NameVi;
+            if (outRow.Kind == CustomerStandard || outRow.Kind == SampleDrawing || outRow.Kind == PluginDefault)
+            {
+                if (item != null)
+                {
+                    // the plugin's source wins (the standard in use may set a number Claude called a default, or the other way round)
+                    (outRow.Kind, outRow.Source) = Describe(item.Code, english);
+                    outRow.Value = CompanyNumbers.Show(CompanyNumbers.Value(item.Code), item.Unit);
+                    return outRow;
+                }
+                outRow.Source = (english ? "the plugin has no saved source for this; Claude wrote: " : "plugin không có nguồn đã lưu cho số này; Claude ghi: ") + Cut(outRow.Source, 160);
+                outRow.Kind = Claude;
+            }
+            return outRow;
+        }
+    }
+}

@@ -124,7 +124,7 @@ Khách gửi ảnh chụp, bản scan hoặc PDF scan và nói "vẽ lại bản
    Không bao giờ đoán tỉ lệ. Ảnh chụp nghiêng: `straighten` theo một bức tường trước khi `scale`.
 4. `view` từng phần (`p1` / `p2`) để đọc tường, cửa, tên phòng, kích thước. Số ghi trên bản scan thắng số đo trên ảnh.
 5. Vẽ đè bằng các lệnh vẽ thường theo chuẩn của skill này (layer A-WALL, A-DOOR, A-WIND, tên phòng, kích thước chính). Không
-   đọc được độ dày tường thì lấy 200 mm và nói rõ.
+   đọc được độ dày tường thì lấy 200 mm (bộ chuẩn công ty đang chọn có số khác thì dùng số của bộ) và nói rõ.
 6. Một lần `view` để so nét vừa vẽ với ảnh, sửa chỗ lệch. Tối đa 8 lần xem mỗi yêu cầu.
 7. Báo khách: đây là **bản nháp cần kiểm kích thước**; kể các chỗ đọc không chắc (chữ mờ, nét đứt, kích thước cộng không
    khớp) và số đã tự lấy.

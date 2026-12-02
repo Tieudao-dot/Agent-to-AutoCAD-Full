@@ -338,6 +338,7 @@ namespace ClaudeCAD.Plugin
             _settings.VisualCheck = s.VisualCheck;
             _settings.DeferTools = s.DeferTools;
             _settings.PlanFirst = s.PlanFirst;
+            _settings.ParamPlan = s.ParamPlan;
             _settings.Suggestions = s.Suggestions;
             _settings.Hotkey = s.Hotkey;
             PluginApp.HotkeyEnabled = s.Hotkey;
@@ -928,6 +929,7 @@ namespace ClaudeCAD.Plugin
             if (notes != null) ctx["notes"] = notes;
             if (!_settings.VisualCheck) ctx["visual_check"] = false;
             if (!_settings.PlanFirst) ctx["plan_first"] = false;
+            if (!_settings.ParamPlan) ctx["param_plan"] = false; // nâng cấp đợt I3
             if (!_settings.Suggestions) ctx["suggestions"] = false;
             Dictionary<string, object> manual = null;
             string manualShort = null;
@@ -1799,6 +1801,25 @@ namespace ClaudeCAD.Plugin
         private List<string> _progressSteps;
         private bool _turnCancelled;
 
+        /// <summary>Nâng cấp đợt I3: plan cards that carry a parameter table ("Sửa" then asks for the numbers to change).</summary>
+        private readonly HashSet<string> _paramPlans = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>Nâng cấp đợt I3: the rows of a plan card's parameter table, each source checked by the plugin.</summary>
+        internal static List<ParamPlan.CardRow> PlanRows(Dictionary<string, object> msg)
+        {
+            var list = new List<ParamPlan.CardRow>();
+            if (!(msg.TryGetValue("parameters", out var pv) && pv is List<object> items)) return list;
+            foreach (var o in items.OfType<Dictionary<string, object>>())
+            {
+                string S(string k) => o.TryGetValue(k, out var v) && v != null ? Convert.ToString(v, CultureInfo.InvariantCulture) : "";
+                int.TryParse(S("source_kind"), NumberStyles.Integer, CultureInfo.InvariantCulture, out int kind);
+                var value = S("value");
+                if (S("unit").Length > 0 && value.Length > 0) value += " " + S("unit");
+                list.Add(ParamPlan.Resolve(new ParamPlan.CardRow { Code = S("code"), Name = S("name"), Value = value, Kind = kind, Source = S("source_note") }, L.IsEnglish));
+            }
+            return list;
+        }
+
         private void AnswerPlan(string id, string kind)
         {
             if (_busy) { _pendingPlan = (id, kind); return; } // the card arrived before the turn ended
@@ -1809,6 +1830,14 @@ namespace ClaudeCAD.Plugin
                     MainThread.Post(() => Send(new ComposedMessage { Text = Tr("Làm theo kế hoạch.") }, false, null, "approved"));
                     break;
                 case "edit":
+                    bool numbers;
+                    lock (_gate) numbers = _paramPlans.Contains(id);
+                    if (numbers) // nâng cấp đợt I3
+                    {
+                        Ui.SetInputText(Tr("Sửa thông số: "));
+                        Ui.SetToolStatus(Tr("Gõ số cần đổi rồi gửi — Claude sửa bảng thông số và hỏi lại."));
+                        break;
+                    }
                     Ui.SetInputText(Tr("Sửa kế hoạch: "));
                     Ui.SetToolStatus(Tr("Gõ điều cần đổi trong kế hoạch rồi gửi — Claude lập lại kế hoạch."));
                     break;
@@ -2714,11 +2743,16 @@ namespace ClaudeCAD.Plugin
                         string id = msg.TryGetValue("id", out var iv) ? iv as string : "";
                         string summary = msg.TryGetValue("summary", out var sv) ? sv as string : "";
                         var steps = msg.TryGetValue("steps", out var stv) && stv is List<object> sl ? sl.OfType<string>().ToList() : new List<string>();
+                        // nâng cấp đợt I3: the parameter table; the plugin fills the source of each catalog number (ParamPlan.Resolve)
+                        var rows = PlanRows(msg);
+                        var shownRows = ParamPlan.Cap(rows, out int hiddenRows);
                         _turnAsked = true;
-                        lock (_gate) _planSteps[id] = steps;
-                        Ui.AddPlanCard(id, summary, steps);
+                        lock (_gate) { _planSteps[id] = steps; if (rows.Count > 0) _paramPlans.Add(id); }
+                        Ui.AddPlanCard(id, summary, steps, shownRows, ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
                         _trayAttention = Tr("có kế hoạch chờ cậu duyệt");
-                        Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") }));
+                        var table = shownRows.Select(r => $"- {r.Name} = {r.Value} — {r.Source}").ToList();
+                        if (hiddenRows > 0) table.Add(ParamPlan.HiddenLine(hiddenRows, L.IsEnglish));
+                        Ui.Enqueue(() => _transcript?.Entries.Add(new ChatEntry { Role = "note", Text = Tr("Kế hoạch: ") + summary + (steps.Count > 0 ? "\n" + string.Join("\n", steps.Select((x, i) => $"{i + 1}. {x}")) : "") + (table.Count > 0 ? "\n" + Tr("Thông số") + ":\n" + string.Join("\n", table) : "") }));
                         break;
                     }
                 case "progress":

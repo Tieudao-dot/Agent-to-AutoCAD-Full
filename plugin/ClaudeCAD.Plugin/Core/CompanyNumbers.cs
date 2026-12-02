@@ -162,7 +162,29 @@ namespace ClaudeCAD.Plugin.Core
             {
                 Group = group, Code = code, NameVi = vi, NameEn = en, Unit = unit, Default = def, Min = min, Max = max,
                 Tools = tools.Split(new[] { ' ' }, StringSplitOptions.RemoveEmptyEntries), Hint = hint, Standard = standard, Integer = integer,
+                Params = ParamsOf.TryGetValue(code, out var ps) ? ps.Split(' ') : new string[0],
             });
+
+        /// <summary>
+        /// Nâng cấp đợt I3: the tool parameter that replaces each number for one call ("tool:param"); the parameter plan and the
+        /// "numbers used" list of a result tell from it whether the call gave the number or the tool took its default.
+        /// A number without one is always the standard's / the default (a rule, e.g. the concrete cover).
+        /// </summary>
+        private static readonly Dictionary<string, string> ParamsOf = new Dictionary<string, string>
+        {
+            ["s.anchor"] = "draw_rebar:anchor", ["s.lap_column"] = "draw_rebar:lap",
+            ["s.stirrup_end_spacing"] = "draw_rebar:stirrup", ["s.stirrup_mid_spacing"] = "draw_rebar:stirrup_middle",
+            ["s.tie_spacing"] = "draw_rebar:tie", ["s.slab_bar_spacing"] = "draw_rebar:bars_x",
+            ["s.pad_size"] = "build_footing:size", ["s.pad_height"] = "build_footing:height",
+            ["s.strip_width"] = "build_footing:width", ["s.strip_height"] = "build_footing:height",
+            ["m.drain_slope"] = "draw_mep:slope", ["m.pipe_bend"] = "draw_mep:bend_radius", ["m.duct_bend"] = "draw_mep:bend_radius",
+            ["m.size_supply_branch"] = "draw_mep:diameter", ["m.size_supply_main"] = "draw_mep:diameter", ["m.size_drain_floor"] = "draw_mep:diameter",
+            ["m.size_drain_wc"] = "draw_mep:diameter", ["m.size_vent"] = "draw_mep:diameter",
+            ["m.top_below_beam"] = "draw_mep:elevation", ["m.top_below_slab"] = "draw_mep:elevation", ["m.clearance"] = "mep_report:clearance",
+            ["t.profile_scale_h"] = "terrain:scale_h", ["t.profile_scale_v"] = "terrain:scale_v", ["t.cross_scale"] = "terrain:scale_cross",
+            ["t.plan_scale"] = "terrain:scale", ["t.stake_detail"] = "terrain:step", ["t.cross_half_width"] = "terrain:half_width",
+            ["t.contour_500"] = "terrain:interval", ["t.contour_1000"] = "terrain:interval", ["t.contour_2000"] = "terrain:interval", ["t.major_every"] = "terrain:major_every", ["t.datum_margin"] = "terrain:datum",
+        };
 
         static NumberCatalog()
         {

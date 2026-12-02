@@ -6,7 +6,7 @@ import {
   type SDKUserMessage,
 } from '@anthropic-ai/claude-agent-sdk';
 import type { PrewarmMessage, ServicePlan, SidecarToPlugin, UserMessage, WorkMode } from '../ipc/protocol.js';
-import { applyUserConfirmation, confirmationError, createdHandles, newlyAffected, planLayersOf, refusedForConfirmation, windowChanged, type GateState } from './confirmation.js';
+import { applyUserConfirmation, confirmationError, createdHandles, newlyAffected, planLayersOf, refusedForConfirmation, userConfirmed, windowChanged, type GateState } from './confirmation.js';
 import { resetTraceViews } from '../tools/trace.js';
 import { toSdkUserMessage } from './content.js';
 import type { ToolBridge } from '../tools/common.js';
@@ -87,6 +87,11 @@ const ERROR_TEXT: Record<string, string> = {
  * One continuous Agent SDK conversation per chat window (spec §5): streaming
  * input keeps multi-turn context; New chat closes it and starts a fresh one.
  */
+/** Nâng cấp đợt I3: added to a result that used default numbers without an approved parameter plan (see remindParameterPlan). */
+export const PARAMETER_PLAN_REMINDER =
+  'PARAMETER PLAN: this call used default numbers (numbers_used) and no parameter plan was approved in this turn. In your answer list those numbers ' +
+  'with their sources as numbers_used gives them, and ask the user whether to change any. Next time show propose_plan with parameters before such a call.';
+
 export class AgentSession {
   private q?: Query;
   private input?: InputQueue<SDKUserMessage>;
@@ -134,6 +139,8 @@ export class AgentSession {
   /** The turn produced text (a turn without any, e.g. one that hit the usage limit, answered nothing). */
   private turnHadText = false;
   private lastPlan?: 'approved';
+  /** Nâng cấp đợt I3: ⚙ "Luôn hỏi kế hoạch thông số" (on unless the message says off). */
+  private paramPlanOn = true;
   /** The turn's assistant.error code (already shown in Vietnamese, with its own card). */
   private turnErrorCode?: string;
   // next-step buttons: Claude called suggest_next_steps this turn → the SDK's predicted prompt is not shown too
@@ -262,9 +269,25 @@ export class AgentSession {
     // the plugin refused until the user says yes (explode of existing 3D solids): the user's next "đồng ý" answers it
     if (refusedForConfirmation(resp)) this.turnAsked = true;
     if (!resp.ok) return;
+    this.remindParameterPlan(resp);
     for (const h of createdHandles(tool, params, resp.result)) this.createdThisTurn.add(h);
     // NB-1: objects a crossing window changed are existing objects of this turn's 20-object count
     for (const h of windowChanged(tool, params, resp.result)) if (!this.createdThisTurn.has(h)) this.touchedThisTurn.add(h);
+  }
+
+  /**
+   * Nâng cấp đợt I3: the safety net of the parameter plan (a reminder, never a refusal). The plugin marks a result
+   * "defaults_left_out" when the call left out a parameter of a default number; with ⚙ "Luôn hỏi kế hoạch thông số" on and no plan
+   * approved in this turn (the "Làm theo kế hoạch" button, or a typed yes to what Claude asked), the result tells Claude to list those
+   * numbers with their sources and ask whether to change them.
+   */
+  private remindParameterPlan(resp: { result?: unknown }): void {
+    const r = resp.result;
+    if (!this.paramPlanOn || typeof r !== 'object' || r === null) return;
+    const d = r as Record<string, unknown>;
+    if (d.defaults_left_out !== true || 'parameter_plan_reminder' in d) return;
+    if (this.lastPlan === 'approved' || userConfirmed(this.gateState())) return;
+    d.parameter_plan_reminder = PARAMETER_PLAN_REMINDER;
   }
 
   /** Options handed to query(); exported for tests and documentation. */
@@ -468,6 +491,7 @@ export class AgentSession {
     this.turnErrorCode = undefined;
     this.toolSuggested = false;
     this.suggestionsOn = msg.context?.suggestions !== false;
+    this.paramPlanOn = msg.context?.param_plan !== false; // nâng cấp đợt I3
     this.lastUser = msg.text;
     this.lastConfirm = msg.confirm;
     // the Đồng ý button of a card: exactly its handles are approved (an older plugin sends no id: the last card shown)

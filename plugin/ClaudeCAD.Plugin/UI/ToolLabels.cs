@@ -152,6 +152,7 @@ namespace ClaudeCAD.Plugin.UI
             ["export_drawing"] = "Xuất DXF / DWG / FBX",
             ["company_standard"] = "Chuẩn công ty", // nâng cấp đợt H4
             ["company_numbers"] = "Bộ chuẩn công ty: số", // nâng cấp đợt I1
+            ["parameter_plan"] = "Kế hoạch thông số", // nâng cấp đợt I3
             ["batch_files"] = "Làm nhiều file", // nâng cấp đợt H5
             ["terrain"] = "Hạ tầng: điểm đo, đồng mức, trắc", // nâng cấp đợt H6
             ["draw_mep"] = "Vẽ ống MEP 3D", // nâng cấp đợt H7

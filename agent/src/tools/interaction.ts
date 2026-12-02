@@ -4,6 +4,18 @@ import type { SidecarToPlugin } from '../ipc/protocol.js';
 import { handles, type AnyTool } from './common.js';
 
 /** Tools answered by the sidecar itself (not forwarded to the plugin). */
+/** Nâng cấp đợt I3: rows Claude may send (the card shows at most 40 = ParamPlan.MaxRows and counts the rest). */
+export const PLAN_MAX_PARAMETERS = 120;
+
+const planParameter = z.object({
+  code: z.string().max(60).optional().describe('Catalog code from parameter_plan (e.g. "arch.stair_riser"): the plugin then writes the source.'),
+  name: z.string().min(1).max(120),
+  value: z.string().min(1).max(80).describe('The value as used, e.g. "160".'),
+  unit: z.string().max(20).optional(),
+  source_kind: z.number().int().min(1).max(6).describe('1 user said it, 2 customer standard, 3 company standard from a sample drawing, 4 read from the open drawing, 5 plugin default, 6 your choice / inference / "gợi ý của skill <name>".'),
+  source_note: z.string().min(1).max(300).describe('Where it comes from, e.g. the user\'s words, the object / layer read, "gợi ý của skill ve-3d-kien-truc".'),
+});
+
 export const LOCAL_TOOL_NAMES = ['request_confirmation', 'propose_plan', 'report_progress', 'suggest_next_steps', 'propose_skill'];
 
 export const SKILL_NAME_RX = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -59,10 +71,14 @@ export function interactionTools(emit: (msg: SidecarToPlugin) => void, plan?: st
       {
         summary: z.string().min(1).max(300),
         steps: z.array(z.string().min(1).max(300)).min(1).max(15),
+        parameters: z.array(planParameter).min(1).max(PLAN_MAX_PARAMETERS).optional().describe(
+          'The parameter plan: every number the work will use that the user did not give, with its source (see the system prompt). ' +
+            'The card shows them as a table with "Làm theo kế hoạch" / "Sửa"; the plugin fills the source of each catalog code (parameter_plan).',
+        ),
       },
       async (args) => {
         const id = `plan-${++seq}`;
-        emit({ type: 'plan_request', id, summary: args.summary, steps: args.steps });
+        emit({ type: 'plan_request', id, summary: args.summary, steps: args.steps, ...(args.parameters ? { parameters: args.parameters } : {}) });
         return textResult('The plan card is shown to the user. End your turn now without changing the drawing; the answer comes in the next message.');
       },
       { annotations: { readOnlyHint: true, openWorldHint: false } },

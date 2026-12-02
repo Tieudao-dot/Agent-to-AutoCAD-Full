@@ -24,6 +24,52 @@ namespace ClaudeCAD.Plugin.Drawing
         {
             // the drawing is never changed (the standards' own files only): allowed in "Chỉ xem", never recorded in a macro
             d.Register(new ToolDef("company_numbers", false, CompanyNumbersTool, noTransaction: true));
+            d.Register(new ToolDef("parameter_plan", false, ParameterPlanTool, noTransaction: true)); // nâng cấp đợt I3
+        }
+
+        /// <summary>
+        /// Nâng cấp đợt I3: "tool X will use which numbers, from which source" (read only). params = what Claude plans to pass:
+        /// a number the call gives is marked given; the others come with the value and the source the plugin knows.
+        /// </summary>
+        internal static object ParameterPlanTool(ToolContext ctx, Params p)
+        {
+            var tool = p.Str("tool").Trim();
+            var plan = ctx.Dispatcher?.Plan ?? PlanLogic.PlanFull;
+            var call = p.Has("params") ? p.Obj("params").Raw : new Dictionary<string, object>();
+            var rows = ParamPlan.For(tool, call, L.Lang == "en").Where(r => NumberCatalog.Visible(NumberCatalog.Get(r.Code), plan)).ToList();
+            var r = new Dictionary<string, object> { ["tool"] = tool };
+            if (rows.Count == 0)
+            {
+                r["rows"] = new List<object>();
+                r["note"] = "This tool has no default number in the catalog: its numbers come from the user, the drawing or the skill. " +
+                            "Give each its source yourself (1 user said it, 4 read from the drawing, 6 your choice or \"gợi ý của skill <name>\").";
+                return r;
+            }
+            var shown = ParamPlan.Cap(rows, out int hidden);
+            r["rows"] = shown.Select(x => (object)new Dictionary<string, object>
+            {
+                ["code"] = x.Code, ["name"] = x.Name, ["value"] = x.Value, ["param"] = x.Param, ["given"] = x.Given,
+                ["source_kind"] = x.Kind, ["source"] = x.Source,
+            }).ToList();
+            if (hidden > 0) r["more"] = ParamPlan.HiddenLine(hidden, L.Lang == "en");
+            r["note"] = "Sources of kinds 2 / 3 / 5 are the plugin's: copy them, never write a file or a page yourself. For propose_plan pass the code of each catalog " +
+                        "number (the card fills its source); a number taken from a skill is kind 6 \"gợi ý của skill <name>\". Numbers the call gives (given) need their source from you.";
+            return r;
+        }
+
+        /// <summary>
+        /// Nâng cấp đợt I3: a call that changes the drawing with a tool that sets numbers of the catalog says which numbers it took itself and
+        /// from where ("numbers_used"); "defaults_left_out" when a parameter of such a number was left out (the assistant may then remind Claude
+        /// of the parameter plan). Read-only calls and batch_execute carry nothing.
+        /// </summary>
+        internal static object WithNumbersUsed(object result, string tool, Params p, bool writes)
+        {
+            if (!writes || !(result is Dictionary<string, object> d) || d.ContainsKey("numbers_used")) return result;
+            var used = ParamPlan.UsedList(tool, p.Raw);
+            if (used == null) return result;
+            d["numbers_used"] = used;
+            if (ParamPlan.LeftOut(tool, p.Raw)) d["defaults_left_out"] = true;
+            return result;
         }
 
         internal static object CompanyNumbersTool(ToolContext ctx, Params p)

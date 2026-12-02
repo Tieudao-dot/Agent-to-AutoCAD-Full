@@ -416,6 +416,7 @@ namespace ClaudeCAD.Plugin.Core
             ["Xuất DXF / DWG / FBX"] = "Export DXF / DWG / FBX",
             ["Chuẩn công ty"] = "Company standard",
             ["Bộ chuẩn công ty: số"] = "Company standard: numbers", // nâng cấp đợt I1
+            ["Kế hoạch thông số"] = "Parameter plan", // nâng cấp đợt I3
             // nâng cấp đợt I1: the review card of company numbers, the ⚙ list
             ["có bảng số chờ cậu duyệt"] = "a number review is waiting for you",
             ["Bảng duyệt số cho bộ chuẩn \"{0}\": {1} dòng"] = "Number review for the company standard \"{0}\": {1} rows",
@@ -529,6 +530,19 @@ namespace ClaudeCAD.Plugin.Core
             ["Tự kiểm tra bằng ảnh"] = "Check with images",
             ["Claude chụp vùng vừa vẽ (capture_view) để tự soát lỗi; tốn thêm ít token cho mỗi ảnh"] = "Claude captures the area it drew (capture_view) to check its own work; a few more tokens per image",
             ["Kế hoạch trước việc lớn"] = "Plan before big tasks",
+            // nâng cấp đợt I3: the parameter plan
+            ["Luôn hỏi kế hoạch thông số"] = "Always ask a parameter plan",
+            ["Trước khi vẽ bằng số mặc định, Claude đưa bảng số + nguồn (tài liệu, bộ chuẩn, mặc định) để cậu duyệt. Tắt thì Claude vẫn ghi số và nguồn trong câu trả lời; xóa / sửa nhiều vẫn hỏi"] =
+                "Before drawing with default numbers, Claude shows the numbers and their sources (document, standard, default) for you to approve. Off: Claude still names the numbers and sources in the answer; deleting / changing many objects still asks",
+            ["Thông số"] = "Parameters",
+            ["Số"] = "Number",
+            ["Giá trị"] = "Value",
+            ["Nguồn"] = "Source",
+            ["Làm theo kế hoạch"] = "Follow the plan",
+            ["Sửa"] = "Change",
+            ["Gõ số cần đổi, Claude sửa bảng và hỏi lại"] = "Type the numbers to change; Claude updates the table and asks again",
+            ["Sửa thông số: "] = "Change the numbers: ",
+            ["Gõ số cần đổi rồi gửi — Claude sửa bảng thông số và hỏi lại."] = "Type the numbers to change and send: Claude updates the table and asks again.",
             ["Thẻ kế hoạch có nút Làm / Sửa kế hoạch trước khi Claude vẽ việc nhiều bước"] = "A plan card with Do it / Edit plan before Claude draws a multi-step task",
             ["Gợi ý bước tiếp theo"] = "Suggest next steps",
             ["2–3 nút gợi ý dưới câu trả lời; bấm là gửi"] = "2–3 suggestion buttons under each answer; a click sends it",

@@ -2,7 +2,7 @@ import { tool } from '@anthropic-ai/claude-agent-sdk';
 import { z } from 'zod';
 import type { ToolResponse } from '../ipc/protocol.js';
 import { summarizeResult } from '../agent/content.js';
-import { clean, confirmDesc, handles, toCallToolResult, type AnyTool, type ToolBridge } from './common.js';
+import { cadTool, clean, confirmDesc, handles, toCallToolResult, type AnyTool, type ToolBridge } from './common.js';
 
 /**
  * Nâng cấp đợt I1 (docs/ban-giao/nang-cap-i1.md): "bộ chuẩn công ty học số từ tài liệu". Every plan (each sees the numbers
@@ -76,5 +76,16 @@ export function companyNumbersTools(b: ToolBridge): AnyTool[] {
       },
       { annotations: { readOnlyHint: false, destructiveHint: false, openWorldHint: false } },
     ) as unknown as AnyTool,
+
+    // nâng cấp đợt I3: the parameter plan (read only)
+    cadTool(b, 'parameter_plan',
+      'Which default numbers a tool will use and where each comes from, BEFORE calling it: tool = its name, params = the parameters you plan to pass. ' +
+        'Returns rows {code, name, value, param, given, source_kind, source}: source_kind 2 / 3 = the company standard in use (file, page, quote), ' +
+        '5 = plugin default; given = your params set it (you give its source). Copy the codes into propose_plan parameters. Read only.',
+      {
+        tool: z.string().min(1).max(60),
+        params: z.record(z.string(), z.unknown()).optional().describe('The parameters you plan to pass.'),
+      },
+      { readOnly: true }),
   ];
 }
