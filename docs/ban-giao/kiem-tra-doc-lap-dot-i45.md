@@ -230,3 +230,37 @@ Lỗi mới do bản sửa:
 | Đợt F1 | `full/nang-cap-i-tong-the` | KTJ-12, 13 | Chiều cao tầng có dòng / mã riêng trên thẻ, tường = tầng − sàn, không để số trên thẻ tự mâu thuẫn làm lệnh kẹt; bắt số theo từ khóa phân biệt của mục, khớp một tên gọi là đủ; `StripPaths` chỉ bỏ đường dẫn thật; không chắc thì nguồn "Claude truyền vào lệnh (khách có thể đã nói)" |
 | Test & sửa F1 | `full/nang-cap-i-sua-ktj-b` | KTJ-14, 15 | `NormalizeType`; gõ câu đồng ý khi thẻ có ô đã sửa thì lấy luôn số đã sửa, gõ câu khác thì giữ nút + ô mở và nhắc |
 | Đợt F2 | `full/nang-cap-i-sua-ktj-c` | KTJ-16, 17 | `CommitStaged` chỉ cho tin khách gõ; gõ "không" cho thẻ đọc file cũng ghi lệnh cấm; tên 8.3 bỏ qua |
+
+## Soát lại lượt 2 (02/12 ~21h17, trên `307b5ac`)
+
+Lõi 1885 / 1885, trợ lý 482 (`# fail 0`), build 3 target 0 lỗi. Test tạm lượt 2 (9 bài): KTJ-01, 02, 03, 04, 12, 13 (câu
+C5), 14 đạt hết theo hành vi đúng.
+
+| KTJ | Kết quả |
+| --- | --- |
+| 12 | Sửa đúng ("mỗi tầng cao 3,3 m" tính là khách đưa; tường = tầng − sàn; mâu thuẫn thì báo hiện lại thẻ) |
+| 13 | Sửa đúng phần đã báo; còn sót / bắt nhầm → KTJ-20 |
+| 14, 16 | Sửa đúng |
+| 15 | Sửa đúng (đọc code) |
+| 17 | Sửa phần đã báo nhưng bắt quá rộng → KTJ-18 |
+| 01 → 11 | Không bị bản sửa lượt 2 làm hỏng (KTJ-03 nay: thẻ cũ không có chiều cao tầng thì cổng hỏi lại) |
+
+Lỗi mới (đều vừa, không có lỗi nặng mới):
+
+- **KTJ-18** (I5, bản sửa KTJ-17): `DocumentAccess.IsTypedRefusal` chỉ cần một từ ("k", "t", "dung", "thôi", "no", "not",
+  "don"…) trong câu ≤ 12 từ → câu đồng ý như "ok đọc đi, t cần số", "không sao, đọc đi", "no problem, read it" bị coi là từ
+  chối; file bị cấm đọc tới hết đoạn chat, ghi chú nói ngược ý khách.
+- **KTJ-19** (I4 / bộ chuẩn, mục mới `arch.storey_height`): học / lưu được vào bộ chuẩn nhưng lệnh không đọc → dựng 2 tầng
+  vẫn cách 3420 dù bộ chuẩn ghi 3600; ô "Dùng số này cho các lần sau" trên dòng này vô tác dụng. Tài liệu còn ghi "41 số
+  kiến trúc" (nay 42).
+- **KTJ-20** (I4 thẻ, bản sửa KTJ-13): `NamedBefore` lấy từng cụm của gợi ý tìm tài liệu làm tên → bắt nhầm mục bên cạnh
+  ("cửa sổ cao 1500" tính cả bề rộng cửa sổ; "khe giữa hai vế 100" tính cho bề rộng vế…) và sót cách nói phổ biến ("cửa
+  rộng 900", "mái dày 120", "dầm 220x400") cùng mọi câu tiếng Anh.
+
+### Phân việc sửa lượt 3 (luồng chính, 02/12 ~21h20)
+
+| Thread | Nhánh | Lỗi | Cách chọn |
+| --- | --- | --- | --- |
+| Test & sửa F1 | `full/nang-cap-i-sua-ktj-b` | KTJ-20 | Không dùng gợi ý tìm tài liệu để bắt số; tên chính + tên ngắn có từ loại trừ; thêm tên cửa / khe / mái / dầm / chiều cao tầng và tên tiếng Anh (nhận cả hai ngôn ngữ); mơ hồ thì không tính là khách đưa |
+| Đợt F2 | `full/nang-cap-i-sua-ktj-c` | KTJ-18 | Dùng kết quả từ chối của trợ lý báo về plugin; nếu làm ở plugin thì câu phải LÀ câu từ chối; mơ hồ thì không cấm |
+| Đợt F1 | `full/nang-cap-i-tong-the` | KTJ-19 + tài liệu; gộp, CI | Lệnh đọc `arch.storey_height` của bộ chuẩn (tường = tầng − sàn); bộ cũ lưu "chiều cao tầng" vào `arch.wall_height` giữ cách hiểu cũ |
