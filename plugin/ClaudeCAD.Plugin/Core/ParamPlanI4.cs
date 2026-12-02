@@ -1,0 +1,259 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.Linq;
+
+namespace ClaudeCAD.Plugin.Core
+{
+    /// <summary>
+    /// Nâng cấp đợt I4 (docs/ban-giao/nang-cap-i4.md): the parameter plan card the user edits. The numbers the plugin suggests stand
+    /// out; each value can be changed on the card (checked like the review card of company_numbers); "Làm theo kế hoạch" makes the
+    /// tools run exactly the card's numbers (the plugin keeps and enforces them, whatever Claude passes); a changed number can be saved
+    /// for later into the chosen standard (or a new standard of the user's own); and a drawing tool that would use default numbers
+    /// without an approved plan is stopped and the plugin shows the card itself (the gate).
+    /// </summary>
+    public static partial class ParamPlan
+    {
+        // ------------------------------------------------------------ A. suggested numbers
+
+        /// <summary>A row the user did not give (plugin default, Claude's choice, read by Claude, a call's value): shown as a suggestion.</summary>
+        public static bool Suggested(int kind) => kind == PluginDefault || kind == Claude || kind == OpenDrawing;
+
+        /// <summary>The words a suggested row carries, on the card and in numbers_used.</summary>
+        public static string SuggestedLabel(bool english) => english ? "suggested, you can change it" : "số đề xuất, cậu sửa được";
+
+        // ------------------------------------------------------------ B. edits on the card
+
+        /// <summary>One value of the card as the user left it (changed or not), with "use it next time" ticked or not.</summary>
+        public sealed class CardEdit
+        {
+            public string Code = "", Name = "", Text = "";
+            /// <summary>In the item's unit (null: a row without a catalog code, or not read).</summary>
+            public double? Number;
+            public bool Changed, SaveForLater;
+        }
+
+        /// <summary>How a value typed on the card reads: the number in the item's unit, and why it cannot be used / looks odd.</summary>
+        public sealed class Check
+        {
+            public double? Number;
+            /// <summary>Not a number of this item's unit, or beyond the hard limits: "Làm theo kế hoạch" stays off.</summary>
+            public bool Blocks;
+            /// <summary>Outside the usual range (red), still allowed.</summary>
+            public bool OutOfRange;
+            public string Why = "";
+        }
+
+        /// <summary>Checks a value typed on the card for a catalog number (the review card's rules: unit, usual range, hard limits).</summary>
+        public static Check CheckValue(string code, string text, bool english)
+        {
+            var item = NumberCatalog.Find(code ?? "");
+            var c = new Check();
+            if (item == null) return c; // a row without a code: free text, nothing enforced
+            var n = Normalize(item, text);
+            if (!n.HasValue || double.IsNaN(n.Value) || double.IsInfinity(n.Value) || n.Value < 0)
+            {
+                c.Blocks = true;
+                c.Why = english ? $"not a number ({item.Unit})" : $"không đọc được số ({item.Unit})";
+                return c;
+            }
+            var v = item.Integer ? Math.Round(n.Value) : n.Value;
+            c.Number = v;
+            if (!item.WithinHardLimits(v))
+            {
+                c.Blocks = true;
+                c.Why = english
+                    ? $"beyond what the tool takes ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)})"
+                    : $"ngoài giới hạn của lệnh ({CompanyNumbers.Show(item.HardMin, item.Unit)} – {CompanyNumbers.Show(item.HardMax, item.Unit)})";
+                return c;
+            }
+            if (!item.InRange(v))
+            {
+                c.OutOfRange = true;
+                c.Why = english
+                    ? $"outside the usual range {CompanyNumbers.Show(item.Min, item.Unit)} – {CompanyNumbers.Show(item.Max, item.Unit)}"
+                    : $"ngoài khoảng hợp lý {CompanyNumbers.Show(item.Min, item.Unit)} – {CompanyNumbers.Show(item.Max, item.Unit)}";
+            }
+            return c;
+        }
+
+        /// <summary>
+        /// "Làm theo kế hoạch" with the card's values: the plan of this chat takes the user's numbers (changed rows marked as such);
+        /// a value that does not pass CheckValue is ignored (the card never lets it through). Returns the changed rows.
+        /// </summary>
+        public static List<CardEdit> ApplyEdits(IEnumerable<CardEdit> edits)
+        {
+            var changed = new List<CardEdit>();
+            lock (_lock)
+            {
+                if (!_plans.TryGetValue(_chat, out var st)) st = _plans[_chat] = new PlanState { Rows = new Dictionary<string, (double, string)>(StringComparer.Ordinal) };
+                foreach (var e in edits ?? Enumerable.Empty<CardEdit>())
+                {
+                    if (!e.Changed) continue;
+                    changed.Add(e);
+                    var item = NumberCatalog.Find(e.Code ?? "");
+                    if (item == null || !e.Number.HasValue || !item.WithinHardLimits(e.Number.Value)) continue;
+                    st.Rows[item.Code] = (e.Number.Value, CompanyNumbers.Show(e.Number.Value, item.Unit));
+                    st.Edited.Add(item.Code);
+                }
+            }
+            return changed;
+        }
+
+        /// <summary>The assistant found a typed yes to the parameter plan card (its typed-confirmation rules): the plan is approved.</summary>
+        public static void ApproveTyped() { lock (_lock) if (_plans.TryGetValue(_chat, out var st)) st.Approved = true; }
+
+        /// <summary>The approved plan of this chat (null: none approved in this turn).</summary>
+        private static PlanState ApprovedState() { lock (_lock) return _plans.TryGetValue(_chat, out var st) && st.Approved ? st : null; }
+
+        public static bool HasApprovedPlan => ApprovedState() != null;
+
+        /// <summary>The page mark of a number the overlay takes from the approved card.</summary>
+        public const string CardPage = "<thẻ kế hoạch>";
+
+        /// <summary>
+        /// The standard a call reads while an approved plan holds numbers that differ from the standard in use: the standard in use with
+        /// the card's numbers over it (their source: "khách sửa trên thẻ kế hoạch" or "khách duyệt trên thẻ kế hoạch"). Null when nothing differs.
+        /// </summary>
+        public static CompanyStandard Overlay()
+        {
+            var st = ApprovedState();
+            if (st == null) return null;
+            CompanyStandard over = null;
+            foreach (var kv in st.Rows)
+            {
+                var item = NumberCatalog.Find(kv.Key);
+                if (item == null || !item.WithinHardLimits(kv.Value.value) || Math.Abs(CompanyNumbers.Value(item.Code) - kv.Value.value) < 1e-9) continue;
+                if (over == null)
+                {
+                    var a = CompanyNumbers.Active;
+                    over = new CompanyStandard { Name = a?.Name ?? CardPage };
+                    if (a != null) foreach (var n in a.Numbers) over.Numbers[n.Key] = n.Value;
+                }
+                over.Numbers[item.Code] = new NumberValue { Value = kv.Value.value, Page = CardPage, EditedByUser = st.Edited.Contains(item.Code) };
+            }
+            return over;
+        }
+
+        /// <summary>
+        /// The call's own parameters for the approved numbers: a numeric parameter Claude passes with another value than the card's is set
+        /// to the card's (only for the number the call really uses, UsedCodes strict). Returns the parameters to run (a copy when changed)
+        /// and what was set, for the result.
+        /// </summary>
+        public static (Dictionary<string, object> call, List<string> forced) Enforce(string tool, Dictionary<string, object> call, bool english)
+        {
+            var st = ApprovedState();
+            var forced = new List<string>();
+            if (st == null || call == null) return (call, forced);
+            Dictionary<string, object> outCall = call;
+            foreach (var code in UsedCodes(tool, call, strict: true))
+            {
+                if (!st.Rows.TryGetValue(code, out var want)) continue;
+                var item = NumberCatalog.Get(code);
+                var direct = ParamsFor(item, tool).FirstOrDefault();
+                if (direct == null || !Has(call, direct)) continue; // left out: the overlay gives the card's number
+                var v = call[direct];
+                if (!(v is double || v is int || v is long)) continue; // "Ø6a150"…: compared (plan_mismatch), not rewritten
+                double given = System.Convert.ToDouble(v, CultureInfo.InvariantCulture);
+                if (Math.Abs(given - want.value) < 1e-9) continue;
+                if (ReferenceEquals(outCall, call)) outCall = new Dictionary<string, object>(call);
+                outCall[direct] = want.value;
+                forced.Add(english ? $"{item.NameEn}: {CompanyNumbers.Show(given, item.Unit)} → {want.shown} (the plan card)" : $"{item.NameVi}: {CompanyNumbers.Show(given, item.Unit)} → {want.shown} (thẻ kế hoạch)");
+            }
+            return (outCall, forced);
+        }
+
+        // ------------------------------------------------------------ C. save for later
+
+        /// <summary>The name of the user's own standard made when none is chosen ("Số riêng 02-12-2026").</summary>
+        public static string OwnStandardName(DateTime now, bool english) =>
+            (english ? "My numbers " : "Số riêng ") + now.ToString("dd-MM-yyyy", CultureInfo.InvariantCulture);
+
+        /// <summary>The quote a number saved from the plan card keeps ("khách sửa trên thẻ kế hoạch, ngày 02/12/2026").</summary>
+        public static string SavedQuote(DateTime now) => SavedQuotePrefix + now.ToString("dd/MM/yyyy", CultureInfo.InvariantCulture);
+
+        /// <summary>The start of that quote (stored data, in Vietnamese in every language; Describe shows it in the UI language).</summary>
+        public const string SavedQuotePrefix = "khách sửa trên thẻ kế hoạch, ngày "; // vi-data
+
+        /// <summary>
+        /// "Dùng số này cho các lần sau": the ticked rows go into the standard in use, or a new standard of the user's own (then chosen),
+        /// through the save of company_numbers (hard limits, 20 standards). Returns (standard name, how many saved, refused rows).
+        /// </summary>
+        public static (string standard, int saved, List<string> refused) SaveForLater(string root, IEnumerable<CardEdit> edits, string plan, DateTime now, bool english)
+        {
+            var refused = new List<string>();
+            var rows = new List<CompanyNumbers.ReviewRow>();
+            var decisions = new List<CompanyNumbers.Decision>();
+            foreach (var e in edits ?? Enumerable.Empty<CardEdit>())
+            {
+                if (!e.SaveForLater || !e.Changed || !e.Number.HasValue) continue;
+                var item = NumberCatalog.Find(e.Code ?? "");
+                if (item == null || (plan != null && !NumberCatalog.Visible(item, plan))) continue;
+                rows.Add(new CompanyNumbers.ReviewRow
+                {
+                    Item = item, Current = CompanyNumbers.Value(item.Code),
+                    Candidates = { new CompanyNumbers.Candidate { Value = e.Number.Value, Quote = SavedQuote(now), FromUser = true, Original = CompanyNumbers.Show(e.Number.Value, item.Unit) } },
+                });
+                decisions.Add(new CompanyNumbers.Decision { Code = item.Code, Accept = true, Value = e.Number.Value });
+            }
+            if (rows.Count == 0) return (null, 0, refused);
+            var name = CompanyNumbers.Active?.Name ?? OwnStandardName(now, english);
+            var d = new CompanyNumbers.Draft { Standard = name, NewStandard = CompanyNumbers.Active == null, Rows = rows };
+            var (s, saved) = CompanyNumbers.Save(root, d, decisions, use: CompanyNumbers.Active == null, now: now, refused: refused);
+            return (s?.Name, saved, refused);
+        }
+
+        // ------------------------------------------------------------ D. the gate
+
+        /// <summary>
+        /// The numbers this call would take by default (parameter left out) that no approved plan of this turn holds. Empty: the call runs
+        /// (every number given, a read-only call, a tool without catalog numbers, or all of them approved).
+        /// </summary>
+        public static List<string> Uncovered(string tool, IDictionary<string, object> call)
+        {
+            var st = ApprovedState();
+            var used = UsedCodes(tool, call, strict: false);
+            var list = new List<string>();
+            foreach (var i in NumberCatalog.Items.Where(x => x.Tools.Contains(tool) && used.Contains(x.Code)))
+            {
+                var ps = ParamsFor(i, tool).ToList();
+                if (ps.Count == 0 || ps.Any(p => Has(call, p))) continue;
+                if (st != null && st.Rows.ContainsKey(i.Code)) continue;
+                list.Add(i.Code);
+            }
+            return list;
+        }
+
+        /// <summary>
+        /// The card the plugin shows for a call it stopped: every catalog number of the call (given ones as Claude's suggestion), each with
+        /// value and source from the plugin, only numbers of this machine's plan. Rows of several calls (a batch) are merged, one per number.
+        /// </summary>
+        public static List<CardRow> GateRows(IEnumerable<(string tool, IDictionary<string, object> call)> calls, string plan, bool english)
+        {
+            var rows = new List<CardRow>();
+            foreach (var (tool, call) in calls)
+                foreach (var r in For(tool, call, english))
+                {
+                    if (rows.Any(x => x.Code == r.Code)) continue;
+                    var item = NumberCatalog.Get(r.Code);
+                    if (plan != null && !NumberCatalog.Visible(item, plan)) continue;
+                    if (r.Given)
+                        rows.Add(new CardRow
+                        {
+                            Code = r.Code, Name = r.Name, Value = r.Value, Kind = Claude, Number = Normalize(item, r.Value),
+                            Source = english ? "Claude's own choice, no source" : "Claude tự chọn, chưa có nguồn",
+                            Note = english ? "passed by Claude in the call" : "Claude truyền vào lệnh",
+                        });
+                    else
+                        rows.Add(new CardRow { Code = r.Code, Name = r.Name, Value = r.Value, Kind = r.Kind, Source = r.Source, Number = r.Number });
+                }
+            return rows;
+        }
+
+        /// <summary>The refusal a stopped call returns to Claude (starts like the other confirmations, so a typed yes answers it).</summary>
+        public const string GateRefusal =
+            "Confirmation required (parameter plan): this call would use default numbers the user has not approved. The plugin showed the parameter " +
+            "plan card for it (numbers + sources, editable). Nothing was drawn. End your turn now; when the user presses \"Làm theo kế hoạch\" " +
+            "(or agrees), run the same call(s) again: the plugin applies the numbers of the card. If they press \"Bỏ\", do not draw it.";
+    }
+}
