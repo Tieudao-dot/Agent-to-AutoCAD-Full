@@ -117,11 +117,43 @@ namespace ClaudeCAD.Plugin.Core
             lock (CardFiles) return CardFiles.TryGetValue(handle.Trim(), out var f) ? f : null;
         }
 
+        // Sửa KTJ-09: the files the user refused on a card in this chat (key → path shown)
+        private static readonly Dictionary<string, string> Refused = new Dictionary<string, string>(StringComparer.Ordinal);
+        // the key of each card handle (the path shown on the card is cleaned, the key is not)
+        private static readonly Dictionary<string, string> CardKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+
+        /// <summary>Sửa KTJ-09: "Không" on a card: its read-document files are refused in this chat. Returns their paths as shown.</summary>
+        public static List<string> RefuseCard(IEnumerable<string> handles)
+        {
+            var shown = new List<string>();
+            foreach (var h in handles ?? Enumerable.Empty<string>())
+            {
+                string key, s;
+                lock (CardFiles) { if (!CardKeys.TryGetValue((h ?? "").Trim(), out key)) continue; CardFiles.TryGetValue(h.Trim(), out s); }
+                lock (Allowed) { Refused[key] = s ?? key; Allowed.Remove(key); }
+                shown.Add(s ?? key);
+            }
+            return shown;
+        }
+
+        /// <summary>Sửa KTJ-09: the user refused this file on a card in this chat.</summary>
+        public static bool IsRefused(string path)
+        {
+            var k = Key(path);
+            if (k == null) return false;
+            lock (Allowed) return Refused.ContainsKey(k);
+        }
+
+        /// <summary>Sửa KTJ-09: what another tool tells Claude for a refused file.</summary>
+        public static string RefusedMessage(string tool, string path) =>
+            $"{tool}: the user refused to let the plugin read '{Shown(path)}' (they pressed Không on the card \"Cho phép đọc file\"). Nothing was read. " +
+            "Do not try another tool or path for it; tell the user, and if they want it read after all, they can drag the file into the chat.";
+
         /// <summary>The user pressed Đồng ý on the card of this file: it is read without asking again until the chat ends.</summary>
         public static void Allow(string file, string stamp = "")
         {
             var k = Key(file);
-            if (k != null) lock (Allowed) Allowed[k] = stamp ?? "";
+            if (k != null) lock (Allowed) { Allowed[k] = stamp ?? ""; Refused.Remove(k); } // KTJ-09: a later Đồng ý undoes a Không
         }
 
         /// <summary>A Windows shortcut (.lnk / .url) points elsewhere: never "next to the drawing".</summary>
@@ -135,7 +167,7 @@ namespace ClaudeCAD.Plugin.Core
         public static string Stamp(DateTime lastWriteUtc, long length) => lastWriteUtc.Ticks + "|" + length;
 
         /// <summary>Chat mới / another drawing: the files allowed on cards are forgotten.</summary>
-        public static void Forget() { lock (Allowed) Allowed.Clear(); lock (CardFiles) CardFiles.Clear(); }
+        public static void Forget() { lock (Allowed) { Allowed.Clear(); Refused.Clear(); } lock (CardFiles) { CardFiles.Clear(); CardKeys.Clear(); } }
 
         /// <summary>The handle of the card (the same file however it is written).</summary>
         public static string Token(string file) => F5Confirm.FileToken("read-document:" + (Key(file) ?? file ?? ""));
@@ -144,7 +176,7 @@ namespace ClaudeCAD.Plugin.Core
         public static string CardMessage(string tool, string file)
         {
             var shown = Shown(file);
-            lock (CardFiles) CardFiles[Token(file)] = shown; // I5T-03: the card lists this path under Claude's sentence
+            lock (CardFiles) { CardFiles[Token(file)] = shown; if (Key(file) != null) CardKeys[Token(file)] = Key(file); } // I5T-03 / KTJ-09
             return CardMessageOf(tool, shown, file);
         }
 

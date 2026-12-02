@@ -226,8 +226,8 @@ namespace ClaudeCAD.Plugin.Drawing
         {
             string drawing = null;
             try { drawing = ctx.Doc.IsNamedDrawing ? ctx.Doc.Name : null; } catch (Exception) { }
-            bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path))
-                || TraceLogic.IsInside(path, AttachmentFolder()); // Test & sửa I5 (I5T-02): the chat's own folder (pictures pasted, network files dragged, copied here)
+            // Sửa KTJ-08: only the files sent in this chat (and the local copies made of them), not the whole chat folder
+            bool attached = UI.ChatAttachments.IsUserFile(path) || UI.ChatAttachments.IsUserFile(DocumentAccess.Normalize(path));
             string stamp = "";
             try { var fi = new FileInfo(path); stamp = DocumentAccess.Stamp(fi.LastWriteTimeUtc, fi.Length); } catch (Exception) { }
             if (DocumentAccess.Decide(path, attached, drawing, ThroughLink(path), stamp) != DocumentAccess.Reason.Ask) return true;
@@ -291,7 +291,7 @@ namespace ClaudeCAD.Plugin.Drawing
             bool onNetworkDrive = false;
             try { var pl = TraceLogic.PlainPath(path); onNetworkDrive = pl != null && TraceLogic.IsAbsoluteDrivePath(pl) && new DriveInfo(pl.Substring(0, 1)).DriveType == DriveType.Network; } catch (Exception) { }
             if (!UI.ChatAttachments.IsUserFile(path) || !TraceLogic.NeedsLocalCopy(path, onNetworkDrive)) return path;
-            try { return UI.ChatAttachments.CopyForTrace(path); }
+            try { return UI.ChatAttachments.UserFile(UI.ChatAttachments.CopyForTrace(path)); } // KTJ-08: the copy is this chat's file too
             catch (Exception ex) { throw ToolException.Invalid($"{tool}: the document the user dragged from the network could not be copied to this computer: {ex.Message}. Tell the user, and ask them to copy it to this computer (e.g. Desktop) and drag it in again."); }
         }
 

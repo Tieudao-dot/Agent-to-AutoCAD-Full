@@ -1,0 +1,41 @@
+# Bàn giao: Sửa KTJ phần I5, sau kiểm tra độc lập đợt I4 + I5 (02/12/2026)
+
+- **Thread:** đợt F2 (`session_01D56HmFcYrzsme7GoBm8tNC`), người đã rà I5.
+- **Nhánh:** `full/nang-cap-i-sua-ktj-c`, tách từ `full/nang-cap-i-tong-the` @ `35fa9da`.
+- **Không chạy CI riêng:** thread đợt F1 gộp nhánh này vào nhánh tích hợp rồi chạy CI.
+
+## Đang dở
+
+- Xong: KTJ-08, KTJ-09. Mỗi lỗi có test.
+- Đã chạy: lõi 1871/1871, trợ lý 482 `# fail 0`, build 3 target không lỗi.
+- Đã push, đã báo commit cho luồng chính.
+
+## 1. Lỗi đã sửa
+
+| Mã | Mức | Lỗi | Cách sửa | Test (`NangCapISuaKtjCTests`) |
+| --- | --- | --- | --- | --- |
+| KTJ-08 | nhẹ | **File kéo vào chat được nhớ suốt phiên AutoCAD, và mọi file trong thư mục khung chat đều tính là "đính kèm".** Kéo `D:\Khac\QD.pdf` vào chat của bản vẽ A thì từ đó file này được đọc ngay, không hỏi. Vẫn vậy khi khách đã xóa đường dẫn khỏi ô nhập, khi bấm Chat mới, hay khi sang bản vẽ B. | Kéo file vào ô nhập chỉ chèn đường dẫn và ghi nhận tạm (`StageUserFile`). Khi tin được gửi, file nào có đường dẫn trong tin mới tính là file của khách (`CommitStaged`). Chat mới hay đổi bản vẽ thì xóa danh sách (`ForgetUserFiles`, gọi cùng chỗ `ForgetUserMessages`). `MayRead` thôi coi cả thư mục khung chat (dùng chung mọi đoạn chat) là đính kèm. Bản chép về máy của file khách kéo từ mạng được ghi nhận riêng cho đoạn chat đã gửi file đó. | `KTJ08_…`. Sửa hai test cũ cho khớp: `NangCapI5Tests` (dòng kéo file) và `NangCapI5TestTests.I5T02` (bản chép) |
+| KTJ-09 | nhẹ | **Khách bấm Không trên thẻ "Cho phép đọc file …?" nhưng lệnh khác vẫn đọc được file đó:** `trace_image` (trang PDF thành ảnh), `terrain` (Excel / CSV), `compare_drawings`. | Plugin nhớ các file trên thẻ mà khách bấm Không, trong đoạn chat đó (`DocumentAccess.RefuseCard`). Ba lệnh trên đều kiểm đường dẫn qua `CheckPathAllowed`, nên chỗ này từ chối đúng các file đó, lời từ chối rõ cho Claude (`RefusedMessage`). Riêng `company_numbers` thì hỏi lại bằng thẻ: khách bấm Đồng ý ở thẻ sau thì bỏ lệnh cấm. Khung chat ghi một dòng "Cậu không cho đọc file …: trong đoạn chat này plugin không đọc file đó bằng lệnh nào.", có bản tiếng Anh. Chat mới thì quên. Không thêm thẻ mới cho ba lệnh kia. | `KTJ09_…` |
+
+## 2. Quyết định tự chọn
+
+- KTJ-08: một file kéo vào được tính là đã gửi khi chữ của tin có đúng đường dẫn đó. Khách sửa đường dẫn trong ô nhập (ví dụ đổi
+  tên file) thì file đó không tính là đính kèm: plugin hỏi bằng thẻ. Như vậy an toàn hơn.
+- KTJ-08: ảnh dán / kéo vào chat vẫn được ghi nhận lúc gửi, như trước (KFG-40). Nay ảnh cũng chỉ thuộc đoạn chat đã gửi nó.
+- KTJ-09: lời từ chối gửi Claude viết bằng tiếng Anh như mọi lời từ chối khác của lệnh; Claude nói lại với khách bằng ngôn ngữ của
+  khách. Dòng khách thấy trong khung chat đi qua `Tr`, có trong `LangEn`.
+
+Không có con số mới chờ chủ dự án duyệt.
+
+## 3. Test
+
+- Lõi 1871/1871 (thêm 2 test, sửa 2 test cũ cho khớp cách mới). Trợ lý 482, `# fail 0`.
+- Build net48 / net8.0-windows / net10.0-windows: 0 lỗi.
+- CI: chưa chạy riêng; thread đợt F1 chạy sau khi gộp.
+
+## 4. Chưa kiểm
+
+- Chạy trên AutoCAD thật:
+  - kéo file vào rồi xóa đường dẫn, gửi tin khác: có thẻ hỏi;
+  - Chat mới rồi nhờ đọc file đã kéo ở chat trước: có thẻ hỏi;
+  - bấm Không rồi nhờ `terrain` đọc cùng file: bị từ chối, có dòng ghi chú.
