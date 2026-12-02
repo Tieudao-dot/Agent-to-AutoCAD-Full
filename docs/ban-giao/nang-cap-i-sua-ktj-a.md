@@ -5,7 +5,7 @@
 
 ## Đang dở
 
-- Xong KTJ-03 + KTJ-12, KTJ-10; đã gộp đủ ktj-b, ktj-c. Đang: CI trên commit sửa KTJ-12 (dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
+- Xong KTJ-03 + KTJ-12, KTJ-10, KTJ-13; đã gộp ktj-b (KTJ-14, 15), ktj-c (KTJ-16, 17). Đang: CI chung (dòng CI dưới). Kế tiếp: báo luồng chính commit + run.
 
 ## 1. Phần A
 
@@ -23,6 +23,8 @@
 | `full/nang-cap-i-sua-ktj-b` (lần 1) | `e64954c` | KTJ-01 | `0755c3b` | Không xung đột. Lõi 1870, trợ lý 482 |
 | `full/nang-cap-i-sua-ktj-c` | `5d0a919` | KTJ-08, 09 | `2db4af1` | Không xung đột. Lõi 1874 |
 | `full/nang-cap-i-sua-ktj-b` (lần 2) | `b7d9a14` | KTJ-02, 04, 05, 06, 07, 11 | `207841b` | Không xung đột; `plan_numbers_applied` nối đúng. Lõi 1877, trợ lý 482 |
+| `full/nang-cap-i-sua-ktj-c` (lần 2) | `f435636` | KTJ-16, 17 | `2a6e777` | Không xung đột. Lõi 1883 |
+| `full/nang-cap-i-sua-ktj-b` (lần 3) | `ad541a2` | KTJ-14, 15 | (commit gộp cuối) | Không xung đột. Lõi 1885, trợ lý 482, build 3 target 0 lỗi |
 
 ## 3. Con số chờ chủ dự án duyệt
 
@@ -35,4 +37,5 @@
 - Lượt 1 của lượt gộp I4 + I5: run 46894223094 trên `51f239b`.
 - Lượt 2: run 46895458284 trên `0755c3b`.
 - Lượt chung sau gộp đủ: run 46896881570 trên `207841b`.
-- Sau sửa KTJ-12 (thêm một lượt, luồng chính cho): *(ghi khi có)*
+- Sau sửa KTJ-12: run 46898818764 trên `098eea7`.
+- Lượt chung sau gộp KTJ-13 → 17: *(ghi khi có)*
